@@ -33,8 +33,8 @@ import java.util.stream.IntStream;
 
 /**
  * Real handler for the survey-stats-tool-backed indicators (oa.financial_investment,
- * oa.country_initiative_status, oa.eu_country_coverage, repositories.long_term_preservation_count,
- * citizen_science.new_projects_count), all sourced from a separate external survey stats-tool
+ * oa.country_initiative_status, oa.eu_country_coverage, oa.researcher_policy_coverage,
+ * repositories.long_term_preservation_count, citizen_science.new_projects_count), all sourced from a separate external survey stats-tool
  * (distinct from the OpenAIRE one — see indicator/openaire/). oa.financial_investment and
  * oa.country_initiative_status/oa.eu_country_coverage are cross-topic despite the "oa." prefix —
  * required investmentArea/initiativeType filters pick which topic's question is queried (see
@@ -80,6 +80,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
     private static final String INVESTMENT_AREA_DIMENSION = IndicatorCodes.INVESTMENT_AREA_DIMENSION;
     private static final String SURVEY_YEAR_DIMENSION = IndicatorCodes.SURVEY_YEAR_DIMENSION;
 
+    private static final String RESEARCHERS_QUESTION_CODE = "Question1";
     private static final String LONG_TERM_PRESERVATION_QUESTION_CODE = "Question89";
     private static final String CITIZEN_SCIENCE_NEW_PROJECTS_QUESTION_CODE = "Question101";
     private static final String SOFTWARE_OPEN_SOURCE_SETS_QUESTION_CODE = "Question73";
@@ -210,6 +211,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             case IndicatorCodes.FINANCIAL_INVESTMENT -> queryFinancialInvestment(plan);
             case IndicatorCodes.COUNTRY_INITIATIVE_STATUS -> queryCountryInitiativeStatus(plan);
             case IndicatorCodes.EU_COUNTRY_COVERAGE -> queryEuCountryCoverage(plan);
+            case IndicatorCodes.RESEARCHER_POLICY_COVERAGE -> queryResearcherPolicyCoverage(plan);
             case IndicatorCodes.COUNTRY_POLICY_STATUS -> queryCountryPolicyStatus(plan);
             case IndicatorCodes.MONITORED_AREAS_COUNT -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.MONITORING_INITIATIVE);
             case IndicatorCodes.POLICY_AREAS_COUNT -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.POLICY);
@@ -333,6 +335,89 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
         return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+    }
+
+    /**
+     * Share of researchers (survey Question1, FTE) in countries answering Yes to a {@code *_POLICY}
+     * question. The denominator is every country with a numeric researcher count that year, so a
+     * country with no policy answer still counts towards it. An optional country filter narrows both
+     * sides. Grouping by country returns 100, 0, or {@code null} when the country's researcher count
+     * or Yes/No answer is missing. Grouping by initiativeType fans out one point per policy area.
+     * A paused question emits no point and is listed in the exclusions instead: a paused Question1
+     * drops the whole year, a paused policy question drops that area for the year.
+     */
+    private IndicatorResult queryResearcherPolicyCoverage(IndicatorExecutionPlan plan) {
+        List<String> types = filterValues(plan, INITIATIVE_TYPE_DIMENSION);
+        requirePolicyTypes(types);
+        boolean byType = groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION);
+        boolean byCountry = groupByCodes(plan).contains(COUNTRY_DIMENSION);
+
+        List<IndicatorDataPoint> data = new ArrayList<>();
+        List<IndicatorExclusion> exclusions = new ArrayList<>();
+        List<Integer> years = resolveYears(plan);
+        requireWithinCallBudget(years, types.size() + 1, 1);
+        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        for (int year : years) {
+            Map<String, Object> periodDimensions = periodDimensions(plan, year);
+            if (paused.isPaused(year, RESEARCHERS_QUESTION_CODE)) {
+                exclusions.add(IndicatorExclusion.questionPaused(year));
+                continue;
+            }
+            Map<String, Long> researchers = fetchCountsByCountry(paused, year, RESEARCHERS_QUESTION_CODE, plan.definition().code());
+            for (String type : types) {
+                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                    continue;
+                }
+                Map<String, String> statuses = fetchInitiativeStatusByCountry(
+                    paused, year, questionCodeForInitiativeType(type), plan.definition().code()).byCountry();
+
+                Map<String, Object> typeDimensions = new LinkedHashMap<>(periodDimensions);
+                if (byType) {
+                    typeDimensions.put(INITIATIVE_TYPE_DIMENSION, type);
+                }
+                if (byCountry) {
+                    narrowToRequestedCountries(plan, statuses).forEach((country, status) -> {
+                        Map<String, Object> dimensions = new LinkedHashMap<>(typeDimensions);
+                        dimensions.put(COUNTRY_DIMENSION, country);
+                        boolean answered = STATUS_YES.equals(status) || STATUS_NO.equals(status);
+                        Object value = answered && researchers.containsKey(country)
+                            ? RatioPercentage.of(STATUS_YES.equals(status) ? 1 : 0, 1)
+                            : null;
+                        data.add(new IndicatorDataPoint(dimensions, value));
+                    });
+                } else {
+                    data.add(new IndicatorDataPoint(
+                        typeDimensions, researcherShare(narrowToRequestedCountries(plan, researchers), statuses)));
+                }
+            }
+        }
+        List<String> dimensionKeys = new ArrayList<>();
+        if (byType) {
+            dimensionKeys.add(INITIATIVE_TYPE_DIMENSION);
+        }
+        if (byCountry) {
+            dimensionKeys.add(COUNTRY_DIMENSION);
+        }
+        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+    }
+
+    /** {@code null} when no policy answers exist, so a question without data doesn't read as 0% coverage. */
+    private static Object researcherShare(Map<String, Long> researchers, Map<String, String> statuses) {
+        if (statuses.isEmpty()) {
+            return null;
+        }
+        long adopted = 0;
+        long total = 0;
+        for (Map.Entry<String, Long> entry : researchers.entrySet()) {
+            if (entry.getValue() == null) {
+                continue;
+            }
+            total += entry.getValue();
+            if (STATUS_YES.equals(statuses.get(entry.getKey()))) {
+                adopted += entry.getValue();
+            }
+        }
+        return RatioPercentage.of(adopted, total);
     }
 
     /**

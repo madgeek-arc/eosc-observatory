@@ -65,7 +65,7 @@ class TimeSeriesNormalizerTest {
     }
 
     @Test
-    void aMissingYearListedAsExcludedStaysNullUnderZeroFill() {
+    void aMissingYearListedAsExcludedIsLeftOutUnderZeroFill() {
         var base = resultWithPeriods(Map.of("2020", 10, "2022", 20));
         var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
             List.of(), List.of(IndicatorExclusion.questionPaused(2021, "investmentArea", "SERVICES")));
@@ -73,12 +73,53 @@ class TimeSeriesNormalizerTest {
 
         var normalized = normalizer.normalize(result, range, List.of());
 
-        assertThat(valueFor(normalized, "2021")).isNull();
+        assertThat(periods(normalized)).containsExactlyInAnyOrder("2020", "2022");
         assertThat(normalized.exclusions()).hasSize(1);
     }
 
     @Test
-    void anExclusionOnlyKeepsTheGroupItNamesNullUnderZeroFill() {
+    void aMissingYearListedAsExcludedIsLeftOutUnderNullFill() {
+        var base = resultWithPeriods(Map.of("2020", 10));
+        var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
+            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+        var range = new ResolvedTimeRange(2020, 2022, MissingPeriodHandling.NULL_FILL);
+
+        var normalized = normalizer.normalize(result, range, List.of());
+
+        assertThat(periods(normalized)).containsExactlyInAnyOrder("2020", "2022");
+        assertThat(valueFor(normalized, "2022")).isNull();
+    }
+
+    @Test
+    void anExcludedPointTheHandlerReturnedIsKept() {
+        var base = resultWithPeriods(Map.of("2020", 10, "2021", 3));
+        var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
+            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+        var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.NULL_FILL);
+
+        var normalized = normalizer.normalize(result, range, List.of());
+
+        assertThat(valueFor(normalized, "2021")).isEqualTo(3);
+    }
+
+    @Test
+    void groupedResultWithNoDataAndEveryPeriodExcludedStaysEmpty() {
+        var result = new IndicatorResult(
+            new IndicatorMetadata("oa.researcher_policy_coverage", "label", null, null, null),
+            List.of("initiativeType", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of(),
+            new QueryExecutionMetadata(Instant.now(), false), List.of(),
+            List.of(IndicatorExclusion.questionPaused(2023)));
+        var range = new ResolvedTimeRange(2023, 2023, MissingPeriodHandling.NULL_FILL);
+        var filters = List.of(new ResolvedFilter("initiativeType", FilterOperator.IN, List.of("OPEN_DATA_POLICY")));
+
+        var normalized = normalizer.normalize(result, range, filters);
+
+        assertThat(normalized.data()).isEmpty();
+    }
+
+    @Test
+    void anExclusionOnlyLeavesOutTheGroupItNamesUnderZeroFill() {
         var metadata = new IndicatorMetadata("oa.financial_investment", "label", null, null, null);
         var data = List.of(
             new IndicatorDataPoint(Map.of("investmentArea", "OPEN_DATA", "period", "2020"), 5),
@@ -91,11 +132,13 @@ class TimeSeriesNormalizerTest {
         var normalized = normalizer.normalize(result, range, List.of());
 
         assertThat(valueFor(normalized, "investmentArea", "OPEN_DATA", "2021")).isEqualTo(0);
-        assertThat(valueFor(normalized, "investmentArea", "SERVICES", "2021")).isNull();
+        assertThat(normalized.data())
+            .noneMatch(dp -> "SERVICES".equals(dp.dimensions().get("investmentArea")) && "2021".equals(dp.dimensions().get("period")));
+        assertThat(normalized.data()).hasSize(3);
     }
 
     @Test
-    void aWholeValueExclusionKeepsEveryGroupNullUnderZeroFill() {
+    void aWholeValueExclusionLeavesOutEveryGroupUnderZeroFill() {
         var metadata = new IndicatorMetadata("count", "label", null, null, null);
         var data = List.of(new IndicatorDataPoint(Map.of("country", "GR", "period", "2020"), 5));
         var result = new IndicatorResult(metadata, List.of("country", "period"), data,
@@ -105,7 +148,7 @@ class TimeSeriesNormalizerTest {
 
         var normalized = normalizer.normalize(result, range, List.of());
 
-        assertThat(valueFor(normalized, "country", "GR", "2021")).isNull();
+        assertThat(periods(normalized)).containsExactly("2020");
     }
 
     @Test
@@ -276,6 +319,10 @@ class TimeSeriesNormalizerTest {
             .findFirst()
             .orElseThrow()
             .value();
+    }
+
+    private static List<Object> periods(IndicatorResult result) {
+        return result.data().stream().map(dp -> dp.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION)).toList();
     }
 
     private static Object valueForCountry(IndicatorResult result, String country, String period) {

@@ -15,6 +15,7 @@ import eu.openaire.observatory.indicator.model.ViewSelector;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
+import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHandler;
 import eu.openaire.observatory.indicator.validation.InvalidPresetScopeException;
 import eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException;
 import org.junit.jupiter.api.Disabled;
@@ -363,17 +364,6 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void toIndicatorQueryTurnsYearToIntoASurveyYearFilterForANonTrendSurveyPreset() {
-        // osp-5 backs researcher_policy_coverage, the one survey preset still declared non-time-series.
-        IndicatorQuery query = catalog.toIndicatorQuery(
-            catalog.get("osp-5"), List.of(), 2019, 2023, List.of());
-
-        assertThat(query.timeSeries()).isNull();
-        assertThat(query.filters())
-            .contains(new IndicatorFilter(IndicatorCodes.SURVEY_YEAR_DIMENSION, FilterOperator.EQ, List.of(2023)));
-    }
-
-    @Test
     void toIndicatorQueryTurnsTheYearRangeIntoATimeSeriesForANationalStatusPreset() {
         // oa-8 backs country_initiative_status, now trend-capable like every other survey indicator.
         IndicatorQuery query = catalog.toIndicatorQuery(
@@ -643,19 +633,19 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void singleAreaPresetsGroupByCountryNotInitiativeType() {
-        // osp-5 has no area breakdown at all, so unlike the "by Areas" pivots it carries no
-        // initiativeType selector and groups by country instead.
-        IndicatorQuery osp5Query = catalog.toIndicatorQuery(catalog.get("osp-5"), List.of("GR", "IT"), 2019, 2023, List.of());
-        assertThat(osp5Query.groupBy()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
-    }
-
-    @Test
-    void researcherCoveragePresetIsRegisteredEvenThoughItsHandlerIsStubbed() {
+    void researcherCoveragePresetFansOutPerPolicyAreaOverATimeSeries() {
         IndicatorPreset preset = catalog.get("osp-5");
-        assertThat(preset).isNotNull();
         assertThat(preset.indicatorCode()).isEqualTo(IndicatorCodes.RESEARCHER_POLICY_COVERAGE);
-        assertThat(definitionCatalog.get(preset.indicatorCode())).isNotNull();
+        assertThat(definitionCatalog.get(preset.indicatorCode()).executionBinding().handlerKey())
+            .isEqualTo(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY);
+
+        IndicatorQuery allCountries = catalog.toIndicatorQuery(preset, List.of(), 2019, 2023, List.of());
+        assertThat(allCountries.timeSeries()).isNotNull();
+        assertThat(allCountries.groupBy()).containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
+
+        IndicatorQuery selected = catalog.toIndicatorQuery(preset, List.of("GR", "IT"), 2019, 2023, List.of());
+        assertThat(selected.groupBy())
+            .containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
 
     private List<String> idsInGroup(IndicatorGroup group) {

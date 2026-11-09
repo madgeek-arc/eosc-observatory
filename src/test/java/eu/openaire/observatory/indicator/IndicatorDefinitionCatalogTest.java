@@ -326,24 +326,25 @@ class IndicatorDefinitionCatalogTest {
     }
 
     @Test
-    void fifteenDefinitionsSupportTimeSeries() {
+    void sixteenDefinitionsSupportTimeSeries() {
         Set<String> timeSeriesCapable = Set.of(
             IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE, IndicatorCodes.DATASETS_COUNT,
             IndicatorCodes.SOFTWARE_COUNT, IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT, IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE,
             IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.EU_COUNTRY_COVERAGE, IndicatorCodes.LONG_TERM_PRESERVATION_COUNT,
             IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT, IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT,
             IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.COUNTRY_POLICY_STATUS,
-            IndicatorCodes.MONITORED_AREAS_COUNT, IndicatorCodes.POLICY_AREAS_COUNT
+            IndicatorCodes.MONITORED_AREAS_COUNT, IndicatorCodes.POLICY_AREAS_COUNT,
+            IndicatorCodes.RESEARCHER_POLICY_COVERAGE
         );
 
         assertThat(catalog.getAll())
             .filteredOn(definition -> timeSeriesCapable.contains(definition.code()))
-            .hasSize(15)
+            .hasSize(16)
             .allMatch(definition -> definition.timePolicy().supported());
 
         assertThat(catalog.getAll())
             .filteredOn(definition -> !timeSeriesCapable.contains(definition.code()))
-            .hasSize(3)
+            .hasSize(2)
             .noneMatch(definition -> definition.timePolicy().supported());
     }
 

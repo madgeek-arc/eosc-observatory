@@ -64,9 +64,9 @@ import static eu.openaire.observatory.indicator.IndicatorCodes.SURVEY_YEAR_DIMEN
 
 /**
  * In-memory catalog of real indicator definitions. Not a stand-in for a future persistence layer
- * — the 17 definitions it holds today are all real: 6 route to OpenAireStatsToolIndicatorQueryHandler
+ * — the 18 definitions it holds today are all real: 6 route to OpenAireStatsToolIndicatorQueryHandler
  * (OpenAIRE data — publications.oa_license_status_count is the europe_monitor-profiled outlier of
- * the 6, the other 5 use the default openaire_stats profile), 9 route to
+ * the 6, the other 5 use the default openaire_stats profile), 10 route to
  * SurveyStatsToolIndicatorQueryHandler (survey stats-tool data; any requested year with no upstream
  * survey data degrades to null, see that handler's Javadoc), and 2 route to
  * LocalRegistryIndicatorQueryHandler (no external HTTP call at all — wraps
@@ -594,31 +594,26 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Inventory row "Coverage of Researchers by National Open Science Policies in Europe" — the
-     * share of Europe's researchers who are in a country with a national Open Science policy
-     * (conceptually {@code sum(researchers[country] with a policy) / sum(researchers[country])},
-     * combining policyAreasCount() with a EUROSTAT per-country researcher count).
-     *
-     * <p><strong>Registered but not queryable yet.</strong> The researcher-count denominator would
-     * come from a EUROSTAT-sourced {@code datasets.DatasetEntry} ingest that this repo has no
-     * confirmed migration, seed or fixture for, and no {@code IndicatorQueryHandler} reads
-     * {@code datasets} today. It is in the catalog so {@code GET /indicators/presets} covers every
-     * inventory row; {@link LocalRegistryIndicatorQueryHandler} answers a query for it with an
-     * {@link eu.openaire.observatory.indicator.validation.IndicatorNotYetImplementedException}
-     * (HTTP 501) until the data is wired. See {@code docs/INDICATOR_TODO.md}.
+     * Inventory row "Coverage of Researchers by National Open Science Policies in Europe": the share
+     * of researchers (survey Question1, FTE) in countries answering Yes to a {@code *_POLICY}
+     * initiativeType's question, out of every country with a researcher count that year. Only the
+     * policy members of initiativeType are accepted. Supports a real multi-year trend and fans out
+     * one point per initiativeType when grouped by it.
      */
     private static IndicatorDefinition researcherPolicyCoverage() {
         return definition(
             RESEARCHER_POLICY_COVERAGE, "Coverage of Researchers by National Open Science Policies",
-            "Percentage of Europe's researchers who are in a country with a national Open Science "
-                + "policy. Registered for catalog completeness but not queryable yet — its EUROSTAT "
-                + "per-country researcher-count denominator is not wired in this deployment; a query "
-                + "returns HTTP 501 until it is.",
+            "Percentage of researchers (survey Question1, FTE) in countries with a Yes on the given "
+                + "policy initiativeType's question, out of the researchers of every country with a "
+                + "researcher count that year. An optional country filter narrows both numerator and "
+                + "denominator; grouping by country instead returns one 0%/100% row per country. One "
+                + "point per initiativeType when grouped by it; a real multi-year trend when a "
+                + "timeSeries range is requested.",
             IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
             NO_AGGREGATION_POLICY,
             new RatioPolicy(ZeroDenominatorHandling.NULL),
-            Set.of(requiredEqFilterBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            NON_TIME_SERIES_POLICY, LocalRegistryIndicatorQueryHandler.HANDLER_KEY
+            Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
+            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
         );
     }
 

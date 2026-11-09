@@ -35,8 +35,9 @@ import java.util.Map;
  * requested range, since there's no group identity involved.
  *
  * <p>A missing period that the result lists in {@link IndicatorResult#exclusions()} for that group
- * stays null even under ZERO_FILL: the value could not be collected, which is not the same as being
- * zero. An exclusion that names a dimension the group is not split by applies to every group.
+ * is left out rather than filled: the value could not be collected, which is neither zero nor an
+ * ordinary gap. A point the handler returned for an excluded period is kept as is. An exclusion that
+ * names a dimension the group is not split by applies to every group.
  */
 @Service
 public class TimeSeriesNormalizer {
@@ -88,9 +89,10 @@ public class TimeSeriesNormalizer {
                     filled.add(existing);
                     continue;
                 }
-                Object value = timeRange.missingPeriods() == MissingPeriodHandling.ZERO_FILL
-                    && result.exclusions().stream().noneMatch(exclusion -> exclusion.appliesTo(groupKey, period))
-                    ? 0 : null;
+                if (result.exclusions().stream().anyMatch(exclusion -> exclusion.appliesTo(groupKey, period))) {
+                    continue;
+                }
+                Object value = timeRange.missingPeriods() == MissingPeriodHandling.ZERO_FILL ? 0 : null;
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
                 dimensions.put(PERIOD_DIMENSION, period);
                 filled.add(new IndicatorDataPoint(dimensions, value));

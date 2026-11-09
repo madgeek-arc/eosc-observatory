@@ -37,6 +37,7 @@ import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
+import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
 import eu.openaire.observatory.indicator.validation.QuerySecurityScope;
 import eu.openaire.observatory.indicator.validation.ResolvedDimension;
 import eu.openaire.observatory.indicator.validation.ResolvedFilter;
@@ -764,11 +765,18 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
     private SurveyStatsToolIndicatorQueryHandler handlerWithPausedQuestions(
             java.util.function.IntFunction<Set<String>> paused, String responseJson) {
+        return handlerWithPausedQuestions(paused, request -> responseJson);
+    }
+
+    /** {@code bodyForRequest} gets the decoded stats-tool request JSON and returns the response body. */
+    private SurveyStatsToolIndicatorQueryHandler handlerWithPausedQuestions(
+            java.util.function.IntFunction<Set<String>> paused, java.util.function.UnaryOperator<String> bodyForRequest) {
         WebClient.Builder builder = WebClient.builder().exchangeFunction(request -> {
-            capturedRequests.add(URLDecoder.decode(
-                request.url().getRawQuery().substring("json=".length()), StandardCharsets.UTF_8));
+            String rawJson = URLDecoder.decode(
+                request.url().getRawQuery().substring("json=".length()), StandardCharsets.UTF_8);
+            capturedRequests.add(rawJson);
             return Mono.just(ClientResponse.create(HttpStatus.OK)
-                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE).body(responseJson).build());
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE).body(bodyForRequest.apply(rawJson)).build());
         });
         StatsToolProperties properties = new StatsToolProperties()
             .setEndpoint("https://survey-stats.test/stats-api/")
@@ -873,6 +881,19 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.EU_COUNTRY_COVERAGE),
+            IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
+        );
+    }
+
+    private static IndicatorDefinition researcherPolicyCoverageDefinition() {
+        return new IndicatorDefinition(
+            UUID.randomUUID(), IndicatorCodes.RESEARCHER_POLICY_COVERAGE, "Coverage of Researchers", "desc",
+            IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
+            new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE),
+            new RatioPolicy(ZeroDenominatorHandling.NULL),
+            Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
+            trendTimePolicy(),
+            new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.RESEARCHER_POLICY_COVERAGE),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
     }
@@ -1093,6 +1114,174 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.dimensions()).containsExactlyInAnyOrder("period", IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
         assertThat(result.data()).hasSize(4);
         assertThat(result.data()).allSatisfy(dp -> assertThat(dp.value()).isEqualTo(50.0));
+    }
+
+    private static final String RESEARCHERS_GR_DE_FR =
+        "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"100\"]},{\"row\":[\"DE\",\"300\"]},{\"row\":[\"FR\",\"100\"]}]}}]}";
+    private static final String POLICY_GR_YES_DE_NO_FR_YES =
+        "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]}]}}]}";
+
+    @Test
+    void researcherPolicyCoverageWeightsTheShareByResearchers() {
+        var handler = handlerReturningEachInTurn(List.of(RESEARCHERS_GR_DE_FR, POLICY_GR_YES_DE_NO_FR_YES));
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        // GR + FR = 200 of 500 researchers, unlike the unweighted 2 of 3 countries.
+        assertThat(result.data()).hasSize(1);
+        assertThat(result.data().get(0).value()).isEqualTo(40.0);
+        assertThat(capturedRequests).hasSize(2);
+    }
+
+    @Test
+    void researcherPolicyCoverageLeavesCountriesWithoutAResearcherCountOutOfBothSides() {
+        var handler = handlerReturningEachInTurn(List.of(
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"100\"]},{\"row\":[\"DE\",\"300\"]},{\"row\":[\"FR\",\"-\"]}]}}]}",
+            POLICY_GR_YES_DE_NO_FR_YES));
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(result.data().get(0).value()).isEqualTo(25.0);
+    }
+
+    @Test
+    void researcherPolicyCoverageKeepsACountryWithNoPolicyAnswerInTheDenominator() {
+        var handler = handlerReturningEachInTurn(List.of(
+            RESEARCHERS_GR_DE_FR,
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",null]}]}}]}"));
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(result.data().get(0).value()).isEqualTo(20.0);
+    }
+
+    @Test
+    void researcherPolicyCoverageNarrowsBothSidesToRequestedCountries() {
+        var handler = handlerReturningEachInTurn(List.of(RESEARCHERS_GR_DE_FR, POLICY_GR_YES_DE_NO_FR_YES));
+        var filters = List.of(
+            INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023,
+            new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE", "XX"))
+        );
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(result.data().get(0).value()).isEqualTo(25.0);
+    }
+
+    @Test
+    void researcherPolicyCoverageGroupedByCountryReturns100Or0OrNull() {
+        var handler = handlerReturningEachInTurn(List.of(
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"100\"]},{\"row\":[\"DE\",\"300\"]},{\"row\":[\"IT\",\"200\"]}]}}]}",
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]},{\"row\":[\"IT\",null]}]}}]}"));
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+
+        assertThat(result.dimensions()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
+        assertThat(result.data()).hasSize(4);
+        assertThat(valueFor(result, "GR")).isEqualTo(100.0);
+        assertThat(valueFor(result, "DE")).isEqualTo(0.0);
+        assertThat(valueFor(result, "FR")).isNull();
+        assertThat(valueFor(result, "IT")).isNull();
+    }
+
+    @Test
+    void researcherPolicyCoverageGroupedByInitiativeTypeAndTrendedFetchesResearchersOncePerYear() {
+        var handler = handlerReturningEachInTurn(List.of(
+            RESEARCHERS_GR_DE_FR, POLICY_GR_YES_DE_NO_FR_YES, POLICY_GR_YES_DE_NO_FR_YES,
+            RESEARCHERS_GR_DE_FR, POLICY_GR_YES_DE_NO_FR_YES, POLICY_GR_YES_DE_NO_FR_YES));
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
+        var filters = List.of(new ResolvedFilter(
+            IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")));
+        var timeRange = new ResolvedTimeRange(2022, 2023, MissingPeriodHandling.NULL_FILL);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.NONE));
+
+        assertThat(capturedRequests).hasSize(6);
+        assertThat(result.dimensions()).containsExactlyInAnyOrder("period", IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
+        assertThat(result.data()).hasSize(4);
+        assertThat(result.data()).allSatisfy(dp -> assertThat(dp.value()).isEqualTo(40.0));
+    }
+
+    @Test
+    void researcherPolicyCoverageRejectsANonPolicyInitiativeType() {
+        var handler = handlerReturning(RESEARCHERS_GR_DE_FR);
+        var filters = List.of(
+            new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("SERVICES_MONITORING_INITIATIVE")),
+            SURVEY_YEAR_2023);
+
+        assertThatThrownBy(() -> handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE)))
+            .isInstanceOf(InvalidFilterShapeException.class);
+        assertThat(capturedRequests).isEmpty();
+    }
+
+    @Test
+    void researcherPolicyCoverageLeavesTheYearOutWhenResearchersArePaused() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question1"), POLICY_GR_YES_DE_NO_FR_YES);
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(result.data()).isEmpty();
+        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
+        assertThat(capturedRequests).isEmpty();
+    }
+
+    @Test
+    void researcherPolicyCoverageLeavesTheAreaOutWhenItsPolicyQuestionIsPaused() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question6"), RESEARCHERS_GR_DE_FR);
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(result.data()).isEmpty();
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
+    }
+
+    @Test
+    void researcherPolicyCoverageGroupedByInitiativeTypeKeepsTheUnpausedAreas() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question6"), RESEARCHERS_GR_DE_FR);
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
+        var filters = List.of(
+            new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
+                List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")),
+            SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+
+        assertThat(result.data()).singleElement()
+            .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
+    }
+
+    @Test
+    void researcherPolicyCoverageTrendKeepsAnAreasUnpausedYearsWhenOneYearIsPaused() {
+        var handler = handlerWithPausedQuestions(
+            year -> year == 2023 ? Set.of("Question6") : Set.of(),
+            request -> request.contains("Question1\"") ? RESEARCHERS_GR_DE_FR : POLICY_GR_YES_DE_NO_FR_YES);
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
+        var filters = List.of(new ResolvedFilter(
+            IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")));
+        var timeRange = new ResolvedTimeRange(2022, 2023, MissingPeriodHandling.NULL_FILL);
+
+        var result = new TimeSeriesNormalizer(new DimensionMemberProviderRegistry(List.of())).normalize(
+            handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.NONE)),
+            timeRange, filters);
+
+        // 2022: Question1 + both areas; 2023: Question1 + the unpaused area only.
+        assertThat(capturedRequests).hasSize(5);
+        assertThat(result.data())
+            .extracting(dp -> dp.dimensions().get(IndicatorCodes.INITIATIVE_TYPE_DIMENSION) + "@" + dp.dimensions().get("period"))
+            .containsExactlyInAnyOrder("OA_PUBLICATION_POLICY@2022", "OPEN_DATA_POLICY@2022", "OPEN_DATA_POLICY@2023");
+        assertThat(result.data()).allSatisfy(dp -> assertThat(dp.value()).isEqualTo(40.0));
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
     }
 
     @Test

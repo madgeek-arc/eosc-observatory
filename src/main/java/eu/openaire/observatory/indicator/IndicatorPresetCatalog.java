@@ -179,9 +179,7 @@ public class IndicatorPresetCatalog {
      * Bar-chart / table / year-adopted+coverage-trend views for the "… by Areas", "… on area" and
      * "… by Countries and Areas" national policy/monitoring/financial-strategy presets. When
      * {@code selector} is non-null (the {@code initiativeType} one) the preset-query endpoint groups
-     * by {@code initiativeType} so one series/row comes back per area; {@code osp-5}
-     * ("Coverage of Researchers …") passes {@code null} — its backing indicator has no area
-     * breakdown.
+     * by {@code initiativeType} so one series/row comes back per area.
      */
     private static List<PresetView> areaTrendViews(ViewSelector selector) {
         return List.of(
@@ -696,12 +694,9 @@ public class IndicatorPresetCatalog {
                 .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(FINANCIAL_STRATEGY_AREA_TYPES)).fullWidth().order(20).build(),
             IndicatorPreset.builder("osp-3", "National Policies (number of policy areas per country)", OPEN_SCIENCE_POLICIES)
                 .views(areaCountViews(POLICY_AREA_TYPES)).indicatorCode(POLICY_AREAS_COUNT).order(30).build(),
-            // Registered for catalog completeness — not queryable yet, returns HTTP 501 (see
-            // IndicatorDefinitionCatalog.researcherPolicyCoverage() / docs/INDICATOR_TODO.md).
-            // researcher_policy_coverage has no initiativeType binding, so areaTrendViews takes no selector.
             IndicatorPreset.builder("osp-5", "Coverage of Researchers by National Open Science Policies in Europe", OPEN_SCIENCE_POLICIES)
-                .views(withTimeRangeSwitcher(areaTrendViews(null), AREA_TREND_TIME_RANGE_STYLES))
-                .indicatorCode(RESEARCHER_POLICY_COVERAGE).fullWidth().order(50).build()
+                .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
+                .indicatorCode(RESEARCHER_POLICY_COVERAGE).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(50).build()
 //            IndicatorPreset.builder("osp-6", "National Open Science Policies by Countries and Areas", OPEN_SCIENCE_POLICIES)
 //                .views(areaTrendViews(openScienceAreaSelector()))
 //                .indicatorCode(COUNTRY_POLICY_STATUS).presetFilters(initiativeTypes(POLICY_AREA_TYPES))
