@@ -265,21 +265,6 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void countryPolicyStatusRejectsNonPolicyInitiativeTypesWithoutQueryingTheSurvey() {
-        var handler = handlerReturning("{\"datasets\":[]}");
-        for (String type : List.of("OPEN_DATA_FINANCIAL_STRATEGY", "OPEN_DATA_MONITORING_INITIATIVE")) {
-            var filters = List.of(
-                new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of(type)), SURVEY_YEAR_2023);
-
-            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                    handler.execute(plan(countryPolicyStatusDefinition(), filters, List.of(), null, AggregationType.NONE)))
-                .isInstanceOf(eu.openaire.observatory.indicator.validation.InvalidFilterShapeException.class)
-                .hasMessageContaining(type);
-        }
-        assertThat(capturedRequests).isEmpty();
-    }
-
-    @Test
     void countryPolicyStatusCombinesImmediateOaPolicyWithItsMandatorySubQuestion() {
         var handler = handlerReturningEachInTurn(List.of(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]}]}}]}",
@@ -1270,18 +1255,6 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.dimensions()).containsExactlyInAnyOrder("period", IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
         assertThat(result.data()).hasSize(4);
         assertThat(result.data()).allSatisfy(dp -> assertThat(dp.value()).isEqualTo(40.0));
-    }
-
-    @Test
-    void researcherPolicyCoverageRejectsANonPolicyInitiativeType() {
-        var handler = handlerReturning(RESEARCHERS_GR_DE_FR);
-        var filters = List.of(
-            new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("SERVICES_MONITORING_INITIATIVE")),
-            SURVEY_YEAR_2023);
-
-        assertThatThrownBy(() -> handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE)))
-            .isInstanceOf(InvalidFilterShapeException.class);
-        assertThat(capturedRequests).isEmpty();
     }
 
     @Test

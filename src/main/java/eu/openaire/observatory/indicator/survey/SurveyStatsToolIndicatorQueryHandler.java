@@ -369,7 +369,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
      */
     private IndicatorResult queryResearcherPolicyCoverage(IndicatorExecutionPlan plan) {
         List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
-        requirePolicyTypes(types);
         boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
         boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
 
@@ -457,7 +456,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
      */
     private IndicatorResult queryCountryPolicyStatus(IndicatorExecutionPlan plan) {
         List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
-        requirePolicyTypes(types);
         boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
@@ -503,20 +501,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
-    /**
-     * Rejects any initiativeType other than the 12 "<AREA>_POLICY" members and
-     * {@link OpenScienceArea#IMMEDIATE_OA_POLICY}, the only ones with a mandatory sub-question.
-     */
-    private static void requirePolicyTypes(List<String> types) {
-        List<String> policyTypes = new ArrayList<>(OpenScienceArea.initiativeTypes(OpenScienceArea.InitiativeKind.POLICY));
-        policyTypes.add(OpenScienceArea.IMMEDIATE_OA_POLICY);
-        for (String type : types) {
-            if (!policyTypes.contains(type)) {
-                throw new InvalidFilterShapeException(INITIATIVE_TYPE_DIMENSION,
-                    "'%s' is not a policy initiative; expected one of %s".formatted(type, policyTypes));
-            }
-        }
-    }
 
     /**
      * Cross-topic composite for the "National Monitoring (number of monitored areas per country)" /

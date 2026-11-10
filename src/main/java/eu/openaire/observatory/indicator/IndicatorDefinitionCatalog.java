@@ -1,10 +1,12 @@
 package eu.openaire.observatory.indicator;
 
+import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
 import eu.openaire.observatory.indicator.model.DimensionType;
+import eu.openaire.observatory.indicator.model.DimensionValuePolicy;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorAccessLevel;
@@ -24,6 +26,7 @@ import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,7 +132,7 @@ public class IndicatorDefinitionCatalog {
         );
         DimensionDefinition surveyYearDimension = new DimensionDefinition(
             SURVEY_YEAR_DIMENSION, "Survey Year", DimensionType.INTEGER,
-            true, false, false, Set.of(FilterOperator.EQ), null
+            true, false, false, Set.of(FilterOperator.EQ), null, DimensionValuePolicy.YEAR
         );
         DimensionDefinition classificationDimension = new DimensionDefinition(
             CLASSIFICATION_DIMENSION, "Classification", DimensionType.STRING,
@@ -221,7 +224,7 @@ public class IndicatorDefinitionCatalog {
                 new IndicatorDimensionBinding(
                     ACCESS_STATUS_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
                     Set.of(FilterOperator.EQ), false
-                ),
+                ).withExclusiveWith(OA_LICENSE_STATUS_DIMENSION),
                 new IndicatorDimensionBinding(
                     OA_LICENSE_STATUS_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
                     Set.of(FilterOperator.EQ, FilterOperator.IN), false, true
@@ -539,7 +542,7 @@ public class IndicatorDefinitionCatalog {
             IndicatorValueType.TEXT, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.CATEGORY, RenderHint.ENTITY_MAP,
             NO_AGGREGATION_POLICY,
             null,
-            Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
+            Set.of(policyInitiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
             TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
@@ -613,7 +616,7 @@ public class IndicatorDefinitionCatalog {
             IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
             NO_AGGREGATION_POLICY,
             new RatioPolicy(ZeroDenominatorHandling.NULL),
-            Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
+            Set.of(policyInitiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
             TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
@@ -768,6 +771,16 @@ public class IndicatorDefinitionCatalog {
             INITIATIVE_TYPE_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
             Set.of(FilterOperator.EQ, FilterOperator.IN), true, true
         );
+    }
+
+    /**
+     * {@link #initiativeTypeFilterGroupBinding()} narrowed to the members with a mandatory
+     * sub-question: every {@code *_POLICY} member and {@link OpenScienceArea#IMMEDIATE_OA_POLICY}.
+     */
+    private static IndicatorDimensionBinding policyInitiativeTypeFilterGroupBinding() {
+        List<String> policyTypes = new ArrayList<>(OpenScienceArea.initiativeTypes(OpenScienceArea.InitiativeKind.POLICY));
+        policyTypes.add(OpenScienceArea.IMMEDIATE_OA_POLICY);
+        return initiativeTypeFilterGroupBinding().withAllowedMembers(policyTypes);
     }
 
     /** Optional initiativeType grouping with no filtering: fans a per-country count out into one count per area. */

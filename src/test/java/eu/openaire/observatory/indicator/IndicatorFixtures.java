@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
 import eu.openaire.observatory.indicator.model.DimensionType;
+import eu.openaire.observatory.indicator.model.DimensionValuePolicy;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorAccessLevel;
@@ -73,7 +74,8 @@ public final class IndicatorFixtures {
             false,
             false,
             Set.of(FilterOperator.EQ),
-            null
+            null,
+            DimensionValuePolicy.YEAR
         );
     }
 

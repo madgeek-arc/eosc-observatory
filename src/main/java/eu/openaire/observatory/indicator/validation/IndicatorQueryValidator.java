@@ -1,9 +1,9 @@
 package eu.openaire.observatory.indicator.validation;
 
-import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
+import eu.openaire.observatory.indicator.model.DimensionValuePolicy;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorDimensionBinding;
@@ -77,6 +77,7 @@ public class IndicatorQueryValidator {
             .toList();
 
         requireGroupByForMultiValuedFilters(definition, filters, query.groupBy());
+        rejectExclusiveDimensions(definition, filters, query.groupBy());
 
         ResolvedTimeRange timeRange = resolveTimeRange(definition, query);
         requireTimeScope(definition, query, timeRange);
@@ -189,12 +190,16 @@ public class IndicatorQueryValidator {
             throw new UnsupportedOperatorException(filter.dimension(), filter.operator());
         }
 
-        List<Object> values = IndicatorCodes.SURVEY_YEAR_DIMENSION.equals(filter.dimension())
-            ? normalizeSurveyYearValues(filter) : List.copyOf(filter.values());
+        boolean yearValued = dimensionDefinition.valuePolicy() == DimensionValuePolicy.YEAR;
+        List<Object> values = yearValued ? normalizeYearValues(filter) : List.copyOf(filter.values());
         if (filter.operator() == FilterOperator.IN || filter.operator() == FilterOperator.NOT_IN) {
             values = values.stream().distinct().toList();
         }
-        validateFilterValues(definition.code(), new IndicatorFilter(filter.dimension(), filter.operator(), values));
+        IndicatorFilter normalized = new IndicatorFilter(filter.dimension(), filter.operator(), values);
+        if (!yearValued) {
+            validateFilterValues(definition.code(), normalized);
+        }
+        requireAllowedMembers(definition, binding, normalized);
 
         return new ResolvedFilter(filter.dimension(), filter.operator(), values);
     }
@@ -207,9 +212,6 @@ public class IndicatorQueryValidator {
         if (!VALUE_CHECKABLE_OPERATORS.contains(filter.operator())) {
             return;
         }
-        if (IndicatorCodes.SURVEY_YEAR_DIMENSION.equals(filter.dimension())) {
-            return; // deliberately NOT checked against the member provider — see SurveyYearDimensionMemberProvider
-        }
         memberProviders.find(filter.dimension()).ifPresent(provider -> {
             Set<String> validCodes = provider.validCodes(indicatorCode);
             for (Object value : filter.values()) {
@@ -220,14 +222,42 @@ public class IndicatorQueryValidator {
         });
     }
 
+    /** Rejects a filter value outside the binding's {@code allowedMembers}, when it declares any. */
+    private void requireAllowedMembers(IndicatorDefinition definition, IndicatorDimensionBinding binding, IndicatorFilter filter) {
+        if (binding.allowedMembers().isEmpty() || !VALUE_CHECKABLE_OPERATORS.contains(filter.operator())) {
+            return;
+        }
+        for (Object value : filter.values()) {
+            if (!binding.allowedMembers().contains(String.valueOf(value))) {
+                throw new InvalidFilterShapeException(filter.dimension(), "'%s' is not allowed for indicator %s; expected one of %s"
+                    .formatted(value, definition.code(), binding.allowedMembers()));
+            }
+        }
+    }
+
+    /** Rejects a query that uses, as a filter or a groupBy, two dimensions a binding declares exclusive. */
+    private void rejectExclusiveDimensions(IndicatorDefinition definition, List<ResolvedFilter> filters, List<String> groupBy) {
+        Set<String> used = new HashSet<>(groupBy);
+        filters.forEach(filter -> used.add(filter.dimensionCode()));
+        for (IndicatorDimensionBinding binding : definition.dimensionBindings()) {
+            if (!used.contains(binding.dimensionCode())) {
+                continue;
+            }
+            for (String other : binding.exclusiveWith()) {
+                if (used.contains(other)) {
+                    throw new IndicatorValidationException(
+                        binding.dimensionCode() + " and " + other + " cannot be combined for indicator " + definition.code());
+                }
+            }
+        }
+    }
+
     /**
-     * A {@code surveyYear} filter is only checked for being a well-formed year within the supported
-     * span — never against the member list. A dashboard is configured with a fixed calendar range
-     * (e.g. 2018–2026); the survey-stats-tool has data for only part of it, and a year it lacks must
-     * degrade to {@code null} values downstream, not be rejected here. A non-integer or out-of-span
-     * value is still a clean 400 so the handler's {@code Integer.parseInt} never sees garbage.
+     * A {@link DimensionValuePolicy#YEAR} filter value is only checked for being a well-formed year
+     * within the supported span. A non-integer or out-of-span value is a clean 400, so handlers
+     * parsing it never see garbage.
      */
-    private List<Object> normalizeSurveyYearValues(IndicatorFilter filter) {
+    private List<Object> normalizeYearValues(IndicatorFilter filter) {
         List<Object> normalized = new ArrayList<>();
         int currentYear = Year.now().getValue();
         for (Object value : filter.values()) {
@@ -246,25 +276,23 @@ public class IndicatorQueryValidator {
     }
 
     /**
-     * An indicator that binds {@code surveyYear} as an <em>optional</em> filter (every
-     * survey-stats-tool indicator does, since a {@code timeSeries} range is the alternative way to
-     * pick years) needs one or the other — there is no "latest survey" default. Rejected here as a
-     * 400 rather than left to blow up as a 500 inside the handler's {@code resolveYears}.
+     * An indicator that binds a {@link DimensionValuePolicy#YEAR} dimension as an <em>optional</em>
+     * filter needs either a time series or a filter on that dimension: there is no "latest year"
+     * default.
      */
     private void requireTimeScope(IndicatorDefinition definition, IndicatorQuery query, ResolvedTimeRange timeRange) {
         if (timeRange != null) {
             return;
         }
-        boolean bindsOptionalSurveyYear = definition.dimensionBindings().stream()
-            .anyMatch(binding -> IndicatorCodes.SURVEY_YEAR_DIMENSION.equals(binding.dimensionCode())
-                && !binding.requiredFilter());
-        if (!bindsOptionalSurveyYear) {
-            return;
-        }
-        boolean hasSurveyYearFilter = query.filters().stream()
-            .anyMatch(filter -> IndicatorCodes.SURVEY_YEAR_DIMENSION.equals(filter.dimension()));
-        if (!hasSurveyYearFilter) {
-            throw new MissingTimeScopeException(definition.code());
+        for (IndicatorDimensionBinding binding : definition.dimensionBindings()) {
+            if (binding.requiredFilter()
+                    || dimensions.getRequired(binding.dimensionCode()).valuePolicy() != DimensionValuePolicy.YEAR) {
+                continue;
+            }
+            boolean filtered = query.filters().stream().anyMatch(filter -> binding.dimensionCode().equals(filter.dimension()));
+            if (!filtered) {
+                throw new MissingTimeScopeException(definition.code());
+            }
         }
     }
 

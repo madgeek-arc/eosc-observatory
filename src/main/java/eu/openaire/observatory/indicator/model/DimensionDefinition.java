@@ -14,9 +14,17 @@ public record DimensionDefinition(
     boolean groupable,
     boolean sortable,
     Set<FilterOperator> supportedOperators,
-    String parentDimensionCode // nullable; reserved for future hierarchies, unused in v1
+    String parentDimensionCode, // nullable; reserved for future hierarchies, unused in v1
+    DimensionValuePolicy valuePolicy
 ) {
     public DimensionDefinition {
         supportedOperators = Set.copyOf(supportedOperators);
+    }
+
+    /** A dimension whose filter values are checked against its members. */
+    public DimensionDefinition(String code, String label, DimensionType type, boolean filterable, boolean groupable,
+                               boolean sortable, Set<FilterOperator> supportedOperators, String parentDimensionCode) {
+        this(code, label, type, filterable, groupable, sortable, supportedOperators, parentDimensionCode,
+            DimensionValuePolicy.MEMBERS);
     }
 }

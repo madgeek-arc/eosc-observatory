@@ -355,16 +355,6 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void publicationsCountRejectsAccessStatusCombinedWithOaLicenseStatus() {
-        var handler = handlerReturning("{\"data\":[]}");
-        var groupBy = List.of(
-            new ResolvedDimension(IndicatorCodes.ACCESS_STATUS_DIMENSION), new ResolvedDimension(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION));
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> handler.execute(plan(countDefinition(), List.of(), groupBy, null)))
-            .isInstanceOf(eu.openaire.observatory.indicator.validation.IndicatorValidationException.class);
-    }
-
-    @Test
     void publicationsCountWithCountryFilterAddsCountryCodeToRequest() {
         var handler = handlerReturning("{\"data\":[[[\"777\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")));

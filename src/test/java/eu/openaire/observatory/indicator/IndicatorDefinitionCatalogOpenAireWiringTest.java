@@ -9,6 +9,7 @@ import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
+import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
 import eu.openaire.observatory.indicator.validation.MissingRequiredFilterException;
 import eu.openaire.observatory.indicator.validation.UnsupportedDimensionException;
 import org.junit.jupiter.api.Test;
@@ -322,5 +323,22 @@ class IndicatorDefinitionCatalogOpenAireWiringTest {
             .extracting("dimensionCode").contains(IndicatorCodes.COUNTRY_DIMENSION);
         assertThat(validator.compile(groupQuery, ALLOW_ALL).groupBy())
             .extracting("dimensionCode").containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
+    }
+
+    @Test
+    void publicationsCountRejectsAccessStatusCombinedWithOaLicenseStatus() {
+        var grouped = IndicatorQueryBuilder.forIndicator(IndicatorCodes.PUBLICATIONS_COUNT)
+            .withGroupBy(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.OA_LICENSE_STATUS_DIMENSION)
+            .build();
+        var filteredAndGrouped = IndicatorQueryBuilder.forIndicator(IndicatorCodes.PUBLICATIONS_COUNT)
+            .withFilters(new IndicatorFilter(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of("CLOSED")))
+            .withGroupBy(IndicatorCodes.ACCESS_STATUS_DIMENSION)
+            .build();
+
+        for (var query : List.of(grouped, filteredAndGrouped)) {
+            assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+                .isInstanceOf(IndicatorValidationException.class)
+                .hasMessage("accessStatus and oaLicenseStatus cannot be combined for indicator publications.count");
+        }
     }
 }

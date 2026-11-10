@@ -2,7 +2,6 @@ package eu.openaire.observatory.indicator.openaire;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
-import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
 import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
@@ -183,10 +182,6 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
 
         List<OpenAireOaLicenseStatus> licenseStatuses = resolveOaLicenseStatusGroupValues(plan, groupByCodes);
         boolean byLicenseStatus = licenseStatuses.get(0) != null;
-        if (byLicenseStatus && accessModes.get(0) != null) {
-            throw new IndicatorValidationException(
-                "accessStatus and oaLicenseStatus cannot be combined for indicator " + plan.definition().code());
-        }
 
         record Cell(OpenAireAccessMode accessMode, OpenAireOaLicenseStatus licenseStatus, Period period) {
         }

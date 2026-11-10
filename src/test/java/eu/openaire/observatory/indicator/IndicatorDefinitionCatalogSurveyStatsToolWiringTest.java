@@ -10,6 +10,7 @@ import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHan
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
+import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
 import eu.openaire.observatory.indicator.validation.MissingRequiredFilterException;
 import eu.openaire.observatory.indicator.validation.MissingTimeScopeException;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
         var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
             .withFilters(
                 new IndicatorFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")),
-                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")),
+                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")),
                 SURVEY_YEAR_2023
             )
             .build();
@@ -95,7 +96,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     void countryInitiativeStatusWithInitiativeTypeAndSurveyYearFiltersValidates() {
         var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(
-                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")),
+                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")),
                 SURVEY_YEAR_2023
             )
             .build();
@@ -130,7 +131,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
         // surveyYear is optional now, but a query with neither it nor a timeSeries range has no
         // year to resolve — rejected as a 400 rather than left to blow up in the handler.
         var query = IndicatorQueryBuilder.forIndicator(indicatorCode)
-            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")))
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
             .build();
 
         assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
@@ -151,7 +152,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     void aSurveyYearFilterAloneStillSatisfiesTheTwoPerCountryStatusIndicators(String indicatorCode) {
         var query = IndicatorQueryBuilder.forIndicator(indicatorCode)
             .withFilters(
-                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")),
+                new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")),
                 SURVEY_YEAR_2023
             )
             .build();
@@ -181,7 +182,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     @Test
     void euCountryCoverageSurveyYearFilterIsOptionalAndTimeSeriesIsAccepted() {
         var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
-            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")))
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
             .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
             .build();
 
@@ -213,7 +214,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     @ValueSource(strings = {IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.COUNTRY_POLICY_STATUS})
     void timeSeriesIsAcceptedOnTheTwoPerCountryStatusIndicators(String indicatorCode) {
         var query = IndicatorQueryBuilder.forIndicator(indicatorCode)
-            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")))
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
             .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
             .build();
 
@@ -300,5 +301,29 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
         var plan = validator.compile(query, ALLOW_ALL);
 
         assertThat(plan.groupBy()).extracting("dimensionCode").containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {IndicatorCodes.COUNTRY_POLICY_STATUS, IndicatorCodes.RESEARCHER_POLICY_COVERAGE})
+    void thePolicyIndicatorsRejectANonPolicyInitiativeType(String indicatorCode) {
+        for (String type : List.of("OPEN_DATA_FINANCIAL_STRATEGY", "OPEN_DATA_MONITORING_INITIATIVE")) {
+            var query = IndicatorQueryBuilder.forIndicator(indicatorCode)
+                .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of(type)), SURVEY_YEAR_2023)
+                .build();
+
+            assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+                .isInstanceOf(InvalidFilterShapeException.class)
+                .hasMessageContaining(type);
+        }
+    }
+
+    @Test
+    void countryInitiativeStatusAcceptsANonPolicyInitiativeType() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ,
+                List.of("OPEN_DATA_MONITORING_INITIATIVE")), SURVEY_YEAR_2023)
+            .build();
+
+        assertThat(validator.compile(query, ALLOW_ALL).filters()).hasSize(2);
     }
 }
