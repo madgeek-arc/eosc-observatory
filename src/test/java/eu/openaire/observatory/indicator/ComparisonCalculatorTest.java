@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.model.IndicatorSemanticType;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
 import eu.openaire.observatory.indicator.result.ComparisonValue;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.result.QueryExecutionMetadata;
@@ -158,6 +159,30 @@ class ComparisonCalculatorTest {
         assertThat(compared.dimensions())
             .doesNotContain(TimeSeriesNormalizer.PERIOD_DIMENSION)
             .contains(ComparisonCalculator.FROM_PERIOD_DIMENSION, ComparisonCalculator.TO_PERIOD_DIMENSION);
+    }
+
+    @Test
+    void aPairWithAnExcludedEndpointHasNoDelta() {
+        var base = resultWithPeriods(Map.of("2020", 100, "2022", 150));
+        var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
+            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+        var range = new ResolvedTimeRange(2020, 2022, null);
+
+        var compared = calculator.compare(result, ComparisonMode.CONSECUTIVE, range, IndicatorSemanticType.MEASURE);
+
+        assertThat(compared.data()).isEmpty();
+        assertThat(compared.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2021));
+    }
+
+    @Test
+    void aPairWithAnOrdinaryGapStillHasAnEmptyDelta() {
+        var result = resultWithPeriods(Map.of("2020", 100, "2022", 150));
+        var range = new ResolvedTimeRange(2020, 2022, null);
+
+        var compared = calculator.compare(result, ComparisonMode.CONSECUTIVE, range, IndicatorSemanticType.MEASURE);
+
+        assertThat(compared.data()).hasSize(2);
+        assertThat(pairValue(compared, "2020", "2021")).isEqualTo(new ComparisonValue(null, null));
     }
 
     private static ComparisonValue pairValue(IndicatorResult result, String from, String to) {

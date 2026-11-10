@@ -40,5 +40,6 @@ class IndicatorResultSerializationTest {
         assertThat(exclusions.get(0).has("member")).isFalse();
         assertThat(exclusions.get(1).get("member").asText()).isEqualTo("SERVICES");
         assertThat(exclusions.get(1).get("reason").asText()).isEqualTo("QUESTION_PAUSED");
+        assertThat(exclusions.get(1).get("effect").asText()).isEqualTo("OMITTED");
     }
 }

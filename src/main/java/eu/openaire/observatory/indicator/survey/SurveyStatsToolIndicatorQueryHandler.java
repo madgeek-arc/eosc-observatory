@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BinaryOperator;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 /**
@@ -188,6 +189,30 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         return true;
     }
 
+    /**
+     * The members of {@code dimension} whose question is not paused in {@code year}, for a value that is
+     * either split per member or summed across them. Split: each paused member is recorded as omitted.
+     * Summed: each paused member is recorded as partial, or, when every member is paused, the whole
+     * period is recorded as omitted and the result is empty.
+     */
+    private List<String> unpausedMembers(PausedSurveyQuestions.Snapshot paused, List<IndicatorExclusion> exclusions,
+                                         int year, String dimension, List<String> members,
+                                         Function<String, String> questionCode, boolean splitByMember) {
+        List<String> unpaused = members.stream().filter(m -> !paused.isPaused(year, questionCode.apply(m))).toList();
+        if (!splitByMember && unpaused.isEmpty()) {
+            exclusions.add(IndicatorExclusion.questionPaused(year));
+            return unpaused;
+        }
+        for (String member : members) {
+            if (!unpaused.contains(member)) {
+                exclusions.add(splitByMember
+                    ? IndicatorExclusion.questionPaused(year, dimension, member)
+                    : IndicatorExclusion.questionPausedPartial(year, dimension, member));
+            }
+        }
+        return unpaused;
+    }
+
     private void warnNoData(int year, String questionCode, String indicatorCode) {
         if (loggedMissingData.add(year + "|" + questionCode)) {
             logger.warn("survey-stats-tool has no data for reference year {}, question {} (indicator {})", year, questionCode, indicatorCode);
@@ -247,7 +272,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
-                excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type));
+                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                    continue;
+                }
                 InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
                 paused, year, questionCodeForInitiativeType(type), plan.definition().code());
                 narrowToRequestedCountries(plan, fetch.byCountry(), STATUS_AWAITING_DATA).forEach((country, status) -> {
@@ -289,7 +316,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
-                excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type));
+                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                    continue;
+                }
                 InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
                 paused, year, questionCodeForInitiativeType(type), plan.definition().code());
 
@@ -448,7 +477,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
                 String questionCode = questionCodeForInitiativeType(type);
-                excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode);
+                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode)) {
+                    continue;
+                }
                 String indicatorCode = plan.definition().code();
                 Map<String, String> baseByCountry = narrowToRequestedCountries(
                     plan, fetchInitiativeStatusByCountry(paused, year, questionCode, indicatorCode).byCountry(), STATUS_AWAITING_DATA);
@@ -543,12 +574,13 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             return buildResult(plan, dimensionKeysFor(List.of(INITIATIVE_TYPE_DIMENSION), plan), data, exclusions);
         }
         for (int year : years) {
+            List<String> unpausedTypes = unpausedMembers(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, types,
+                this::questionCodeForInitiativeType, false);
+            if (unpausedTypes.isEmpty()) {
+                continue;
+            }
             Map<String, Long> countByCountry = new LinkedHashMap<>();
-            int totalAreas = 0;
-            for (String type : types) {
-                if (!excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
-                    totalAreas++;
-                }
+            for (String type : unpausedTypes) {
                 InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
                 paused, year, questionCodeForInitiativeType(type), plan.definition().code());
                 fetch.byCountry().forEach((country, status) -> {
@@ -560,7 +592,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 });
             }
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
-            long total = totalAreas;
+            long total = unpausedTypes.size();
             narrowToRequestedCountries(plan, countByCountry).forEach((country, count) -> {
                 Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
                 dimensions.put(COUNTRY_DIMENSION, country);
@@ -636,10 +668,14 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
 
+            List<String> unpausedAreas = unpausedMembers(paused, exclusions, year, INVESTMENT_AREA_DIMENSION, areas,
+                this::questionCodeForInvestmentArea, byArea);
+            if (unpausedAreas.isEmpty()) {
+                continue;
+            }
             Map<String, Map<String, Double>> millionsByCountryPerArea = new LinkedHashMap<>();
             Map<String, Double> millionsByCountryAllAreas = new LinkedHashMap<>();
-            for (String area : areas) {
-                excludeIfPaused(paused, exclusions, year, INVESTMENT_AREA_DIMENSION, area, questionCodeForInvestmentArea(area));
+            for (String area : unpausedAreas) {
                 Map<String, Double> millionsByCountry = fetchDoublesByCountry(
                 paused, year, questionCodeForInvestmentArea(area), plan.definition().code());
                 millionsByCountryPerArea.put(area, millionsByCountry);
@@ -647,7 +683,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             }
 
             if (byArea) {
-                for (String area : areas) {
+                for (String area : unpausedAreas) {
                     Map<String, Double> millionsByCountry = millionsByCountryPerArea.get(area);
                     if (byCountry) {
                         narrowToRequestedCountries(plan, millionsByCountry).forEach((country, millions) -> {
@@ -735,6 +771,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         for (int year : years) {
             if (paused.isPaused(year, questionCode)) {
                 exclusions.add(IndicatorExclusion.questionPaused(year));
+                continue;
             }
             Map<String, Long> countByCountry = fetchCountsByCountry(paused, year, questionCode, plan.definition().code());
             Map<String, Object> periodDimensions = periodDimensions(plan, year);

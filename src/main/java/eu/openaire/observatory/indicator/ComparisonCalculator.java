@@ -17,6 +17,9 @@ import java.util.Map;
  * Turns a raw per-period IndicatorResult (already gap-filled by TimeSeriesNormalizer) into
  * period-over-period deltas, grouping by every dimension except "period" the same way
  * TimeSeriesNormalizer does, so a multi-country result is diffed per country independently.
+ * A pair whose endpoint is missing because it is listed in {@link IndicatorResult#exclusions()}
+ * gets no delta, while one missing for any other reason gets an empty delta. The exclusions are kept as
+ * they are and still name the source periods.
  */
 @Service
 public class ComparisonCalculator {
@@ -46,6 +49,10 @@ public class ComparisonCalculator {
             for (int[] pair : pairsFor(mode, timeRange)) {
                 IndicatorDataPoint base = byPeriod.get(String.valueOf(pair[0]));
                 IndicatorDataPoint target = byPeriod.get(String.valueOf(pair[1]));
+                if ((base == null && isExcluded(result, groupKey, pair[0]))
+                    || (target == null && isExcluded(result, groupKey, pair[1]))) {
+                    continue;
+                }
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
                 dimensions.put(FROM_PERIOD_DIMENSION, String.valueOf(pair[0]));
                 dimensions.put(TO_PERIOD_DIMENSION, String.valueOf(pair[1]));
@@ -59,6 +66,12 @@ public class ComparisonCalculator {
         dimensions.add(TO_PERIOD_DIMENSION);
 
         return new IndicatorResult(result.metadata(), dimensions, compared, result.execution(), result.summary(), result.exclusions());
+    }
+
+    /** Whether the group's point for {@code period} was left out because it could not be collected. */
+    private static boolean isExcluded(IndicatorResult result, Map<String, Object> groupKey, int period) {
+        String periodKey = String.valueOf(period);
+        return result.exclusions().stream().anyMatch(exclusion -> exclusion.appliesTo(groupKey, periodKey));
     }
 
     private List<int[]> pairsFor(ComparisonMode mode, ResolvedTimeRange timeRange) {

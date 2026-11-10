@@ -34,10 +34,11 @@ import java.util.Map;
  * dimension at all is unaffected: zero rows there already gets null/zero-filled across the whole
  * requested range, since there's no group identity involved.
  *
- * <p>A missing period that the result lists in {@link IndicatorResult#exclusions()} for that group
- * is left out rather than filled: the value could not be collected, which is neither zero nor an
- * ordinary gap. A point the handler returned for an excluded period is kept as is. An exclusion that
- * names a dimension the group is not split by applies to every group.
+ * <p>A missing period that the result lists as {@code OMITTED} in {@link IndicatorResult#exclusions()}
+ * for that group is left out rather than filled: the value could not be collected, which is neither
+ * zero nor an ordinary gap. A point the handler returned for an excluded period is kept as is. An
+ * omitted exclusion that names a dimension the group is not split by applies to every group. A
+ * {@code PARTIAL} exclusion never stops a period from being filled.
  */
 @Service
 public class TimeSeriesNormalizer {

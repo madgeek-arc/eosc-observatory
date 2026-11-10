@@ -705,8 +705,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             assertThat(dp.total()).isEqualTo(10L);
         });
         assertThat(paused.exclusions()).containsExactlyInAnyOrder(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_MONITORING_INITIATIVE"),
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "REPOSITORIES_CONNECT_MONITORING_INITIATIVE"));
+            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_MONITORING_INITIATIVE"),
+            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "REPOSITORIES_CONNECT_MONITORING_INITIATIVE"));
         assertThat(unpaused.data()).singleElement().satisfies(dp -> {
             assertThat(dp.value()).isEqualTo(12L);
             assertThat(dp.total()).isEqualTo(12L);
@@ -715,19 +715,48 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void financialInvestmentReportsThePausedAreasItLeftOut() {
+    void financialInvestmentTotalReportsThePausedAreasAsPartial() {
         var handler = handlerWithPausedQuestions(year -> Set.of("Question76", "Question80"),
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"FI\",\"10\"]}]}}]}");
 
         var result = handler.execute(plan(financialInvestmentDefinition(), List.of(SURVEY_YEAR_2023), List.of(), null, AggregationType.SUM));
 
+        assertThat(result.data()).singleElement().satisfies(dp -> assertThat(dp.value()).isNotNull());
         assertThat(result.exclusions()).containsExactlyInAnyOrder(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"),
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "REPOSITORIES_CONNECT"));
+            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"),
+            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "REPOSITORIES_CONNECT"));
     }
 
     @Test
-    void countByQuestionReportsAWholeValueExclusionForAPausedQuestion() {
+    void financialInvestmentByAreaOmitsThePausedAreas() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question76"),
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"FI\",\"10\"]}]}}]}");
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INVESTMENT_AREA_DIMENSION));
+
+        var result = handler.execute(plan(financialInvestmentDefinition(), List.of(SURVEY_YEAR_2023), groupBy, null, AggregationType.SUM));
+
+        assertThat(result.data())
+            .noneMatch(dp -> "SERVICES".equals(dp.dimensions().get(IndicatorCodes.INVESTMENT_AREA_DIMENSION)))
+            .allSatisfy(dp -> assertThat(dp.value()).isNotNull());
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"));
+    }
+
+    @Test
+    void financialInvestmentTotalIsOmittedWhenEveryRequestedAreaIsPaused() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question56"),
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"FI\",\"10\"]}]}}]}");
+
+        var result = handler.execute(plan(financialInvestmentDefinition(),
+            List.of(SURVEY_YEAR_2023, INVESTMENT_AREA_OA_PUBLICATION), List.of(), null, AggregationType.SUM));
+
+        assertThat(capturedRequests).isEmpty();
+        assertThat(result.data()).isEmpty();
+        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
+    }
+
+    @Test
+    void countByQuestionOmitsThePausedYear() {
         var handler = handlerWithPausedQuestions(year -> Set.of("Question89"),
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"FI\",\"10\"]}]}}]}");
 
@@ -735,7 +764,39 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
         assertThat(capturedRequests).isEmpty();
         assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
-        assertThat(result.data().get(0).value()).isNull();
+        assertThat(result.data()).isEmpty();
+    }
+
+    @Test
+    void countryInitiativeStatusOmitsAPausedMemberEvenForRequestedCountries() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question26"),
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
+        var filters = List.of(SURVEY_YEAR_2023,
+            new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("SERVICES_POLICY")),
+            new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE")));
+
+        var status = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var policyStatus = handler.execute(plan(countryPolicyStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
+
+        assertThat(capturedRequests).isEmpty();
+        assertThat(status.data()).isEmpty();
+        assertThat(policyStatus.data()).isEmpty();
+    }
+
+    @Test
+    void euCountryCoverageByInitiativeTypeOmitsThePausedArea() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question26"),
+            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
+        var filters = List.of(SURVEY_YEAR_2023, new ResolvedFilter(
+            IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("SERVICES_POLICY", "OPEN_DATA_POLICY")));
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
+
+        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+
+        assertThat(result.data()).singleElement()
+            .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY"));
     }
 
     @Test
@@ -753,6 +814,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(capturedRequests).isEmpty();
         assertThat(coverage.exclusions()).containsExactly(expected);
         assertThat(status.exclusions()).containsExactly(expected);
+        assertThat(coverage.data()).isEmpty();
+        assertThat(status.data()).isEmpty();
     }
 
     @Test

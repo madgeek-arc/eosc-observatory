@@ -152,6 +152,24 @@ class TimeSeriesNormalizerTest {
     }
 
     @Test
+    void aPartialExclusionDoesNotStopFilling() {
+        var metadata = new IndicatorMetadata("oa.monitored_areas_count", "label", null, null, null);
+        var data = List.of(
+            new IndicatorDataPoint(Map.of("country", "GR", "period", "2020"), 5),
+            new IndicatorDataPoint(Map.of("country", "DE", "period", "2020"), 3),
+            new IndicatorDataPoint(Map.of("country", "GR", "period", "2021"), 4));
+        var result = new IndicatorResult(metadata, List.of("country", "period"), data,
+            new QueryExecutionMetadata(Instant.now(), false), List.of(),
+            List.of(IndicatorExclusion.questionPausedPartial(2021, "initiativeType", "SERVICES_MONITORING_INITIATIVE")));
+        var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.NULL_FILL);
+
+        var normalized = normalizer.normalize(result, range, List.of());
+
+        assertThat(normalized.data()).hasSize(4);
+        assertThat(valueFor(normalized, "country", "DE", "2021")).isNull();
+    }
+
+    @Test
     void nullFillsMissingYears() {
         var result = resultWithPeriods(Map.of("2020", 10));
         var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.NULL_FILL);
