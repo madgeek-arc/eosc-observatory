@@ -18,6 +18,11 @@ import java.util.Map;
  * except "period" — the same convention {@link TimeSeriesNormalizer}/{@link ComparisonCalculator}
  * already use — so a multi-country series gets one summary per country, not one number blended across
  * countries and years together.
+ *
+ * <p>A summary is computed only from periods with a numeric value whose value is complete: a period
+ * that {@link IndicatorResult#exclusions()} marks as {@code PARTIAL} for the group is skipped, since its
+ * value was computed without some members and would understate the summary. Each summary point lists
+ * the periods it was computed from in {@code periods}; with none, its value is null and the list empty.
  */
 @Service
 public class TimeSeriesAggregationCalculator {
@@ -38,22 +43,28 @@ public class TimeSeriesAggregationCalculator {
 
         List<IndicatorDataPoint> summary = new ArrayList<>();
         for (var group : byGroup.entrySet()) {
-            List<Number> values = group.getValue().stream()
-                .sorted(Comparator.comparingInt(dp ->
-                    Integer.parseInt(String.valueOf(dp.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION)))))
-                .map(IndicatorDataPoint::value)
-                .filter(Number.class::isInstance)
-                .map(Number.class::cast)
+            Map<String, Object> groupKey = group.getKey();
+            List<IndicatorDataPoint> used = group.getValue().stream()
+                .filter(dp -> dp.value() instanceof Number)
+                .filter(dp -> result.exclusions().stream()
+                    .noneMatch(exclusion -> exclusion.marksPartial(groupKey, periodOf(dp))))
+                .sorted(Comparator.comparingInt(dp -> Integer.parseInt(periodOf(dp))))
                 .toList();
+            List<Number> values = used.stream().map(dp -> (Number) dp.value()).toList();
+            List<String> periods = used.stream().map(TimeSeriesAggregationCalculator::periodOf).toList();
 
             for (AggregationType type : types) {
-                Map<String, Object> dimensions = new LinkedHashMap<>(group.getKey());
+                Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
                 dimensions.put(AGGREGATION_DIMENSION, type.name());
-                summary.add(new IndicatorDataPoint(dimensions, aggregate(type, values)));
+                summary.add(new IndicatorDataPoint(dimensions, aggregate(type, values), null, periods));
             }
         }
 
         return new IndicatorResult(result.metadata(), result.dimensions(), result.data(), result.execution(), summary, result.exclusions());
+    }
+
+    private static String periodOf(IndicatorDataPoint point) {
+        return String.valueOf(point.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION));
     }
 
     /**

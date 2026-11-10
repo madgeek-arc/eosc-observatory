@@ -76,7 +76,8 @@ class IndicatorQueryServiceTest {
             .withSeriesAggregations(AggregationType.AVG)
             .withComparisonMode(ComparisonMode.TWO_POINT).build();
         var result = service.execute(query, level -> true);
-        assertThat(result.summary()).containsExactly(new IndicatorDataPoint(Map.of("aggregation", "AVG"), 10.0));
+        assertThat(result.summary()).containsExactly(
+            new IndicatorDataPoint(Map.of("aggregation", "AVG"), 10.0, null, List.of("2021", "2022", "2023")));
         assertThat(result.data()).containsExactly(new IndicatorDataPoint(
             Map.of("fromPeriod", "2021", "toPeriod", "2023"), new ComparisonValue(10L, 100.0)));
     }

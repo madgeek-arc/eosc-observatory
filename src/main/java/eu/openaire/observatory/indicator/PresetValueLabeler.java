@@ -45,6 +45,6 @@ public class PresetValueLabeler {
         } else {
             relabeled = value; // numbers and the like are never legend categories
         }
-        return relabeled == value ? point : new IndicatorDataPoint(point.dimensions(), relabeled, point.total());
+        return relabeled == value ? point : new IndicatorDataPoint(point.dimensions(), relabeled, point.total(), point.periods());
     }
 }

@@ -111,4 +111,18 @@ class PresetValueLabelerTest {
 
         assertThat(relabeled.summary().get(0).value()).isEqualTo("Does not have national monitoring");
     }
+
+    @Test
+    void relabellingASummaryPointKeepsItsPeriods() {
+        var summaryPoint = new IndicatorDataPoint(Map.of("aggregation", "AVG"), null, null, List.of());
+        IndicatorResult withSummary = new IndicatorResult(
+            new IndicatorMetadata("oa.country_initiative_status", "National Monitoring", null, null, null),
+            List.of("country"), List.of(point("GR", "YES")),
+            new QueryExecutionMetadata(Instant.EPOCH, false), List.of(summaryPoint));
+
+        IndicatorResult relabeled = labeler.relabel(presetWithLabels(monitoringLabels, "N/A"), withSummary);
+
+        assertThat(relabeled.summary().get(0).value()).isEqualTo("N/A");
+        assertThat(relabeled.summary().get(0).periods()).isEmpty();
+    }
 }

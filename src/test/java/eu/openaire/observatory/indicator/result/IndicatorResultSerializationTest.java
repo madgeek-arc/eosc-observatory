@@ -28,6 +28,19 @@ class IndicatorResultSerializationTest {
     }
 
     @Test
+    void periodsArePresentOnSummaryPointsOnly() {
+        var result = new IndicatorResult(null, List.of("period"),
+            List.of(new IndicatorDataPoint(Map.of("period", "2021"), 3)),
+            new QueryExecutionMetadata(Instant.EPOCH, false),
+            List.of(new IndicatorDataPoint(Map.of("aggregation", "AVG"), 3.0, null, List.of("2021"))));
+
+        JsonNode json = mapper.valueToTree(result);
+
+        assertThat(json.get("data").get(0).has("periods")).isFalse();
+        assertThat(json.get("summary").get(0).get("periods").get(0).asText()).isEqualTo("2021");
+    }
+
+    @Test
     void aWholeValueExclusionOmitsDimensionAndMember() {
         var result = new IndicatorResult(null, List.of(), List.of(), null, List.of(), List.of(
             IndicatorExclusion.questionPaused(2025),

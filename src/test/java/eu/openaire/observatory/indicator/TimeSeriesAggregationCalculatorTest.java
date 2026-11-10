@@ -2,6 +2,7 @@ package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.result.QueryExecutionMetadata;
@@ -120,11 +121,87 @@ class TimeSeriesAggregationCalculatorTest {
         assertThat(aggregationValue(calculator.summarize(doubleResult, List.of(AggregationType.SUM)), "SUM")).isEqualTo(30.5);
     }
 
-    private static Object aggregationValue(IndicatorResult result, String aggregation) {
+    @Test
+    void listsThePeriodsUsedInChronologicalOrderLeavingOutNullsAndMissingYears() {
+        Map<String, Object> periodToValue = new java.util.LinkedHashMap<>();
+        periodToValue.put("2024", 40L);
+        periodToValue.put("2021", 10L);
+        periodToValue.put("2022", null);
+        var base = resultWithPeriods(periodToValue);
+        var result = withExclusions(base, IndicatorExclusion.questionPaused(2023));
+
+        var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
+
+        assertThat(aggregationValue(summarized, "SUM")).isEqualTo(50L);
+        assertThat(aggregationPeriods(summarized, "SUM")).containsExactly("2021", "2024");
+    }
+
+    @Test
+    void skipsAPartialYear() {
+        var base = resultWithPeriods(Map.of("2021", 500L, "2022", 520L, "2023", 430L, "2024", 560L));
+        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+
+        var summarized = calculator.summarize(result, List.of(AggregationType.MIN, AggregationType.AVG));
+
+        assertThat(aggregationValue(summarized, "MIN")).isEqualTo(500L);
+        assertThat((Double) aggregationValue(summarized, "AVG")).isCloseTo(526.67, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(aggregationPeriods(summarized, "AVG")).containsExactly("2021", "2022", "2024");
+    }
+
+    @Test
+    void aPartialExclusionOnASplitDimensionOnlyAffectsThatMembersGroup() {
+        List<IndicatorDataPoint> data = List.of(
+            new IndicatorDataPoint(Map.of("investmentArea", "SERVICES", "period", "2022"), 10L),
+            new IndicatorDataPoint(Map.of("investmentArea", "SERVICES", "period", "2023"), 4L),
+            new IndicatorDataPoint(Map.of("investmentArea", "OPEN_DATA", "period", "2022"), 20L),
+            new IndicatorDataPoint(Map.of("investmentArea", "OPEN_DATA", "period", "2023"), 30L));
+        var base = new IndicatorResult(
+            new IndicatorMetadata("oa.financial_investment", "label", null, null, null),
+            List.of("investmentArea", "period"), data, new QueryExecutionMetadata(Instant.now(), false));
+        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+
+        var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
+
+        assertThat(summarized.summary()).anySatisfy(dp -> {
+            assertThat(dp.dimensions()).containsEntry("investmentArea", "SERVICES");
+            assertThat(dp.value()).isEqualTo(10L);
+            assertThat(dp.periods()).containsExactly("2022");
+        });
+        assertThat(summarized.summary()).anySatisfy(dp -> {
+            assertThat(dp.dimensions()).containsEntry("investmentArea", "OPEN_DATA");
+            assertThat(dp.value()).isEqualTo(50L);
+            assertThat(dp.periods()).containsExactly("2022", "2023");
+        });
+    }
+
+    @Test
+    void aGroupWithOnlyPartialYearsHasANullSummaryAndNoPeriods() {
+        var base = resultWithPeriods(Map.of("2023", 430L));
+        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+
+        var summarized = calculator.summarize(result, List.of(AggregationType.AVG));
+
+        assertThat(aggregationValue(summarized, "AVG")).isNull();
+        assertThat(aggregationPeriods(summarized, "AVG")).isEmpty();
+    }
+
+    private static IndicatorResult withExclusions(IndicatorResult base, IndicatorExclusion... exclusions) {
+        return new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
+            List.of(), List.of(exclusions));
+    }
+
+    private static IndicatorDataPoint aggregationPoint(IndicatorResult result, String aggregation) {
         return result.summary().stream()
             .filter(dp -> aggregation.equals(dp.dimensions().get(TimeSeriesAggregationCalculator.AGGREGATION_DIMENSION)))
             .findFirst()
-            .orElseThrow()
-            .value();
+            .orElseThrow();
+    }
+
+    private static Object aggregationValue(IndicatorResult result, String aggregation) {
+        return aggregationPoint(result, aggregation).value();
+    }
+
+    private static List<String> aggregationPeriods(IndicatorResult result, String aggregation) {
+        return aggregationPoint(result, aggregation).periods();
     }
 }

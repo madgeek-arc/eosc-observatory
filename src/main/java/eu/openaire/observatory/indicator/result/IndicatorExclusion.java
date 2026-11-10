@@ -57,4 +57,15 @@ public record IndicatorExclusion(
         }
         return member != null && member.equals(String.valueOf(groupKey.get(dimension)));
     }
+
+    /** Whether this exclusion makes the value of the group identified by {@code groupKey} in {@code period} partial. */
+    public boolean marksPartial(Map<String, Object> groupKey, String period) {
+        if (!PARTIAL.equals(effect) || !this.period.equals(period)) {
+            return false;
+        }
+        if (dimension == null || !groupKey.containsKey(dimension)) {
+            return true;
+        }
+        return member != null && member.equals(String.valueOf(groupKey.get(dimension)));
+    }
 }
