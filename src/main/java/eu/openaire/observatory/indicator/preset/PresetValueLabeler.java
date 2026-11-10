@@ -22,13 +22,7 @@ public class PresetValueLabeler {
         if (labels.isEmpty()) {
             return result;
         }
-        return new IndicatorResult(
-            result.metadata(),
-            result.dimensions(),
-            relabel(labels, result.data()),
-            result.execution(),
-            relabel(labels, result.summary()),
-            result.exclusions());
+        return result.withDataAndSummary(relabel(labels, result.data()), relabel(labels, result.summary()));
     }
 
     private List<IndicatorDataPoint> relabel(PresetValueLabels labels, List<IndicatorDataPoint> points) {

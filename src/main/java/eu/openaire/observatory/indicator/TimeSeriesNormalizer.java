@@ -43,8 +43,6 @@ import java.util.Map;
 @Service
 public class TimeSeriesNormalizer {
 
-    public static final String PERIOD_DIMENSION = "period";
-
     private final DimensionMemberProviderRegistry memberProviders;
 
     public TimeSeriesNormalizer(DimensionMemberProviderRegistry memberProviders) {
@@ -56,17 +54,10 @@ public class TimeSeriesNormalizer {
             return result;
         }
 
-        Map<Map<String, Object>, Map<String, IndicatorDataPoint>> byGroupThenPeriod = new LinkedHashMap<>();
-        for (IndicatorDataPoint point : result.data()) {
-            Map<String, Object> groupKey = new LinkedHashMap<>(point.dimensions());
-            Object period = groupKey.remove(PERIOD_DIMENSION);
-            byGroupThenPeriod
-                .computeIfAbsent(groupKey, k -> new LinkedHashMap<>())
-                .put(String.valueOf(period), point);
-        }
+        Map<Map<String, Object>, Map<String, IndicatorDataPoint>> byGroupThenPeriod = result.seriesByPeriod();
         if (byGroupThenPeriod.isEmpty()) {
             List<String> groupingDimensions = result.dimensions().stream()
-                .filter(d -> !d.equals(PERIOD_DIMENSION))
+                .filter(d -> !d.equals(IndicatorResult.PERIOD_DIMENSION))
                 .toList();
             if (groupingDimensions.isEmpty()) {
                 byGroupThenPeriod.put(Map.of(), Map.of());
@@ -90,18 +81,17 @@ public class TimeSeriesNormalizer {
                     filled.add(existing);
                     continue;
                 }
-                if (result.exclusions().stream().anyMatch(exclusion -> exclusion.appliesTo(groupKey, period))) {
+                if (result.isOmitted(groupKey, period)) {
                     continue;
                 }
                 Object value = timeRange.missingPeriods() == MissingPeriodHandling.ZERO_FILL ? 0 : null;
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
-                dimensions.put(PERIOD_DIMENSION, period);
+                dimensions.put(IndicatorResult.PERIOD_DIMENSION, period);
                 filled.add(new IndicatorDataPoint(dimensions, value));
             }
         }
 
-        return new IndicatorResult(result.metadata(), result.dimensions(), filled, result.execution(),
-            result.summary(), result.exclusions());
+        return result.withData(filled);
     }
 
     /**

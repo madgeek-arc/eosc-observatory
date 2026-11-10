@@ -20,11 +20,11 @@ class TimeSeriesAggregationCalculatorTest {
 
     private static IndicatorResult resultWithPeriods(Map<String, Object> periodToValue) {
         List<IndicatorDataPoint> data = periodToValue.entrySet().stream()
-            .map(e -> new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, e.getKey()), e.getValue()))
+            .map(e -> new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, e.getKey()), e.getValue()))
             .toList();
         return new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of(TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of(IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -54,14 +54,14 @@ class TimeSeriesAggregationCalculatorTest {
     @Test
     void summarizesEachGroupIndependentlyWhenGroupedByCountry() {
         List<IndicatorDataPoint> data = List.of(
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 100L),
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2021"), 200L),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 10L),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2021"), 30L)
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2020"), 100L),
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2021"), 200L),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2020"), 10L),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2021"), 30L)
         );
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -95,13 +95,13 @@ class TimeSeriesAggregationCalculatorTest {
     @Test
     void firstAndLastRespectChronologicalOrderRegardlessOfInputOrder() {
         List<IndicatorDataPoint> data = List.of(
-            new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), 30L),
-            new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 10L),
-            new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, "2021"), 20L)
+            new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, "2022"), 30L),
+            new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, "2020"), 10L),
+            new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, "2021"), 20L)
         );
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of(TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of(IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );

@@ -2,7 +2,7 @@ package eu.openaire.observatory.indicator.survey;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
-import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
 import eu.openaire.observatory.indicator.model.InitiativeStatus;
@@ -27,7 +27,7 @@ import java.util.Set;
  * than shared, so each handler does its own real work end-to-end and a benchmark between the two
  * is apples-to-apples.
  */
-public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQueryHandler implements IndicatorQueryHandler {
+public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHandler {
 
     public static final String HANDLER_KEY = "local-survey-stats";
 
@@ -67,22 +67,22 @@ public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQuer
     }
 
     private IndicatorResult queryCountryInitiativeStatus(IndicatorExecutionPlan plan) {
-        String questionCode = questionCodeForInitiativeType(requiredFilterValue(plan, INITIATIVE_TYPE_DIMENSION));
+        String questionCode = questionCodeForInitiativeType(plan.requiredFilterValue(INITIATIVE_TYPE_DIMENSION));
         InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(resolveYear(plan), questionCode);
 
         List<IndicatorDataPoint> data = byCountryDataPoints(fetch.byCountry());
-        return buildResult(plan, dimensionKeysFor(List.of(COUNTRY_DIMENSION), plan), data);
+        return IndicatorResults.of(plan, plan.resultDimensions(List.of(COUNTRY_DIMENSION)), data);
     }
 
     private IndicatorResult queryEuCountryCoverage(IndicatorExecutionPlan plan) {
-        String questionCode = questionCodeForInitiativeType(requiredFilterValue(plan, INITIATIVE_TYPE_DIMENSION));
+        String questionCode = questionCodeForInitiativeType(plan.requiredFilterValue(INITIATIVE_TYPE_DIMENSION));
         InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(resolveYear(plan), questionCode);
 
         long adopted = fetch.byCountry().values().stream()
             .filter(InitiativeStatus.YES::equals).count();
         Object value = RatioPercentage.of(adopted, fetch.totalRespondents());
 
-        return buildResult(plan, dimensionKeysFor(List.of(), plan), List.of(new IndicatorDataPoint(Map.of(), value)));
+        return IndicatorResults.of(plan, plan.resultDimensions(List.of()), List.of(new IndicatorDataPoint(Map.of(), value)));
     }
 
     /**
@@ -132,6 +132,6 @@ public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQuer
     }
 
     private int resolveYear(IndicatorExecutionPlan plan) {
-        return Integer.parseInt(requiredFilterValue(plan, SURVEY_YEAR_DIMENSION));
+        return Integer.parseInt(plan.requiredFilterValue(SURVEY_YEAR_DIMENSION));
     }
 }

@@ -14,9 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns a raw per-period IndicatorResult (already gap-filled by TimeSeriesNormalizer) into
- * period-over-period deltas, grouping by every dimension except "period" the same way
- * TimeSeriesNormalizer does, so a multi-country result is diffed per country independently.
+ * Turns a per-period IndicatorResult into period-over-period deltas, grouping by every dimension
+ * except "period", so a multi-country result is diffed per country independently.
  * A pair whose endpoint is missing because it is listed in {@link IndicatorResult#exclusions()}
  * gets no delta, while one missing for any other reason gets an empty delta. The exclusions are kept as
  * they are and still name the source periods.
@@ -33,14 +32,7 @@ public class ComparisonCalculator {
             return result;
         }
 
-        Map<Map<String, Object>, Map<String, IndicatorDataPoint>> byGroupThenPeriod = new LinkedHashMap<>();
-        for (IndicatorDataPoint point : result.data()) {
-            Map<String, Object> groupKey = new LinkedHashMap<>(point.dimensions());
-            Object period = groupKey.remove(TimeSeriesNormalizer.PERIOD_DIMENSION);
-            byGroupThenPeriod
-                .computeIfAbsent(groupKey, k -> new LinkedHashMap<>())
-                .put(String.valueOf(period), point);
-        }
+        Map<Map<String, Object>, Map<String, IndicatorDataPoint>> byGroupThenPeriod = result.seriesByPeriod();
 
         List<IndicatorDataPoint> compared = new ArrayList<>();
         for (var group : byGroupThenPeriod.entrySet()) {
@@ -49,8 +41,8 @@ public class ComparisonCalculator {
             for (int[] pair : pairsFor(mode, timeRange)) {
                 IndicatorDataPoint base = byPeriod.get(String.valueOf(pair[0]));
                 IndicatorDataPoint target = byPeriod.get(String.valueOf(pair[1]));
-                if ((base == null && isExcluded(result, groupKey, pair[0]))
-                    || (target == null && isExcluded(result, groupKey, pair[1]))) {
+                if ((base == null && result.isOmitted(groupKey, String.valueOf(pair[0])))
+                    || (target == null && result.isOmitted(groupKey, String.valueOf(pair[1])))) {
                     continue;
                 }
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
@@ -61,17 +53,11 @@ public class ComparisonCalculator {
         }
 
         List<String> dimensions = new ArrayList<>(result.dimensions());
-        dimensions.remove(TimeSeriesNormalizer.PERIOD_DIMENSION);
+        dimensions.remove(IndicatorResult.PERIOD_DIMENSION);
         dimensions.add(FROM_PERIOD_DIMENSION);
         dimensions.add(TO_PERIOD_DIMENSION);
 
-        return new IndicatorResult(result.metadata(), dimensions, compared, result.execution(), result.summary(), result.exclusions());
-    }
-
-    /** Whether the group's point for {@code period} was left out because it could not be collected. */
-    private static boolean isExcluded(IndicatorResult result, Map<String, Object> groupKey, int period) {
-        String periodKey = String.valueOf(period);
-        return result.exclusions().stream().anyMatch(exclusion -> exclusion.appliesTo(groupKey, periodKey));
+        return result.withDimensionsAndData(dimensions, compared);
     }
 
     private List<int[]> pairsFor(ComparisonMode mode, ResolvedTimeRange timeRange) {

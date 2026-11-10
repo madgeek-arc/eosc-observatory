@@ -2,7 +2,8 @@ package eu.openaire.observatory.indicator.survey;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
-import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.IndicatorResults;
+import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
@@ -14,7 +15,6 @@ import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
-import eu.openaire.observatory.indicator.plan.ResolvedDimension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,7 +75,7 @@ import java.util.stream.IntStream;
  * {@link #queryCountByQuestion}.
  */
 @Service
-public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
+public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandler {
 
     public static final String HANDLER_KEY = HandlerKeys.SURVEY_STATS_TOOL;
 
@@ -253,8 +253,8 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * from the surveyYear filter.
      */
     private IndicatorResult queryCountryInitiativeStatus(IndicatorExecutionPlan plan) {
-        List<String> types = filterValues(plan, INITIATIVE_TYPE_DIMENSION);
-        boolean byType = groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION);
+        List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
+        boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -281,7 +281,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         }
         List<String> dimensionKeys = byType
             ? List.of(COUNTRY_DIMENSION, INITIATIVE_TYPE_DIMENSION) : List.of(COUNTRY_DIMENSION);
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
     /**
@@ -296,9 +296,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * policy area, in a single query).
      */
     private IndicatorResult queryEuCountryCoverage(IndicatorExecutionPlan plan) {
-        List<String> types = filterValues(plan, INITIATIVE_TYPE_DIMENSION);
-        boolean byType = groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION);
-        boolean byCountry = groupByCodes(plan).contains(COUNTRY_DIMENSION);
+        List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
+        boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
+        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -337,7 +337,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                     // concept (NullHandling.EXCLUDE) from "don't drop a row".
                     List<String> selected = selectedValues(plan, fetch.byCountry());
                     long adopted = selected.stream().filter(InitiativeStatus.YES::equals).count();
-                    long total = filterValues(plan, COUNTRY_DIMENSION).isEmpty() ? fetch.totalRespondents() : selected.size();
+                    long total = plan.filterValues(COUNTRY_DIMENSION).isEmpty() ? fetch.totalRespondents() : selected.size();
                     Object value = RatioPercentage.of(adopted, total);
 
                     Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
@@ -355,7 +355,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         if (byCountry) {
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
     /**
@@ -368,10 +368,10 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * drops the whole year, a paused policy question drops that area for the year.
      */
     private IndicatorResult queryResearcherPolicyCoverage(IndicatorExecutionPlan plan) {
-        List<String> types = filterValues(plan, INITIATIVE_TYPE_DIMENSION);
+        List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
         requirePolicyTypes(types);
-        boolean byType = groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION);
-        boolean byCountry = groupByCodes(plan).contains(COUNTRY_DIMENSION);
+        boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
+        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -419,7 +419,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         if (byCountry) {
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
     /** {@code null} when no policy answers exist, so a question without data doesn't read as 0% coverage. */
@@ -456,9 +456,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * country×area matrix), otherwise initiativeType is a single value (the original snapshot shape).
      */
     private IndicatorResult queryCountryPolicyStatus(IndicatorExecutionPlan plan) {
-        List<String> types = filterValues(plan, INITIATIVE_TYPE_DIMENSION);
+        List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
         requirePolicyTypes(types);
-        boolean byType = groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION);
+        boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -500,7 +500,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         }
         List<String> dimensionKeys = byType
             ? List.of(COUNTRY_DIMENSION, INITIATIVE_TYPE_DIMENSION) : List.of(COUNTRY_DIMENSION);
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
     /**
@@ -542,7 +542,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         List<Integer> years = resolveYears(plan);
         requireWithinCallBudget(years, types.size(), 1);
         PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
-        if (groupByCodes(plan).contains(INITIATIVE_TYPE_DIMENSION)) {
+        if (plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION)) {
             for (int year : years) {
                 Map<String, Object> periodDimensions = periodDimensions(plan, year);
                 Map<String, Long> yesByType = new LinkedHashMap<>();
@@ -563,7 +563,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                     data.add(new IndicatorDataPoint(dimensions, yes, (long) participants.size()));
                 });
             }
-            return buildResult(plan, dimensionKeysFor(List.of(INITIATIVE_TYPE_DIMENSION), plan), data, exclusions);
+            return IndicatorResults.of(plan, plan.resultDimensions(List.of(INITIATIVE_TYPE_DIMENSION)), data, exclusions);
         }
         for (int year : years) {
             List<String> unpausedTypes = unpausedMembers(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, types,
@@ -591,7 +591,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 data.add(new IndicatorDataPoint(dimensions, count, total));
             });
         }
-        return buildResult(plan, dimensionKeysFor(List.of(COUNTRY_DIMENSION), plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(List.of(COUNTRY_DIMENSION)), data, exclusions);
     }
 
     /**
@@ -645,12 +645,12 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * with country grouping (area x country) the same way country grouping alone already did.
      */
     private IndicatorResult queryFinancialInvestment(IndicatorExecutionPlan plan) {
-        List<String> areas = filterValues(plan, INVESTMENT_AREA_DIMENSION);
+        List<String> areas = plan.filterValues(INVESTMENT_AREA_DIMENSION);
         if (areas.isEmpty()) {
             areas = List.copyOf(QUESTION_CODE_BY_INVESTMENT_AREA.keySet());
         }
-        boolean byCountry = groupByCodes(plan).contains(COUNTRY_DIMENSION);
-        boolean byArea = groupByCodes(plan).contains(INVESTMENT_AREA_DIMENSION);
+        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
+        boolean byArea = plan.groupByCodes().contains(INVESTMENT_AREA_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -708,7 +708,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         if (byCountry) {
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
     }
 
     private Object aggregatedEuros(IndicatorExecutionPlan plan, Map<String, Double> millionsByCountry) {
@@ -753,7 +753,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      * queryFinancialInvestment's groupBy/aggregate/multi-year branching.
      */
     private IndicatorResult queryCountByQuestion(IndicatorExecutionPlan plan, String questionCode) {
-        boolean byCountry = groupByCodes(plan).contains(COUNTRY_DIMENSION);
+        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -780,7 +780,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 data.add(new IndicatorDataPoint(periodDimensions, aggregated));
             }
         }
-        return buildResult(plan, dimensionKeysFor(byCountry ? List.of(COUNTRY_DIMENSION) : List.of(), plan), data, exclusions);
+        return IndicatorResults.of(plan, plan.resultDimensions(byCountry ? List.of(COUNTRY_DIMENSION) : List.of()), data, exclusions);
     }
 
     private Map<String, Long> fetchCountsByCountry(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
@@ -807,18 +807,15 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         return byCountry;
     }
 
-    private static List<String> groupByCodes(IndicatorExecutionPlan plan) {
-        return plan.groupBy().stream().map(ResolvedDimension::dimensionCode).toList();
-    }
 
     /** No timeRange -> no period dimension at all (matches the non-trend indicators' existing shape); otherwise one "period" dimension per year, mirroring OpenAireStatsToolIndicatorQueryHandler's own period handling. */
     private static Map<String, Object> periodDimensions(IndicatorExecutionPlan plan, int year) {
-        return plan.timeRange() == null ? Map.of() : Map.of(PERIOD_DIMENSION, String.valueOf(year));
+        return plan.timeRange() == null ? Map.of() : Map.of(IndicatorResult.PERIOD_DIMENSION, String.valueOf(year));
     }
 
     /** The requested countries' values (filtered to those with an answer), or every answering country's value if none were requested. */
     private <V> List<V> selectedValues(IndicatorExecutionPlan plan, Map<String, V> valueByCountry) {
-        List<String> requestedCountries = filterValues(plan, COUNTRY_DIMENSION);
+        List<String> requestedCountries = plan.filterValues(COUNTRY_DIMENSION);
         return requestedCountries.isEmpty()
             ? List.copyOf(valueByCountry.values())
             : requestedCountries.stream().map(valueByCountry::get).filter(Objects::nonNull).toList();
@@ -844,7 +841,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
      */
     private static <V> Map<String, V> narrowToRequestedCountries(
             IndicatorExecutionPlan plan, Map<String, V> byCountry, V missingValue) {
-        List<String> requestedCountries = filterValues(plan, COUNTRY_DIMENSION);
+        List<String> requestedCountries = plan.filterValues(COUNTRY_DIMENSION);
         if (requestedCountries.isEmpty()) {
             return byCountry;
         }
@@ -933,7 +930,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
         if (plan.timeRange() != null) {
             return IntStream.rangeClosed(plan.timeRange().from(), plan.timeRange().to()).boxed().toList();
         }
-        List<String> yearFilterValues = filterValues(plan, SURVEY_YEAR_DIMENSION);
+        List<String> yearFilterValues = plan.filterValues(SURVEY_YEAR_DIMENSION);
         if (yearFilterValues.isEmpty()) {
             throw new IllegalStateException(
                 "Expected either a timeSeries range or a surveyYear filter to already have been validated");

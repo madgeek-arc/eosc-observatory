@@ -3,14 +3,14 @@ package eu.openaire.observatory.indicator.openaire;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
-import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.IndicatorResults;
+import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
-import eu.openaire.observatory.indicator.plan.ResolvedDimension;
 import eu.openaire.observatory.indicator.plan.ResolvedFilter;
 import org.springframework.stereotype.Service;
 
@@ -48,7 +48,7 @@ import java.util.function.Function;
  * denominator scoping, just entity=dataset.
  */
 @Service
-public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
+public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHandler {
 
     public static final String HANDLER_KEY = HandlerKeys.OPENAIRE_STATS_TOOL;
 
@@ -98,14 +98,14 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
 
     private IndicatorResult queryAccessStatusShare(IndicatorExecutionPlan plan, String resultType) {
         List<OpenAireAccessMode> numeratorModes = resolveNumeratorModes(plan);
-        List<String> groupByCodes = plan.groupBy().stream().map(ResolvedDimension::dimensionCode).toList();
+        List<String> groupByCodes = plan.groupByCodes();
         List<Period> periods = resolvePeriods(plan);
 
         if (groupByCodes.contains(COUNTRY_DIMENSION)) {
             return queryAccessStatusShareByCountry(plan, numeratorModes, periods, groupByCodes, resultType);
         }
 
-        DimensionFilters filters = DimensionFilters.ofCountry(filterValues(plan, COUNTRY_DIMENSION));
+        DimensionFilters filters = DimensionFilters.ofCountry(plan.filterValues(COUNTRY_DIMENSION));
         List<ObjectNode> subQueries = new ArrayList<>();
         for (Period period : periods) {
             subQueries.add(queryBuilder.resultCountSubQuery(period.year(), numeratorModes, filters, resultType));
@@ -121,13 +121,13 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
             data.add(new IndicatorDataPoint(periods.get(i).dimensions(), value));
         }
 
-        return buildResult(plan, dimensionKeysFor(List.of(), plan), data);
+        return IndicatorResults.of(plan, plan.resultDimensions(List.of()), data);
     }
 
     private IndicatorResult queryAccessStatusShareByCountry(
             IndicatorExecutionPlan plan, List<OpenAireAccessMode> numeratorModes, List<Period> periods,
             List<String> groupByCodes, String resultType) {
-        DimensionFilters filters = DimensionFilters.ofCountry(filterValues(plan, COUNTRY_DIMENSION));
+        DimensionFilters filters = DimensionFilters.ofCountry(plan.filterValues(COUNTRY_DIMENSION));
         List<ObjectNode> subQueries = new ArrayList<>();
         for (Period period : periods) {
             subQueries.add(queryBuilder.resultCountByGroupSubQuery(
@@ -153,7 +153,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
             }
         }
 
-        return buildResult(plan, dimensionKeysFor(groupByCodes, plan), data);
+        return IndicatorResults.of(plan, plan.resultDimensions(groupByCodes), data);
     }
 
     /**
@@ -168,15 +168,15 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
      * this method also handled non-country breakdowns.
      */
     private IndicatorResult queryResultCount(IndicatorExecutionPlan plan, String resultType) {
-        List<String> groupByCodes = plan.groupBy().stream().map(ResolvedDimension::dimensionCode).toList();
+        List<String> groupByCodes = plan.groupByCodes();
         List<OpenAireAccessMode> accessModes = resolveAccessModeGroupValues(plan, groupByCodes);
         String breakdownDimension = BREAKDOWN_DIMENSIONS.stream().filter(groupByCodes::contains).findFirst().orElse(null);
-        List<String> countryCodes = filterValues(plan, COUNTRY_DIMENSION);
-        List<String> classificationCodes = filterValues(plan, CLASSIFICATION_DIMENSION);
-        List<String> fieldOfScienceCodes = filterValues(plan, FIELD_OF_SCIENCE_DIMENSION);
-        List<String> goldOaLiterals = filterValues(plan, GOLD_OA_DIMENSION).stream()
+        List<String> countryCodes = plan.filterValues(COUNTRY_DIMENSION);
+        List<String> classificationCodes = plan.filterValues(CLASSIFICATION_DIMENSION);
+        List<String> fieldOfScienceCodes = plan.filterValues(FIELD_OF_SCIENCE_DIMENSION);
+        List<String> goldOaLiterals = plan.filterValues(GOLD_OA_DIMENSION).stream()
             .map(code -> OpenAireBooleanFlag.fromCatalogCode(code).openAireLiteral()).toList();
-        List<String> greenOaLiterals = filterValues(plan, GREEN_OA_DIMENSION).stream()
+        List<String> greenOaLiterals = plan.filterValues(GREEN_OA_DIMENSION).stream()
             .map(code -> OpenAireBooleanFlag.fromCatalogCode(code).openAireLiteral()).toList();
         DimensionFilters filters = new DimensionFilters(countryCodes, classificationCodes, fieldOfScienceCodes, goldOaLiterals, greenOaLiterals);
         List<Period> periods = resolvePeriods(plan);
@@ -230,7 +230,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
             }
         }
 
-        return buildResult(plan, dimensionKeysFor(groupByCodes, plan), data);
+        return IndicatorResults.of(plan, plan.resultDimensions(groupByCodes), data);
     }
 
     /**
@@ -245,9 +245,9 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
      * {@code [count, classification, country]} rows.
      */
     private IndicatorResult queryOaLicenseStatusCount(IndicatorExecutionPlan plan) {
-        List<String> groupByCodes = plan.groupBy().stream().map(ResolvedDimension::dimensionCode).toList();
+        List<String> groupByCodes = plan.groupByCodes();
         List<OpenAireOaLicenseStatus> statuses = resolveOaLicenseStatusGroupValues(plan, groupByCodes);
-        List<String> countryCodes = filterValues(plan, COUNTRY_DIMENSION);
+        List<String> countryCodes = plan.filterValues(COUNTRY_DIMENSION);
         boolean byStatus = groupByCodes.contains(OA_LICENSE_STATUS_DIMENSION);
         boolean byCountry = groupByCodes.contains(COUNTRY_DIMENSION);
         List<Period> periods = resolvePeriods(plan);
@@ -287,7 +287,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
         if (byCountry) {
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
-        return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data);
+        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data);
     }
 
     /** Every OA licence status to fan out over; see {@link #resolveGroupValues}. */
@@ -310,7 +310,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
      */
     private static <T> List<T> resolveGroupValues(IndicatorExecutionPlan plan, List<String> groupByCodes, String dimensionCode,
                                                   Function<String, T> fromCatalogCode, T[] allValues) {
-        List<String> filtered = filterValues(plan, dimensionCode);
+        List<String> filtered = plan.filterValues(dimensionCode);
         if (!filtered.isEmpty()) {
             return filtered.stream().map(fromCatalogCode).toList();
         }
@@ -328,7 +328,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
      * one value" and "not any of these values" both reduce to the same in-memory complement.
      */
     private List<OpenAireAccessMode> resolveNumeratorModes(IndicatorExecutionPlan plan) {
-        ResolvedFilter filter = requiredFilter(plan, ACCESS_STATUS_DIMENSION);
+        ResolvedFilter filter = plan.requiredFilter(ACCESS_STATUS_DIMENSION);
         List<OpenAireAccessMode> requested = filter.values().stream()
             .map(value -> OpenAireAccessMode.fromCatalogCode(String.valueOf(value)))
             .toList();
@@ -349,7 +349,7 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
         }
         List<Period> periods = new ArrayList<>();
         for (int year = plan.timeRange().from(); year <= plan.timeRange().to(); year++) {
-            periods.add(new Period(year, Map.of(PERIOD_DIMENSION, String.valueOf(year))));
+            periods.add(new Period(year, Map.of(IndicatorResult.PERIOD_DIMENSION, String.valueOf(year))));
         }
         return periods;
     }

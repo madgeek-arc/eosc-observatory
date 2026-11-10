@@ -23,11 +23,11 @@ class ComparisonCalculatorTest {
 
     private static IndicatorResult resultWithPeriods(Map<String, Object> periodToValue) {
         List<IndicatorDataPoint> data = periodToValue.entrySet().stream()
-            .map(e -> new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, e.getKey()), e.getValue()))
+            .map(e -> new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, e.getKey()), e.getValue()))
             .toList();
         return new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of(TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of(IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -97,14 +97,14 @@ class ComparisonCalculatorTest {
     @Test
     void diffsEachCountrysSeriesIndependently() {
         List<IndicatorDataPoint> data = List.of(
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 100),
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), 150),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 200),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), 180)
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2020"), 100),
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2022"), 150),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2020"), 200),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2022"), 180)
         );
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -136,9 +136,9 @@ class ComparisonCalculatorTest {
         var summary = List.of(new IndicatorDataPoint(Map.of("aggregation", "AVG"), 1115.0));
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of(TimeSeriesNormalizer.PERIOD_DIMENSION),
-            List.of(new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 1000),
-                new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), 1230)),
+            List.of(IndicatorResult.PERIOD_DIMENSION),
+            List.of(new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, "2020"), 1000),
+                new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, "2022"), 1230)),
             new QueryExecutionMetadata(Instant.now(), false),
             summary
         );
@@ -157,7 +157,7 @@ class ComparisonCalculatorTest {
         var compared = calculator.compare(result, ComparisonMode.TWO_POINT, range, IndicatorSemanticType.MEASURE);
 
         assertThat(compared.dimensions())
-            .doesNotContain(TimeSeriesNormalizer.PERIOD_DIMENSION)
+            .doesNotContain(IndicatorResult.PERIOD_DIMENSION)
             .contains(ComparisonCalculator.FROM_PERIOD_DIMENSION, ComparisonCalculator.TO_PERIOD_DIMENSION);
     }
 

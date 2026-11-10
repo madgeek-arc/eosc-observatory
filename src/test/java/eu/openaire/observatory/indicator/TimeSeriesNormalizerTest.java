@@ -41,11 +41,11 @@ class TimeSeriesNormalizerTest {
 
     private static IndicatorResult resultWithPeriods(Map<String, Object> periodToValue) {
         List<IndicatorDataPoint> data = periodToValue.entrySet().stream()
-            .map(e -> new IndicatorDataPoint(Map.of(TimeSeriesNormalizer.PERIOD_DIMENSION, e.getKey()), e.getValue()))
+            .map(e -> new IndicatorDataPoint(Map.of(IndicatorResult.PERIOD_DIMENSION, e.getKey()), e.getValue()))
             .toList();
         return new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of(TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of(IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -106,7 +106,7 @@ class TimeSeriesNormalizerTest {
     void groupedResultWithNoDataAndEveryPeriodExcludedStaysEmpty() {
         var result = new IndicatorResult(
             new IndicatorMetadata("oa.researcher_policy_coverage", "label", null, null, null),
-            List.of("initiativeType", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("initiativeType", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false), List.of(),
             List.of(IndicatorExclusion.questionPaused(2023)));
@@ -184,13 +184,13 @@ class TimeSeriesNormalizerTest {
     @Test
     void zeroFillsEachCountrysSeriesIndependently() {
         List<IndicatorDataPoint> data = List.of(
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2020"), 10),
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), 30),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2021"), 20)
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2020"), 10),
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2022"), 30),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2021"), 20)
         );
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.count", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -212,13 +212,13 @@ class TimeSeriesNormalizerTest {
         // A per-country ATTRIBUTE series (oa.country_initiative_status &c.): a year with no survey
         // data for a country comes back as a null status, not dropped and not a fabricated value.
         List<IndicatorDataPoint> data = List.of(
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2022"), "NO"),
-            new IndicatorDataPoint(Map.of("country", "GR", TimeSeriesNormalizer.PERIOD_DIMENSION, "2024"), "YES"),
-            new IndicatorDataPoint(Map.of("country", "DE", TimeSeriesNormalizer.PERIOD_DIMENSION, "2023"), "YES")
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2022"), "NO"),
+            new IndicatorDataPoint(Map.of("country", "GR", IndicatorResult.PERIOD_DIMENSION, "2024"), "YES"),
+            new IndicatorDataPoint(Map.of("country", "DE", IndicatorResult.PERIOD_DIMENSION, "2023"), "YES")
         );
         var result = new IndicatorResult(
             new IndicatorMetadata("oa.country_initiative_status", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             data,
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -253,7 +253,7 @@ class TimeSeriesNormalizerTest {
         // the "country" key it declares in dimensions().
         var result = new IndicatorResult(
             new IndicatorMetadata("oa.financial_investment", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -262,7 +262,7 @@ class TimeSeriesNormalizerTest {
         var normalized = normalizer.normalize(result, range, List.of());
 
         assertThat(normalized.data()).isEmpty();
-        assertThat(normalized.dimensions()).containsExactly("country", TimeSeriesNormalizer.PERIOD_DIMENSION);
+        assertThat(normalized.dimensions()).containsExactly("country", IndicatorResult.PERIOD_DIMENSION);
     }
 
     @Test
@@ -271,7 +271,7 @@ class TimeSeriesNormalizerTest {
             new DimensionMemberProviderRegistry(List.of(fakeProvider("country", "DE", "FR"))));
         var result = new IndicatorResult(
             new IndicatorMetadata("citizen_science.new_projects_count", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -290,7 +290,7 @@ class TimeSeriesNormalizerTest {
             new DimensionMemberProviderRegistry(List.of(fakeProvider("country", "DE", "FR", "PL", "IT"))));
         var result = new IndicatorResult(
             new IndicatorMetadata("citizen_science.new_projects_count", "label", null, null, null),
-            List.of("country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("country", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -310,7 +310,7 @@ class TimeSeriesNormalizerTest {
             new DimensionMemberProviderRegistry(List.of(fakeProvider("country", "DE", "FR"))));
         var result = new IndicatorResult(
             new IndicatorMetadata("publications.oa_license_status_count", "label", null, null, null),
-            List.of("accessStatus", "country", TimeSeriesNormalizer.PERIOD_DIMENSION),
+            List.of("accessStatus", "country", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false)
         );
@@ -333,20 +333,20 @@ class TimeSeriesNormalizerTest {
 
     private static Object valueFor(IndicatorResult result, String period) {
         return result.data().stream()
-            .filter(dp -> period.equals(dp.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION)))
+            .filter(dp -> period.equals(dp.dimensions().get(IndicatorResult.PERIOD_DIMENSION)))
             .findFirst()
             .orElseThrow()
             .value();
     }
 
     private static List<Object> periods(IndicatorResult result) {
-        return result.data().stream().map(dp -> dp.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION)).toList();
+        return result.data().stream().map(dp -> dp.dimensions().get(IndicatorResult.PERIOD_DIMENSION)).toList();
     }
 
     private static Object valueForCountry(IndicatorResult result, String country, String period) {
         return result.data().stream()
             .filter(dp -> country.equals(dp.dimensions().get("country"))
-                && period.equals(dp.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION)))
+                && period.equals(dp.dimensions().get(IndicatorResult.PERIOD_DIMENSION)))
             .findFirst()
             .orElseThrow()
             .value();

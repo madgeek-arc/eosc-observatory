@@ -15,8 +15,7 @@ import java.util.Map;
  * Computes one or more whole-series summary statistics (e.g. AVG, MEDIAN) across an entire time
  * series — a different axis from {@code IndicatorQuery.aggregation}, which collapses per-dimension
  * values (e.g. per country) within a single period. Groups {@code result.data()} by every dimension
- * except "period" — the same convention {@link TimeSeriesNormalizer}/{@link ComparisonCalculator}
- * already use — so a multi-country series gets one summary per country, not one number blended across
+ * except "period" — so a multi-country series gets one summary per country, not one number blended across
  * countries and years together.
  *
  * <p>A summary is computed only from periods with a numeric value whose value is complete: a period
@@ -36,9 +35,7 @@ public class TimeSeriesAggregationCalculator {
 
         Map<Map<String, Object>, List<IndicatorDataPoint>> byGroup = new LinkedHashMap<>();
         for (IndicatorDataPoint point : result.data()) {
-            Map<String, Object> groupKey = new LinkedHashMap<>(point.dimensions());
-            groupKey.remove(TimeSeriesNormalizer.PERIOD_DIMENSION);
-            byGroup.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(point);
+            byGroup.computeIfAbsent(IndicatorResult.seriesKey(point), k -> new ArrayList<>()).add(point);
         }
 
         List<IndicatorDataPoint> summary = new ArrayList<>();
@@ -46,12 +43,11 @@ public class TimeSeriesAggregationCalculator {
             Map<String, Object> groupKey = group.getKey();
             List<IndicatorDataPoint> used = group.getValue().stream()
                 .filter(dp -> dp.value() instanceof Number)
-                .filter(dp -> result.exclusions().stream()
-                    .noneMatch(exclusion -> exclusion.marksPartial(groupKey, periodOf(dp))))
-                .sorted(Comparator.comparingInt(dp -> Integer.parseInt(periodOf(dp))))
+                .filter(dp -> !result.isPartial(groupKey, IndicatorResult.periodOf(dp)))
+                .sorted(Comparator.comparingInt(dp -> Integer.parseInt(IndicatorResult.periodOf(dp))))
                 .toList();
             List<Number> values = used.stream().map(dp -> (Number) dp.value()).toList();
-            List<String> periods = used.stream().map(TimeSeriesAggregationCalculator::periodOf).toList();
+            List<String> periods = used.stream().map(IndicatorResult::periodOf).toList();
 
             for (AggregationType type : types) {
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
@@ -60,11 +56,7 @@ public class TimeSeriesAggregationCalculator {
             }
         }
 
-        return new IndicatorResult(result.metadata(), result.dimensions(), result.data(), result.execution(), summary, result.exclusions());
-    }
-
-    private static String periodOf(IndicatorDataPoint point) {
-        return String.valueOf(point.dimensions().get(TimeSeriesNormalizer.PERIOD_DIMENSION));
+        return result.withSummary(summary);
     }
 
     /**

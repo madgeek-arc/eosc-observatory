@@ -2,7 +2,8 @@ package eu.openaire.observatory.indicator.local;
 
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
-import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.IndicatorResults;
+import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
@@ -30,7 +31,7 @@ import java.util.Set;
  * instead of promoting a type-filtering method into StakeholderService.
  */
 @Service
-public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
+public class LocalRegistryIndicatorQueryHandler implements IndicatorQueryHandler {
 
     public static final String HANDLER_KEY = HandlerKeys.LOCAL_REGISTRY;
 
@@ -70,7 +71,7 @@ public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHa
      * country/countries that are among the validated ones.
      */
     private IndicatorResult queryCountriesWithValidatedAnswers(IndicatorExecutionPlan plan) {
-        String surveyId = requiredFilterValue(plan, IndicatorCodes.SURVEY_ID_DIMENSION);
+        String surveyId = plan.requiredFilterValue(IndicatorCodes.SURVEY_ID_DIMENSION);
         List<String> validatedCountries = surveyService.getCountriesWithValidatedAnswer(surveyId).stream().distinct().toList();
         long count = countMatchingRequestedCountries(plan, validatedCountries);
         return flatResult(plan, count);
@@ -90,13 +91,13 @@ public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHa
 
     /** Narrows to the country filter's values (if any were given), else the full distinct-country count. */
     private static long countMatchingRequestedCountries(IndicatorExecutionPlan plan, List<String> countries) {
-        List<String> requestedCountries = filterValues(plan, IndicatorCodes.COUNTRY_DIMENSION);
+        List<String> requestedCountries = plan.filterValues(IndicatorCodes.COUNTRY_DIMENSION);
         return requestedCountries.isEmpty()
             ? countries.size()
             : requestedCountries.stream().distinct().filter(countries::contains).count();
     }
 
     private static IndicatorResult flatResult(IndicatorExecutionPlan plan, long value) {
-        return buildResult(plan, List.of(), List.of(new IndicatorDataPoint(Map.of(), value)));
+        return IndicatorResults.of(plan, List.of(), List.of(new IndicatorDataPoint(Map.of(), value)));
     }
 }
