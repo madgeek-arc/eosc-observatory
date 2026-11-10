@@ -202,6 +202,7 @@ class IndicatorPresetCatalogTest {
             }
             for (PresetView view : preset.views()) {
                 boolean expectedFullWidth = fullWidthIds.contains(preset.id())
+                    || view.renderStyle() == RenderStyle.MAP
                     || view.renderStyle() == RenderStyle.MAP_WITH_CHANGE_COUNT;
                 assertThat(view.fullWidth())
                     .as(preset.id() + " " + view.renderStyle() + " fullWidth")
