@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
-import eu.openaire.observatory.indicator.handler.RemoteIndicatorClient;
 import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
@@ -21,6 +21,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Real handler for OpenAIRE-sourced indicators, serving
@@ -47,7 +49,7 @@ import java.util.Map;
  */
 @Service
 public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler
-        implements RemoteIndicatorClient, SupportsComparisonQueries {
+        implements SupportsComparisonQueries {
 
     public static final String HANDLER_KEY = "openaire-stats-tool";
 
@@ -66,6 +68,15 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
     private final OpenAireQueryBuilder queryBuilder;
     private final OpenAireStatsToolClient client;
 
+    private final ProviderIndicatorRoutes routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
+            Map.entry(IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE, plan -> queryAccessStatusShare(plan, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION)),
+            Map.entry(IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE, plan -> queryAccessStatusShare(plan, OpenAireQueryBuilder.RESULT_TYPE_DATASET)),
+            Map.entry(IndicatorCodes.PUBLICATIONS_COUNT, plan -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION)),
+            Map.entry(IndicatorCodes.DATASETS_COUNT, plan -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_DATASET)),
+            Map.entry(IndicatorCodes.SOFTWARE_COUNT, plan -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_SOFTWARE)),
+            Map.entry(IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT, this::queryOaLicenseStatusCount)
+    ));
+
     public OpenAireStatsToolIndicatorQueryHandler(OpenAireQueryBuilder queryBuilder, OpenAireStatsToolClient client) {
         this.queryBuilder = queryBuilder;
         this.client = client;
@@ -77,23 +88,13 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
     }
 
     @Override
-    public IndicatorResult execute(IndicatorExecutionPlan plan) {
-        return query(plan);
+    public Set<String> supportedIndicatorKeys() {
+        return routes.keys();
     }
 
     @Override
-    public IndicatorResult query(IndicatorExecutionPlan plan) {
-        String providerIndicatorKey = plan.definition().executionBinding().providerIndicatorKey();
-        return switch (providerIndicatorKey) {
-            case IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE -> queryAccessStatusShare(plan, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
-            case IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE -> queryAccessStatusShare(plan, OpenAireQueryBuilder.RESULT_TYPE_DATASET);
-            case IndicatorCodes.PUBLICATIONS_COUNT -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
-            case IndicatorCodes.DATASETS_COUNT -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_DATASET);
-            case IndicatorCodes.SOFTWARE_COUNT -> queryResultCount(plan, OpenAireQueryBuilder.RESULT_TYPE_SOFTWARE);
-            case IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT -> queryOaLicenseStatusCount(plan);
-            default -> throw new IllegalStateException(
-                "OpenAireStatsToolIndicatorQueryHandler has no logic for providerIndicatorKey: " + providerIndicatorKey);
-        };
+    public IndicatorResult execute(IndicatorExecutionPlan plan) {
+        return routes.execute(plan);
     }
 
     private IndicatorResult queryAccessStatusShare(IndicatorExecutionPlan plan, String resultType) {
@@ -290,37 +291,32 @@ public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQue
         return buildResult(plan, dimensionKeysFor(dimensionKeys, plan), data);
     }
 
-    /**
-     * A matching EQ/IN {@code oaLicenseStatus} filter narrows to those status(es); a groupBy on
-     * {@code oaLicenseStatus} fans out one sub-query per status (all five); neither means a single
-     * unfiltered total per classification (the {@code null} element — the sub-query then omits the
-     * access-mode/licence leaves). Mirrors {@link #resolveAccessModeGroupValues}.
-     */
+    /** Every OA licence status to fan out over; see {@link #resolveGroupValues}. */
     private List<OpenAireOaLicenseStatus> resolveOaLicenseStatusGroupValues(IndicatorExecutionPlan plan, List<String> groupByCodes) {
-        List<Object> filterValues = plan.filters().stream()
-            .filter(filter -> filter.dimensionCode().equals(OA_LICENSE_STATUS_DIMENSION))
-            .flatMap(filter -> filter.values().stream())
-            .toList();
-        if (!filterValues.isEmpty()) {
-            return filterValues.stream().map(value -> OpenAireOaLicenseStatus.fromCatalogCode(String.valueOf(value))).toList();
-        }
-        if (groupByCodes.contains(OA_LICENSE_STATUS_DIMENSION)) {
-            return List.of(OpenAireOaLicenseStatus.values());
-        }
-        return Collections.singletonList(null);
+        return resolveGroupValues(plan, groupByCodes, OA_LICENSE_STATUS_DIMENSION,
+            OpenAireOaLicenseStatus::fromCatalogCode, OpenAireOaLicenseStatus.values());
     }
 
-    /** A matching EQ filter narrows to one value; a groupBy on accessStatus expands to all four; neither means unfiltered. */
+    /** Every access mode to fan out over; see {@link #resolveGroupValues}. */
     private List<OpenAireAccessMode> resolveAccessModeGroupValues(IndicatorExecutionPlan plan, List<String> groupByCodes) {
-        List<Object> filterValues = plan.filters().stream()
-            .filter(filter -> filter.dimensionCode().equals(ACCESS_STATUS_DIMENSION))
-            .flatMap(filter -> filter.values().stream())
-            .toList();
-        if (!filterValues.isEmpty()) {
-            return filterValues.stream().map(value -> OpenAireAccessMode.fromCatalogCode(String.valueOf(value))).toList();
+        return resolveGroupValues(plan, groupByCodes, ACCESS_STATUS_DIMENSION,
+            OpenAireAccessMode::fromCatalogCode, OpenAireAccessMode.values());
+    }
+
+    /**
+     * The values of an enum-backed dimension to issue one sub-query each for: an EQ/IN filter
+     * narrows to the filtered value(s); a groupBy on the dimension fans out over {@code allValues};
+     * neither means a single unfiltered total, represented by one {@code null} element (the sub-query
+     * then omits that dimension's leaves).
+     */
+    private static <T> List<T> resolveGroupValues(IndicatorExecutionPlan plan, List<String> groupByCodes, String dimensionCode,
+                                                  Function<String, T> fromCatalogCode, T[] allValues) {
+        List<String> filtered = filterValues(plan, dimensionCode);
+        if (!filtered.isEmpty()) {
+            return filtered.stream().map(fromCatalogCode).toList();
         }
-        if (groupByCodes.contains(ACCESS_STATUS_DIMENSION)) {
-            return List.of(OpenAireAccessMode.values());
+        if (groupByCodes.contains(dimensionCode)) {
+            return List.of(allValues);
         }
         return Collections.singletonList(null);
     }

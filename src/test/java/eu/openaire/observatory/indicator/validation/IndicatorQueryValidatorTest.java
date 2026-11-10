@@ -683,6 +683,11 @@ class IndicatorQueryValidatorTest {
         }
 
         @Override
+        public Set<String> supportedIndicatorKeys() {
+            return Set.of();
+        }
+
+        @Override
         public IndicatorResult execute(IndicatorExecutionPlan plan) {
             throw new UnsupportedOperationException("not exercised by validator tests");
         }
@@ -698,6 +703,11 @@ class IndicatorQueryValidatorTest {
         @Override
         public String handlerKey() {
             return handlerKey;
+        }
+
+        @Override
+        public Set<String> supportedIndicatorKeys() {
+            return Set.of();
         }
 
         @Override

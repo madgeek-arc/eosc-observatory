@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.service.SurveyService;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,6 @@ import java.util.List;
 @Service
 public class SurveyIdDimensionMemberProvider implements DimensionMemberProvider {
 
-    private static final String SURVEY_ID_DIMENSION_CODE = "surveyId";
     private static final String EOSC_SB_SURVEY_TYPE = "eosc-sb";
 
     private final SurveyService surveyService;
@@ -27,7 +27,7 @@ public class SurveyIdDimensionMemberProvider implements DimensionMemberProvider 
 
     @Override
     public String dimensionCode() {
-        return SURVEY_ID_DIMENSION_CODE;
+        return IndicatorCodes.SURVEY_ID_DIMENSION;
     }
 
     @Override

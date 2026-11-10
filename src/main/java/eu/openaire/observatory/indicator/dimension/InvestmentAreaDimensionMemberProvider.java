@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.IndicatorCodes;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,15 +14,13 @@ import java.util.stream.Stream;
 @Service
 public class InvestmentAreaDimensionMemberProvider implements DimensionMemberProvider {
 
-    public static final String DIMENSION_CODE = "investmentArea";
-
     private static final List<DimensionMember> MEMBERS = Stream.of(OpenScienceArea.values())
         .map(area -> new DimensionMember(area.name(), area.label()))
         .toList();
 
     @Override
     public String dimensionCode() {
-        return DIMENSION_CODE;
+        return IndicatorCodes.INVESTMENT_AREA_DIMENSION;
     }
 
     @Override

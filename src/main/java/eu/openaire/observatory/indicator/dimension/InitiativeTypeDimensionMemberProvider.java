@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.IndicatorCodes;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -16,8 +17,6 @@ import java.util.List;
  */
 @Service
 public class InitiativeTypeDimensionMemberProvider implements DimensionMemberProvider {
-
-    public static final String DIMENSION_CODE = "initiativeType";
 
     private static final List<DimensionMember> MEMBERS = buildMembers();
 
@@ -36,7 +35,7 @@ public class InitiativeTypeDimensionMemberProvider implements DimensionMemberPro
 
     @Override
     public String dimensionCode() {
-        return DIMENSION_CODE;
+        return IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
     }
 
     @Override

@@ -3,6 +3,7 @@ package eu.openaire.observatory.indicator.local;
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
@@ -37,6 +38,11 @@ public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHa
     private final SurveyService surveyService;
     private final StakeholderService stakeholderService;
 
+    private final ProviderIndicatorRoutes routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
+            Map.entry(IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS, this::queryCountriesWithValidatedAnswers),
+            Map.entry(IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT, this::queryParticipatingCountriesCount)
+    ));
+
     public LocalRegistryIndicatorQueryHandler(SurveyService surveyService, StakeholderService stakeholderService) {
         this.surveyService = surveyService;
         this.stakeholderService = stakeholderService;
@@ -48,14 +54,13 @@ public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHa
     }
 
     @Override
+    public Set<String> supportedIndicatorKeys() {
+        return routes.keys();
+    }
+
+    @Override
     public IndicatorResult execute(IndicatorExecutionPlan plan) {
-        String providerIndicatorKey = plan.definition().executionBinding().providerIndicatorKey();
-        return switch (providerIndicatorKey) {
-            case IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS -> queryCountriesWithValidatedAnswers(plan);
-            case IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT -> queryParticipatingCountriesCount(plan);
-            default -> throw new IllegalStateException(
-                "LocalRegistryIndicatorQueryHandler has no logic for providerIndicatorKey: " + providerIndicatorKey);
-        };
+        return routes.execute(plan);
     }
 
     /**

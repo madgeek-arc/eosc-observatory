@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.indicator.survey.SurveyEditions;
 import eu.openaire.observatory.service.SurveyService;
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;
@@ -31,8 +32,6 @@ import java.util.List;
 @Service
 public class SurveyYearDimensionMemberProvider implements DimensionMemberProvider {
 
-    public static final String DIMENSION_CODE = "surveyYear";
-
     private static final String EOSC_SB_SURVEY_TYPE = "eosc-sb";
     private static final int FACET_FILTER_QUANTITY = 10_000;
 
@@ -44,7 +43,7 @@ public class SurveyYearDimensionMemberProvider implements DimensionMemberProvide
 
     @Override
     public String dimensionCode() {
-        return DIMENSION_CODE;
+        return IndicatorCodes.SURVEY_YEAR_DIMENSION;
     }
 
     @Override

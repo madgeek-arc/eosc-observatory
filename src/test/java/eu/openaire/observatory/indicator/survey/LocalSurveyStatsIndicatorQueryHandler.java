@@ -9,26 +9,23 @@ import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
 import eu.openaire.observatory.service.SurveyService;
-import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Local (in-process, no external HTTP call) equivalent of {@link SurveyStatsToolIndicatorQueryHandler}'s
+ * Benchmark-only, in-process (no external HTTP call) equivalent of {@link SurveyStatsToolIndicatorQueryHandler}'s
  * {@code oa.country_initiative_status}/{@code oa.eu_country_coverage} logic, reading the same
  * {@code survey_answer} data straight from this app's own registry via {@link SurveyService}
- * instead of a remote survey-stats-tool named query. Built to benchmark against the existing
- * remote handler — deliberately NOT wired into {@code IndicatorDefinitionCatalog}, so it serves no live
- * traffic and {@link SurveyStatsToolIndicatorQueryHandler} is untouched and remains the real
- * handler for these indicators.
+ * instead of a remote survey-stats-tool named query. Lives in test sources, so it is never a
+ * Spring bean and serves no live traffic.
  *
  * <p>Yes/No row processing is duplicated from {@link SurveyStatsToolIndicatorQueryHandler} rather
  * than shared, so each handler does its own real work end-to-end and a benchmark between the two
  * is apples-to-apples.
  */
-@Service
 public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQueryHandler implements IndicatorQueryHandler {
 
     public static final String HANDLER_KEY = "local-survey-stats";
@@ -50,6 +47,11 @@ public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQuer
     @Override
     public String handlerKey() {
         return HANDLER_KEY;
+    }
+
+    @Override
+    public Set<String> supportedIndicatorKeys() {
+        return Set.of(IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.EU_COUNTRY_COVERAGE);
     }
 
     @Override

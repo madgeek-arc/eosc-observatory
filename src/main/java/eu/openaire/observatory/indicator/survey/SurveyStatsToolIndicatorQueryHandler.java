@@ -3,8 +3,8 @@ package eu.openaire.observatory.indicator.survey;
 import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
-import eu.openaire.observatory.indicator.handler.RemoteIndicatorClient;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
@@ -72,7 +72,7 @@ import java.util.stream.IntStream;
  * {@link #queryCountByQuestion}.
  */
 @Service
-public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler implements RemoteIndicatorClient {
+public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
 
     public static final String HANDLER_KEY = "survey-stats-tool";
 
@@ -124,6 +124,19 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
 
     /** The most stats-tool calls a single query may make. */
     private final int maxUpstreamCalls;
+
+    private final ProviderIndicatorRoutes routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
+            Map.entry(IndicatorCodes.FINANCIAL_INVESTMENT, this::queryFinancialInvestment),
+            Map.entry(IndicatorCodes.COUNTRY_INITIATIVE_STATUS, this::queryCountryInitiativeStatus),
+            Map.entry(IndicatorCodes.EU_COUNTRY_COVERAGE, this::queryEuCountryCoverage),
+            Map.entry(IndicatorCodes.RESEARCHER_POLICY_COVERAGE, this::queryResearcherPolicyCoverage),
+            Map.entry(IndicatorCodes.COUNTRY_POLICY_STATUS, this::queryCountryPolicyStatus),
+            Map.entry(IndicatorCodes.MONITORED_AREAS_COUNT, plan -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.MONITORING_INITIATIVE)),
+            Map.entry(IndicatorCodes.POLICY_AREAS_COUNT, plan -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.POLICY)),
+            Map.entry(IndicatorCodes.LONG_TERM_PRESERVATION_COUNT, plan -> queryCountByQuestion(plan, LONG_TERM_PRESERVATION_QUESTION_CODE)),
+            Map.entry(IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT, plan -> queryCountByQuestion(plan, CITIZEN_SCIENCE_NEW_PROJECTS_QUESTION_CODE)),
+            Map.entry(IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT, plan -> queryCountByQuestion(plan, SOFTWARE_OPEN_SOURCE_SETS_QUESTION_CODE))
+    ));
 
     @Autowired
     public SurveyStatsToolIndicatorQueryHandler(SurveyStatsToolQueryBuilder queryBuilder, SurveyStatsToolClient client,
@@ -225,27 +238,13 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
     }
 
     @Override
-    public IndicatorResult execute(IndicatorExecutionPlan plan) {
-        return query(plan);
+    public Set<String> supportedIndicatorKeys() {
+        return routes.keys();
     }
 
     @Override
-    public IndicatorResult query(IndicatorExecutionPlan plan) {
-        String providerIndicatorKey = plan.definition().executionBinding().providerIndicatorKey();
-        return switch (providerIndicatorKey) {
-            case IndicatorCodes.FINANCIAL_INVESTMENT -> queryFinancialInvestment(plan);
-            case IndicatorCodes.COUNTRY_INITIATIVE_STATUS -> queryCountryInitiativeStatus(plan);
-            case IndicatorCodes.EU_COUNTRY_COVERAGE -> queryEuCountryCoverage(plan);
-            case IndicatorCodes.RESEARCHER_POLICY_COVERAGE -> queryResearcherPolicyCoverage(plan);
-            case IndicatorCodes.COUNTRY_POLICY_STATUS -> queryCountryPolicyStatus(plan);
-            case IndicatorCodes.MONITORED_AREAS_COUNT -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.MONITORING_INITIATIVE);
-            case IndicatorCodes.POLICY_AREAS_COUNT -> queryAreasCount(plan, OpenScienceArea.InitiativeKind.POLICY);
-            case IndicatorCodes.LONG_TERM_PRESERVATION_COUNT -> queryCountByQuestion(plan, LONG_TERM_PRESERVATION_QUESTION_CODE);
-            case IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT -> queryCountByQuestion(plan, CITIZEN_SCIENCE_NEW_PROJECTS_QUESTION_CODE);
-            case IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT -> queryCountByQuestion(plan, SOFTWARE_OPEN_SOURCE_SETS_QUESTION_CODE);
-            default -> throw new IllegalStateException(
-                "SurveyStatsToolIndicatorQueryHandler has no logic for providerIndicatorKey: " + providerIndicatorKey);
-        };
+    public IndicatorResult execute(IndicatorExecutionPlan plan) {
+        return routes.execute(plan);
     }
 
     /**

@@ -5,6 +5,7 @@ import eu.openaire.observatory.indicator.validation.UnknownIndicatorException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class IndicatorQueryHandlerRegistry {
@@ -17,5 +18,9 @@ public class IndicatorQueryHandlerRegistry {
 
     public IndicatorQueryHandler getRequired(String handlerKey) {
         return handlers.getRequired(handlerKey, UnknownIndicatorException::new);
+    }
+
+    public Optional<IndicatorQueryHandler> find(String handlerKey) {
+        return handlers.find(handlerKey);
     }
 }

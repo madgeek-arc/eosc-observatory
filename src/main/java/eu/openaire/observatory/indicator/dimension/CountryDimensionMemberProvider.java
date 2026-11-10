@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.IndicatorCodes;
 import eu.openaire.observatory.service.StakeholderService;
 import org.springframework.stereotype.Service;
 
@@ -14,8 +15,6 @@ import java.util.Locale;
 @Service
 public class CountryDimensionMemberProvider implements DimensionMemberProvider {
 
-    private static final String COUNTRY_DIMENSION_CODE = "country";
-
     private final StakeholderService stakeholderService;
 
     public CountryDimensionMemberProvider(StakeholderService stakeholderService) {
@@ -24,7 +23,7 @@ public class CountryDimensionMemberProvider implements DimensionMemberProvider {
 
     @Override
     public String dimensionCode() {
-        return COUNTRY_DIMENSION_CODE;
+        return IndicatorCodes.COUNTRY_DIMENSION;
     }
 
     @Override

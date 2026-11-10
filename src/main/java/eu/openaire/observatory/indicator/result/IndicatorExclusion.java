@@ -49,18 +49,16 @@ public record IndicatorExclusion(
 
     /** Whether this exclusion accounts for a missing point of the group identified by {@code groupKey} in {@code period}. */
     public boolean appliesTo(Map<String, Object> groupKey, String period) {
-        if (!OMITTED.equals(effect) || !this.period.equals(period)) {
-            return false;
-        }
-        if (dimension == null || !groupKey.containsKey(dimension)) {
-            return true;
-        }
-        return member != null && member.equals(String.valueOf(groupKey.get(dimension)));
+        return matches(OMITTED, groupKey, period);
     }
 
     /** Whether this exclusion makes the value of the group identified by {@code groupKey} in {@code period} partial. */
     public boolean marksPartial(Map<String, Object> groupKey, String period) {
-        if (!PARTIAL.equals(effect) || !this.period.equals(period)) {
+        return matches(PARTIAL, groupKey, period);
+    }
+
+    private boolean matches(String effect, Map<String, Object> groupKey, String period) {
+        if (!effect.equals(this.effect) || !this.period.equals(period)) {
             return false;
         }
         if (dimension == null || !groupKey.containsKey(dimension)) {

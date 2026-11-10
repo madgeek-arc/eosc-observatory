@@ -2,7 +2,7 @@ package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
 import eu.openaire.observatory.indicator.validation.DimensionDefinitionLookup;
-import eu.openaire.observatory.indicator.validation.UnknownDimensionException;
+import eu.openaire.observatory.indicator.dimension.UnknownDimensionException;
 import org.springframework.stereotype.Service;
 
 @Service
