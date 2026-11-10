@@ -4,7 +4,7 @@ import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.ActorContext;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
 import org.springframework.stereotype.Service;
 

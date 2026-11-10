@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.openaire.OpenAireQueryBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

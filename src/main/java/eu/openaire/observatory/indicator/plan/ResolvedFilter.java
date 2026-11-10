@@ -1,4 +1,4 @@
-package eu.openaire.observatory.indicator.validation;
+package eu.openaire.observatory.indicator.plan;
 
 import eu.openaire.observatory.indicator.model.FilterOperator;
 

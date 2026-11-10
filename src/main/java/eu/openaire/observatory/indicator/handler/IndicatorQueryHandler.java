@@ -1,7 +1,7 @@
 package eu.openaire.observatory.indicator.handler;
 
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 
 import java.util.Set;
 

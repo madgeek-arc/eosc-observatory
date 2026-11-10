@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegist
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
 import eu.openaire.observatory.indicator.local.LocalRegistryIndicatorQueryHandler;
 import eu.openaire.observatory.indicator.model.FilterOperator;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.validation.ActorContext;

@@ -9,7 +9,7 @@ import java.util.Map;
  * that its preset's indicator does not provide.
  *
  * <p>{@code presetFilters} maps a dimension code to its pinned values, like
- * {@link eu.openaire.observatory.indicator.IndicatorPreset#presetFilters()}. {@code groupBy} is applied
+ * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#presetFilters()}. {@code groupBy} is applied
  * verbatim.
  */
 public record ViewQuery(

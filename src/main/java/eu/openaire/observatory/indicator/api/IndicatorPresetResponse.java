@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.api;
 
-import eu.openaire.observatory.indicator.IndicatorPreset;
+import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 
 import java.util.List;
 

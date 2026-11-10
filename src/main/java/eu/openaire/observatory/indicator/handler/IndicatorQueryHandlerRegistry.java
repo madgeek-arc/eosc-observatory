@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.handler;
 
-import eu.openaire.observatory.indicator.KeyedRegistry;
+import eu.openaire.observatory.indicator.support.KeyedRegistry;
 import eu.openaire.observatory.indicator.validation.UnknownIndicatorException;
 import org.springframework.stereotype.Service;
 

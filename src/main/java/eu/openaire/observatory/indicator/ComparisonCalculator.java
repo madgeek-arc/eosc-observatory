@@ -5,7 +5,7 @@ import eu.openaire.observatory.indicator.query.ComparisonMode;
 import eu.openaire.observatory.indicator.result.ComparisonValue;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.ResolvedTimeRange;
+import eu.openaire.observatory.indicator.plan.ResolvedTimeRange;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;

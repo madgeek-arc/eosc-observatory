@@ -1,13 +1,14 @@
 package eu.openaire.observatory.indicator.survey;
 
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
+import eu.openaire.observatory.indicator.model.InitiativeStatus;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.service.SurveyService;
 
 import java.util.LinkedHashMap;
@@ -78,7 +79,7 @@ public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQuer
         InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(resolveYear(plan), questionCode);
 
         long adopted = fetch.byCountry().values().stream()
-            .filter(SurveyStatsToolIndicatorQueryHandler.STATUS_YES::equals).count();
+            .filter(InitiativeStatus.YES::equals).count();
         Object value = RatioPercentage.of(adopted, fetch.totalRespondents());
 
         return buildResult(plan, dimensionKeysFor(List.of(), plan), List.of(new IndicatorDataPoint(Map.of(), value)));
@@ -98,9 +99,9 @@ public class LocalSurveyStatsIndicatorQueryHandler extends AbstractIndicatorQuer
         for (List<String> row : rows) {
             String country = row.get(0);
             String rawValue = row.size() > 1 ? row.get(1) : null;
-            byCountry.put(country, isNoAnswer(rawValue) ? SurveyStatsToolIndicatorQueryHandler.STATUS_AWAITING_DATA : switch (rawValue) {
-                case "Yes" -> SurveyStatsToolIndicatorQueryHandler.STATUS_YES;
-                case "No" -> SurveyStatsToolIndicatorQueryHandler.STATUS_NO;
+            byCountry.put(country, isNoAnswer(rawValue) ? InitiativeStatus.AWAITING_DATA : switch (rawValue) {
+                case "Yes" -> InitiativeStatus.YES;
+                case "No" -> InitiativeStatus.NO;
                 default -> throw new SurveyStatsToolQueryException(
                     "Unexpected value for %s/%s: %s".formatted(questionCode, country, rawValue));
             });

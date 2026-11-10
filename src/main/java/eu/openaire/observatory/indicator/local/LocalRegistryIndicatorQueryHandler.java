@@ -1,12 +1,13 @@
 package eu.openaire.observatory.indicator.local;
 
 import eu.openaire.observatory.domain.Stakeholder;
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.service.StakeholderService;
 import eu.openaire.observatory.service.SurveyService;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,7 @@ import java.util.Set;
 @Service
 public class LocalRegistryIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
 
-    public static final String HANDLER_KEY = "local-registry";
+    public static final String HANDLER_KEY = HandlerKeys.LOCAL_REGISTRY;
 
     private static final String EOSC_SB_STAKEHOLDER_TYPE = "eosc-sb";
 

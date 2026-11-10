@@ -1,4 +1,4 @@
-package eu.openaire.observatory.indicator;
+package eu.openaire.observatory.indicator.preset;
 
 import java.util.Map;
 

@@ -2,6 +2,7 @@ package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
-import eu.openaire.observatory.indicator.KeyedRegistry;
+import eu.openaire.observatory.indicator.support.KeyedRegistry;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

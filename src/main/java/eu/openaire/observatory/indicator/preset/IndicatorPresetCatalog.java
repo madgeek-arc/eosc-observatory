@@ -1,5 +1,6 @@
-package eu.openaire.observatory.indicator;
+package eu.openaire.observatory.indicator.preset;
 
+import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.CountryScope;
@@ -7,6 +8,7 @@ import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
+import eu.openaire.observatory.indicator.model.InitiativeStatus;
 import eu.openaire.observatory.indicator.model.PresetView;
 import eu.openaire.observatory.indicator.model.RenderStyle;
 import eu.openaire.observatory.indicator.model.RenderStyleOption;
@@ -15,8 +17,6 @@ import eu.openaire.observatory.indicator.model.ViewQuery;
 import eu.openaire.observatory.indicator.model.ViewSelector;
 import org.springframework.beans.factory.annotation.Autowired;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
-import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHandler;
-import eu.openaire.observatory.indicator.validation.PresetScopeValidation;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -26,26 +26,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static eu.openaire.observatory.indicator.IndicatorCodes.ACCESS_STATUS_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_INITIATIVE_STATUS;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_POLICY_STATUS;
-import static eu.openaire.observatory.indicator.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.DATASETS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.EU_COUNTRY_COVERAGE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.FINANCIAL_INVESTMENT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.INVESTMENT_AREA_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.LONG_TERM_PRESERVATION_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.MONITORED_AREAS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.OA_LICENSE_STATUS_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.POLICY_AREAS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.RESEARCHER_POLICY_COVERAGE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.ACCESS_STATUS_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_INITIATIVE_STATUS;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_POLICY_STATUS;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.EU_COUNTRY_COVERAGE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.FINANCIAL_INVESTMENT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.INVESTMENT_AREA_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.LONG_TERM_PRESERVATION_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.MONITORED_AREAS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.OA_LICENSE_STATUS_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.POLICY_AREAS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.RESEARCHER_POLICY_COVERAGE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT;
 import static eu.openaire.observatory.indicator.model.IndicatorGroup.CITIZEN_SCIENCE;
 import static eu.openaire.observatory.indicator.model.IndicatorGroup.DATA_MANAGEMENT;
 import static eu.openaire.observatory.indicator.model.IndicatorGroup.FAIR_DATA;
@@ -111,16 +111,14 @@ public class IndicatorPresetCatalog {
 
     /**
      * Legend labels for the per-topic "National Monitoring on &lt;topic&gt;" presets
-     * ({@code oa.country_initiative_status}): the raw {@code YES}/{@code NO}/{@code AWAITING_DATA}
-     * values {@link SurveyStatsToolIndicatorQueryHandler} emits render as
+     * ({@code oa.country_initiative_status}): the raw {@link InitiativeStatus} values render as
      * {@code "Has national monitoring"}/{@code "Does not have national monitoring"}/{@value #NOT_AVAILABLE}.
-     * Keyed on the handler's constants so a vocabulary rename is a compile error here; values it does
-     * not list pass through unchanged.
+     * Values it does not list pass through unchanged.
      */
     private static final Map<String, String> MONITORING_STATUS_LABELS = Map.of(
-        SurveyStatsToolIndicatorQueryHandler.STATUS_YES, "Has national monitoring",
-        SurveyStatsToolIndicatorQueryHandler.STATUS_NO, "Does not have national monitoring",
-        SurveyStatsToolIndicatorQueryHandler.STATUS_AWAITING_DATA, NOT_AVAILABLE);
+        InitiativeStatus.YES, "Has national monitoring",
+        InitiativeStatus.NO, "Does not have national monitoring",
+        InitiativeStatus.AWAITING_DATA, NOT_AVAILABLE);
 
     /**
      * Full-width "distribution of &lt;category&gt; by output/document type" views, shared by the

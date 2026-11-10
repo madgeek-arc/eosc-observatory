@@ -1,7 +1,7 @@
 package eu.openaire.observatory.indicator.openaire;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
@@ -22,11 +22,11 @@ import eu.openaire.observatory.indicator.model.TimePolicy;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
-import eu.openaire.observatory.indicator.validation.QuerySecurityScope;
-import eu.openaire.observatory.indicator.validation.ResolvedDimension;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
-import eu.openaire.observatory.indicator.validation.ResolvedTimeRange;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
+import eu.openaire.observatory.indicator.plan.ResolvedDimension;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.ResolvedTimeRange;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

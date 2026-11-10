@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator;
 
+import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
@@ -21,9 +22,6 @@ import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
-import eu.openaire.observatory.indicator.local.LocalRegistryIndicatorQueryHandler;
-import eu.openaire.observatory.indicator.openaire.OpenAireStatsToolIndicatorQueryHandler;
-import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHandler;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -32,35 +30,35 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static eu.openaire.observatory.indicator.IndicatorCodes.ACCESS_STATUS_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.CLASSIFICATION_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_INITIATIVE_STATUS;
-import static eu.openaire.observatory.indicator.IndicatorCodes.COUNTRY_POLICY_STATUS;
-import static eu.openaire.observatory.indicator.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.DATASETS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.EU_COUNTRY_COVERAGE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.FINANCIAL_INVESTMENT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.GOLD_OA_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.GREEN_OA_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.INVESTMENT_AREA_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.LONG_TERM_PRESERVATION_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.MONITORED_AREAS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.OA_LICENSE_STATUS_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.POLICY_AREAS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.RESEARCHER_POLICY_COVERAGE;
-import static eu.openaire.observatory.indicator.IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.SOFTWARE_COUNT;
-import static eu.openaire.observatory.indicator.IndicatorCodes.SURVEY_ID_DIMENSION;
-import static eu.openaire.observatory.indicator.IndicatorCodes.SURVEY_YEAR_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.ACCESS_STATUS_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.CLASSIFICATION_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_INITIATIVE_STATUS;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_POLICY_STATUS;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.EU_COUNTRY_COVERAGE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.FINANCIAL_INVESTMENT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.GOLD_OA_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.GREEN_OA_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.INVESTMENT_AREA_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.LONG_TERM_PRESERVATION_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.MONITORED_AREAS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.OA_LICENSE_STATUS_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.POLICY_AREAS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.RESEARCHER_POLICY_COVERAGE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.SOFTWARE_COUNT;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.SURVEY_ID_DIMENSION;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.SURVEY_YEAR_DIMENSION;
 
 /**
  * In-memory catalog of real indicator definitions. Not a stand-in for a future persistence layer
@@ -231,7 +229,7 @@ public class IndicatorDefinitionCatalog {
                 filterOnlyBinding(GOLD_OA_DIMENSION),
                 filterOnlyBinding(GREEN_OA_DIMENSION)
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -271,7 +269,7 @@ public class IndicatorDefinitionCatalog {
                 new IndicatorDimensionBinding(CLASSIFICATION_DIMENSION, Set.of(DimensionUsage.GROUP), Set.of(), false),
                 countryBinding()
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -299,7 +297,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding(),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -327,7 +325,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding(),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -357,7 +355,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -384,7 +382,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            TIME_POLICY, OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -417,7 +415,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), filterableGroupableBinding(INVESTMENT_AREA_DIMENSION)),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -457,7 +455,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -496,7 +494,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -539,7 +537,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -565,7 +563,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding(), initiativeTypeGroupOnlyBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -589,7 +587,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding(), initiativeTypeGroupOnlyBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -613,7 +611,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -633,7 +631,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -653,7 +651,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -679,7 +677,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY
+            TIME_POLICY, HandlerKeys.SURVEY_STATS_TOOL
         );
     }
 
@@ -702,7 +700,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(requiredEqFilterBinding(SURVEY_ID_DIMENSION), countryFilterOnlyBinding()),
-            NON_TIME_SERIES_POLICY, LocalRegistryIndicatorQueryHandler.HANDLER_KEY
+            NON_TIME_SERIES_POLICY, HandlerKeys.LOCAL_REGISTRY
         );
     }
 
@@ -722,7 +720,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(countryFilterOnlyBinding()),
-            NON_TIME_SERIES_POLICY, LocalRegistryIndicatorQueryHandler.HANDLER_KEY
+            NON_TIME_SERIES_POLICY, HandlerKeys.LOCAL_REGISTRY
         );
     }
 

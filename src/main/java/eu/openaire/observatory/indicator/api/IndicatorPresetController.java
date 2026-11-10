@@ -1,9 +1,9 @@
 package eu.openaire.observatory.indicator.api;
 
-import eu.openaire.observatory.indicator.IndicatorPreset;
-import eu.openaire.observatory.indicator.IndicatorPresetCatalog;
+import eu.openaire.observatory.indicator.preset.IndicatorPreset;
+import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
-import eu.openaire.observatory.indicator.PresetValueLabeler;
+import eu.openaire.observatory.indicator.preset.PresetValueLabeler;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.ActorContext;

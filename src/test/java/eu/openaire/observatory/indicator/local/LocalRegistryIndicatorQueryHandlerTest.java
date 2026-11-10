@@ -1,7 +1,7 @@
 package eu.openaire.observatory.indicator.local;
 
 import eu.openaire.observatory.domain.Stakeholder;
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
@@ -19,9 +19,9 @@ import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
 import eu.openaire.observatory.indicator.model.UnitType;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
-import eu.openaire.observatory.indicator.validation.QuerySecurityScope;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
 import eu.openaire.observatory.service.StakeholderService;
 import eu.openaire.observatory.service.SurveyService;
 import org.junit.jupiter.api.BeforeEach;

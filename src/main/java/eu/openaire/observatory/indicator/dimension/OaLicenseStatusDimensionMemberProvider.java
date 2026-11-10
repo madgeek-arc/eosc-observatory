@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.openaire.OpenAireOaLicenseStatus;
 import org.springframework.stereotype.Service;
 

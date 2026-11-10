@@ -1,4 +1,4 @@
-package eu.openaire.observatory.indicator;
+package eu.openaire.observatory.indicator.support;
 
 import java.util.List;
 import java.util.Map;
@@ -7,10 +7,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Indexes a list of values by a key derived from each value, and looks them up by key — shared by
- * {@code IndicatorQueryHandlerRegistry} and {@code DimensionMemberProviderRegistry}, which differ
- * only in what they're keying (handler key vs. dimension code) and what exception they throw when
- * a lookup misses.
+ * Indexes a list of values by a key derived from each value, and looks them up by key, throwing a
+ * caller-supplied exception when a lookup misses.
  */
 public final class KeyedRegistry<K, V> {
 

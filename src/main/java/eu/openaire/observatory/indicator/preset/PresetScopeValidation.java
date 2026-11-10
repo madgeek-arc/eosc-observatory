@@ -1,7 +1,9 @@
-package eu.openaire.observatory.indicator.validation;
+package eu.openaire.observatory.indicator.preset;
 
-import eu.openaire.observatory.indicator.IndicatorPreset;
+import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.validation.InvalidPresetScopeException;
+import eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException;
 
 import java.util.List;
 

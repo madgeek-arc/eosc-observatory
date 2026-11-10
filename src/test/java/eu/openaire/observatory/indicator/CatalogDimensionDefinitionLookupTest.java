@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.dimension.UnknownDimensionException;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

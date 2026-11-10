@@ -1,4 +1,4 @@
-package eu.openaire.observatory.indicator;
+package eu.openaire.observatory.indicator.model;
 
 /**
  * Well-known dimension and indicator codes shared across the catalog and handlers. Deliberately not

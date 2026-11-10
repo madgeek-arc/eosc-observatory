@@ -8,13 +8,13 @@ import java.util.List;
  * One or more selectable renderings of a preset indicator for the {@code countryScope}/{@code
  * timeScope} cell the actor's filters fall into.
  *
- * <p>A preset carries a list of these (see {@link eu.openaire.observatory.indicator.IndicatorPreset#views()}),
+ * <p>A preset carries a list of these (see {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#views()}),
  * normally one per cell of the 2×2. Rendering stays entirely a UI decision — the backend only
  * publishes which styles make sense; nothing here is persisted on a saved dashboard.
  *
  * <p>{@code renderStyles} is usually a single entry. When it carries more than one, every entry
  * draws the *same* query response — switching styles never re-queries (see
- * {@link eu.openaire.observatory.indicator.IndicatorPreset#toIndicatorQuery}, which derives
+ * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#toIndicatorQuery}, which derives
  * {@code groupBy} from the cell, not from which style is on screen) — and the UI offers a
  * switcher between them, captioned with each entry's {@link RenderStyleOption#label()}.
  *

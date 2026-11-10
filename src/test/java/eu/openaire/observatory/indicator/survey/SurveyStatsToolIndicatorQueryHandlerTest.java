@@ -2,9 +2,11 @@ package eu.openaire.observatory.indicator.survey;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.openaire.observatory.indicator.CatalogDimensionDefinitionLookup;
+import eu.openaire.observatory.indicator.model.InitiativeStatus;
+import eu.openaire.observatory.indicator.model.PolicyStatus;
 import eu.openaire.observatory.service.SurveyService;
 import eu.openaire.observatory.indicator.ComparisonCalculator;
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
 import eu.openaire.observatory.indicator.TimeSeriesAggregationCalculator;
@@ -35,13 +37,13 @@ import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
-import eu.openaire.observatory.indicator.validation.QuerySecurityScope;
-import eu.openaire.observatory.indicator.validation.ResolvedDimension;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
-import eu.openaire.observatory.indicator.validation.ResolvedTimeRange;
+import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
+import eu.openaire.observatory.indicator.plan.ResolvedDimension;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.ResolvedTimeRange;
 import eu.openaire.observatory.statistics.StatsToolProperties;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -125,11 +127,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("DE");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_NO);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.NO);
         });
     }
 
@@ -160,11 +162,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data())
             .filteredOn(dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION).equals("GR"))
             .extracting("value")
-            .containsExactly(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+            .containsExactly(InitiativeStatus.YES);
         assertThat(result.data())
             .filteredOn(dp -> List.of("IT", "MT", "PT").contains(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)))
             .extracting("value")
-            .containsOnly(SurveyStatsToolIndicatorQueryHandler.STATUS_AWAITING_DATA);
+            .containsOnly(InitiativeStatus.AWAITING_DATA);
     }
 
     @Test
@@ -212,11 +214,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("XX");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_AWAITING_DATA);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.AWAITING_DATA);
         });
     }
 
@@ -293,11 +295,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(capturedRequests.get(1)).contains("\"name\":\"eosc.sb.Question6.3.1\"", "\"year\":2024");
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_NON_MANDATORY);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.NON_MANDATORY);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("DE");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_NO_POLICY);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.NO_POLICY);
         });
     }
 
@@ -334,7 +336,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("XX");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_AWAITING_DATA);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.AWAITING_DATA);
         });
     }
 
@@ -1158,7 +1160,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
             assertThat(dp.dimensions().get(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)).isEqualTo("OPEN_DATA_POLICY");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
         });
     }
 
@@ -1366,10 +1368,10 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(capturedRequests.get(0)).contains("\"name\":\"eosc.sb.Question6\"", "\"year\":2024");
         assertThat(capturedRequests.get(1)).contains("\"name\":\"eosc.sb.Question6.1\"", "\"year\":2024");
         assertThat(result.data()).hasSize(4);
-        assertThat(valueFor(result, "GR")).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_MANDATORY);
-        assertThat(valueFor(result, "DE")).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_NON_MANDATORY);
-        assertThat(valueFor(result, "FR")).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_NO_POLICY);
-        assertThat(valueFor(result, "IT")).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_AWAITING_DATA);
+        assertThat(valueFor(result, "GR")).isEqualTo(PolicyStatus.MANDATORY);
+        assertThat(valueFor(result, "DE")).isEqualTo(PolicyStatus.NON_MANDATORY);
+        assertThat(valueFor(result, "FR")).isEqualTo(PolicyStatus.NO_POLICY);
+        assertThat(valueFor(result, "IT")).isEqualTo(PolicyStatus.AWAITING_DATA);
     }
 
     @Test
@@ -1392,11 +1394,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
             assertThat(dp.dimensions().get(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)).isEqualTo("OPEN_DATA_POLICY");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_MANDATORY);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.MANDATORY);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("DE");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_NO_POLICY);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.NO_POLICY);
         });
     }
 
@@ -1535,11 +1537,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(4);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions()).containsEntry(IndicatorCodes.COUNTRY_DIMENSION, "GR").containsEntry("period", "2022");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_NO);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.NO);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions()).containsEntry(IndicatorCodes.COUNTRY_DIMENSION, "GR").containsEntry("period", "2023");
-            assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
         });
     }
 
@@ -1613,7 +1615,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(1);
-        assertThat(result.data().get(0).value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_YES);
+        assertThat(result.data().get(0).value()).isEqualTo(InitiativeStatus.YES);
     }
 
     @Test
@@ -1647,7 +1649,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         // 2 countries x 2 types x 2 years
         assertThat(result.data()).hasSize(8);
         assertThat(result.data()).filteredOn(dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION).equals("GR"))
-            .allSatisfy(dp -> assertThat(dp.value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.POLICY_STATUS_MANDATORY));
+            .allSatisfy(dp -> assertThat(dp.value()).isEqualTo(PolicyStatus.MANDATORY));
     }
 
     @Test
@@ -1697,7 +1699,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(1);
-        assertThat(result.data().get(0).value()).isEqualTo(SurveyStatsToolIndicatorQueryHandler.STATUS_AWAITING_DATA);
+        assertThat(result.data().get(0).value()).isEqualTo(InitiativeStatus.AWAITING_DATA);
     }
 
     @Test

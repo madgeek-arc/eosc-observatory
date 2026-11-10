@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.validation;
 
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 
 /**

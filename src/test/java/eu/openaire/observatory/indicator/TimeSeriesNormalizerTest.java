@@ -11,8 +11,8 @@ import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.result.QueryExecutionMetadata;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
-import eu.openaire.observatory.indicator.validation.ResolvedTimeRange;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.ResolvedTimeRange;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

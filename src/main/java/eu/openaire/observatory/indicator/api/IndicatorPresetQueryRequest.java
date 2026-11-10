@@ -9,7 +9,7 @@ import java.util.List;
  * only the country selection, the year range, and the whole-series summary statistics vary at
  * use time — everything else (indicatorCode, filters, grouping) is fixed by the preset. These are
  * the same four scope inputs {@code PUT /dashboard} carries, validated by the same rules
- * ({@link eu.openaire.observatory.indicator.validation.PresetScopeValidation}).
+ * ({@link eu.openaire.observatory.indicator.preset.PresetScopeValidation}).
  *
  * <ul>
  *   <li>{@code countries} — null/empty means no country filter (EU-wide aggregate).

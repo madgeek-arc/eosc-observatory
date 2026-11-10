@@ -5,8 +5,8 @@ import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegist
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
-import eu.openaire.observatory.indicator.validation.ResolvedTimeRange;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.ResolvedTimeRange;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;

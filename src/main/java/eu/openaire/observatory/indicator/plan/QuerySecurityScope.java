@@ -1,10 +1,10 @@
-package eu.openaire.observatory.indicator.validation;
+package eu.openaire.observatory.indicator.plan;
 
 import java.util.Set;
 
 /**
  * Server-derived row-level scope for a compiled query. Must come from trusted server context
- * (see {@link IndicatorAuthorizationService}) — never from the client request. Null collections
+ * (see {@code IndicatorAuthorizationService}) — never from the client request. Null collections
  * mean unrestricted for that dimension; handlers are expected to apply this scope in addition to
  * the plan's own filters.
  */

@@ -1,17 +1,18 @@
 package eu.openaire.observatory.indicator.openaire;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
 import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
-import eu.openaire.observatory.indicator.validation.ResolvedDimension;
-import eu.openaire.observatory.indicator.validation.ResolvedFilter;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.ResolvedDimension;
+import eu.openaire.observatory.indicator.plan.ResolvedFilter;
 import org.springframework.stereotype.Service;
 
 import java.time.Year;
@@ -51,7 +52,7 @@ import java.util.function.Function;
 public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler
         implements SupportsComparisonQueries {
 
-    public static final String HANDLER_KEY = "openaire-stats-tool";
+    public static final String HANDLER_KEY = HandlerKeys.OPENAIRE_STATS_TOOL;
 
     private static final String ACCESS_STATUS_DIMENSION = IndicatorCodes.ACCESS_STATUS_DIMENSION;
     private static final String COUNTRY_DIMENSION = IndicatorCodes.COUNTRY_DIMENSION;

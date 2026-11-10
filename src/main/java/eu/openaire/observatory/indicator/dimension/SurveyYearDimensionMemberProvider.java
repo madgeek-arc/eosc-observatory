@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.survey.SurveyEditions;
 import eu.openaire.observatory.service.SurveyService;
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;

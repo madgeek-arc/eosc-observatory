@@ -1,17 +1,20 @@
 package eu.openaire.observatory.indicator.survey;
 
-import eu.openaire.observatory.indicator.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
+import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.InitiativeStatus;
+import eu.openaire.observatory.indicator.model.PolicyStatus;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
-import eu.openaire.observatory.indicator.validation.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
-import eu.openaire.observatory.indicator.validation.ResolvedDimension;
+import eu.openaire.observatory.indicator.plan.ResolvedDimension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,7 +77,7 @@ import java.util.stream.IntStream;
 @Service
 public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
 
-    public static final String HANDLER_KEY = "survey-stats-tool";
+    public static final String HANDLER_KEY = HandlerKeys.SURVEY_STATS_TOOL;
 
     private static final String COUNTRY_DIMENSION = IndicatorCodes.COUNTRY_DIMENSION;
     private static final String INITIATIVE_TYPE_DIMENSION = IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
@@ -86,16 +89,6 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
     private static final String CITIZEN_SCIENCE_NEW_PROJECTS_QUESTION_CODE = "Question101";
     private static final String SOFTWARE_OPEN_SOURCE_SETS_QUESTION_CODE = "Question73";
 
-    /** The 3 values a country_initiative_status data point can carry — see IndicatorDefinitionCatalog.countryInitiativeStatus(). */
-    public static final String STATUS_YES = "YES";
-    public static final String STATUS_NO = "NO";
-    public static final String STATUS_AWAITING_DATA = "AWAITING_DATA";
-
-    /** The 4 values a country_policy_status data point can carry — see IndicatorDefinitionCatalog.countryPolicyStatus(). */
-    public static final String POLICY_STATUS_MANDATORY = "Mandatory policy";
-    public static final String POLICY_STATUS_NON_MANDATORY = "Policy but not mandatory";
-    public static final String POLICY_STATUS_NO_POLICY = "No policy";
-    public static final String POLICY_STATUS_AWAITING_DATA = "Awaiting data";
 
     /**
      * One survey question per fixed initiativeType member. Every "*_POLICY" member's mandatory
@@ -276,7 +269,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 }
                 InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
                 paused, year, questionCodeForInitiativeType(type), plan.definition().code());
-                narrowToRequestedCountries(plan, fetch.byCountry(), STATUS_AWAITING_DATA).forEach((country, status) -> {
+                narrowToRequestedCountries(plan, fetch.byCountry(), InitiativeStatus.AWAITING_DATA).forEach((country, status) -> {
                     Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
                     dimensions.put(COUNTRY_DIMENSION, country);
                     if (byType) {
@@ -323,7 +316,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
 
                 if (byCountry) {
                     // Per-country rows always include every requested country, but one with no
-                    // usable answer (absent from the survey response, or STATUS_AWAITING_DATA)
+                    // usable answer (absent from the survey response, or InitiativeStatus.AWAITING_DATA)
                     // reports as null rather than a computed percentage — only an explicit Yes/No
                     // answer does; a country that explicitly answered No is a real 0%.
                     narrowToRequestedCountries(plan, fetch.byCountry()).forEach((country, status) -> {
@@ -332,9 +325,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                         if (byType) {
                             dimensions.put(INITIATIVE_TYPE_DIMENSION, type);
                         }
-                        Object value = status == null || STATUS_AWAITING_DATA.equals(status)
+                        Object value = status == null || InitiativeStatus.AWAITING_DATA.equals(status)
                             ? null
-                            : RatioPercentage.of(STATUS_YES.equals(status) ? 1 : 0, 1);
+                            : RatioPercentage.of(InitiativeStatus.YES.equals(status) ? 1 : 0, 1);
                         data.add(new IndicatorDataPoint(dimensions, value));
                     });
                 } else {
@@ -343,7 +336,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                     // rather than counting it as a confirmed non-adopter — a different, correct-as-is
                     // concept (NullHandling.EXCLUDE) from "don't drop a row".
                     List<String> selected = selectedValues(plan, fetch.byCountry());
-                    long adopted = selected.stream().filter(STATUS_YES::equals).count();
+                    long adopted = selected.stream().filter(InitiativeStatus.YES::equals).count();
                     long total = filterValues(plan, COUNTRY_DIMENSION).isEmpty() ? fetch.totalRespondents() : selected.size();
                     Object value = RatioPercentage.of(adopted, total);
 
@@ -407,9 +400,9 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                     narrowToRequestedCountries(plan, statuses).forEach((country, status) -> {
                         Map<String, Object> dimensions = new LinkedHashMap<>(typeDimensions);
                         dimensions.put(COUNTRY_DIMENSION, country);
-                        boolean answered = STATUS_YES.equals(status) || STATUS_NO.equals(status);
+                        boolean answered = InitiativeStatus.YES.equals(status) || InitiativeStatus.NO.equals(status);
                         Object value = answered && researchers.containsKey(country)
-                            ? RatioPercentage.of(STATUS_YES.equals(status) ? 1 : 0, 1)
+                            ? RatioPercentage.of(InitiativeStatus.YES.equals(status) ? 1 : 0, 1)
                             : null;
                         data.add(new IndicatorDataPoint(dimensions, value));
                     });
@@ -441,7 +434,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 continue;
             }
             total += entry.getValue();
-            if (STATUS_YES.equals(statuses.get(entry.getKey()))) {
+            if (InitiativeStatus.YES.equals(statuses.get(entry.getKey()))) {
                 adopted += entry.getValue();
             }
         }
@@ -481,18 +474,18 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 }
                 String indicatorCode = plan.definition().code();
                 Map<String, String> baseByCountry = narrowToRequestedCountries(
-                    plan, fetchInitiativeStatusByCountry(paused, year, questionCode, indicatorCode).byCountry(), STATUS_AWAITING_DATA);
+                    plan, fetchInitiativeStatusByCountry(paused, year, questionCode, indicatorCode).byCountry(), InitiativeStatus.AWAITING_DATA);
                 Map<String, String> mandatoryByCountry = fetchInitiativeStatusByCountry(
                 paused, year, mandatoryQuestionCode(questionCode), indicatorCode).byCountry();
 
                 baseByCountry.forEach((country, baseStatus) -> {
                     String status = switch (baseStatus) {
-                        case STATUS_NO -> POLICY_STATUS_NO_POLICY;
-                        case STATUS_AWAITING_DATA -> POLICY_STATUS_AWAITING_DATA;
-                        case STATUS_YES -> switch (mandatoryByCountry.getOrDefault(country, STATUS_AWAITING_DATA)) {
-                            case STATUS_YES -> POLICY_STATUS_MANDATORY;
-                            case STATUS_NO -> POLICY_STATUS_NON_MANDATORY;
-                            default -> POLICY_STATUS_AWAITING_DATA;
+                        case InitiativeStatus.NO -> PolicyStatus.NO_POLICY;
+                        case InitiativeStatus.AWAITING_DATA -> PolicyStatus.AWAITING_DATA;
+                        case InitiativeStatus.YES -> switch (mandatoryByCountry.getOrDefault(country, InitiativeStatus.AWAITING_DATA)) {
+                            case InitiativeStatus.YES -> PolicyStatus.MANDATORY;
+                            case InitiativeStatus.NO -> PolicyStatus.NON_MANDATORY;
+                            default -> PolicyStatus.AWAITING_DATA;
                         };
                         default -> throw new IllegalStateException("Unexpected base policy status: " + baseStatus);
                     };
@@ -562,7 +555,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                     Map<String, String> statusByCountry = narrowToRequestedCountries(plan,
                         fetchInitiativeStatusByCountry(paused, year, questionCode, plan.definition().code()).byCountry());
                     participants.addAll(statusByCountry.keySet());
-                    yesByType.put(type, statusByCountry.values().stream().filter(STATUS_YES::equals).count());
+                    yesByType.put(type, statusByCountry.values().stream().filter(InitiativeStatus.YES::equals).count());
                 }
                 yesByType.forEach((type, yes) -> {
                     Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
@@ -583,7 +576,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
                 InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
                 paused, year, questionCodeForInitiativeType(type), plan.definition().code());
                 fetch.byCountry().forEach((country, status) -> {
-                    if (STATUS_YES.equals(status)) {
+                    if (InitiativeStatus.YES.equals(status)) {
                         countByCountry.merge(country, 1L, Long::sum);
                     } else {
                         countByCountry.putIfAbsent(country, 0L);
@@ -624,12 +617,12 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
             }
             String country = row.get(0);
             String rawValue = row.size() > 1 ? row.get(1) : null;
-            byCountry.put(country, isNoAnswer(rawValue) ? STATUS_AWAITING_DATA : switch (rawValue) {
-                case "Yes" -> STATUS_YES;
-                case "No" -> STATUS_NO;
+            byCountry.put(country, isNoAnswer(rawValue) ? InitiativeStatus.AWAITING_DATA : switch (rawValue) {
+                case "Yes" -> InitiativeStatus.YES;
+                case "No" -> InitiativeStatus.NO;
                 // An unexpected value (e.g. 2021's Question6, which carries numeric funding data
                 // where a Yes/No is expected) means "no usable answer", not a hard failure.
-                default -> STATUS_AWAITING_DATA;
+                default -> InitiativeStatus.AWAITING_DATA;
             });
         }
         return new InitiativeStatusFetch(byCountry, rows.size());
@@ -846,7 +839,7 @@ public class SurveyStatsToolIndicatorQueryHandler extends AbstractIndicatorQuery
 
     /**
      * Overload of {@link #narrowToRequestedCountries(IndicatorExecutionPlan, Map)} for a value type
-     * with a defined "no usable answer" sentinel (e.g. {@link #STATUS_AWAITING_DATA}) instead of a
+     * with a defined "no usable answer" sentinel (e.g. {@link #InitiativeStatus.AWAITING_DATA}) instead of a
      * raw {@code null} — used where downstream code expects one of a fixed set of non-null values.
      */
     private static <V> Map<String, V> narrowToRequestedCountries(
