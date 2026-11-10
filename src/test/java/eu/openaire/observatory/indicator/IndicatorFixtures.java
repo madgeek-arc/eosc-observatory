@@ -97,7 +97,7 @@ public final class IndicatorFixtures {
                 Set.of(FilterOperator.EQ),
                 false
             )),
-            new TimePolicy(true, MissingPeriodHandling.NULL_FILL),
+            new TimePolicy(true, MissingPeriodHandling.NULL_FILL, true),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -129,7 +129,7 @@ public final class IndicatorFixtures {
                 Set.of(FilterOperator.EQ, FilterOperator.IN),
                 false
             )),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding(code, code), // handlerKey defaults to the indicator code; override per-test as needed
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -161,7 +161,7 @@ public final class IndicatorFixtures {
                 Set.of(FilterOperator.EQ, FilterOperator.IN, FilterOperator.NOT_EQ, FilterOperator.NOT_IN),
                 false
             )),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -204,7 +204,7 @@ public final class IndicatorFixtures {
             ),
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(),
-            new TimePolicy(false, MissingPeriodHandling.OMIT),
+            new TimePolicy(false, MissingPeriodHandling.OMIT, false),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -227,7 +227,7 @@ public final class IndicatorFixtures {
             new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.PRESERVE),
             null,
             Set.of(),
-            new TimePolicy(false, MissingPeriodHandling.OMIT),
+            new TimePolicy(false, MissingPeriodHandling.OMIT, false),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -255,7 +255,7 @@ public final class IndicatorFixtures {
                 Set.of(FilterOperator.EQ, FilterOperator.IN),
                 true
             )),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -278,7 +278,7 @@ public final class IndicatorFixtures {
             new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE),
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -301,7 +301,7 @@ public final class IndicatorFixtures {
             new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.PRESERVE),
             null,
             Set.of(),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -317,5 +317,14 @@ public final class IndicatorFixtures {
             base.dimensionBindings(), base.timePolicy(), base.executionBinding(), IndicatorAccessLevel.RESTRICTED,
             base.status(), base.version()
         );
+    }
+
+    /** {@code definition} with comparisonMode queries disallowed. */
+    public static IndicatorDefinition withoutComparison(IndicatorDefinition d) {
+        TimePolicy time = d.timePolicy();
+        return new IndicatorDefinition(d.id(), d.code(), d.label(), d.description(), d.valueType(), d.semanticType(),
+            d.unit(), d.format(), d.renderHint(), d.aggregationPolicy(), d.ratioPolicy(), d.dimensionBindings(),
+            new TimePolicy(time.supported(), time.missingPeriodHandling(), false), d.executionBinding(),
+            d.accessLevel(), d.status(), d.version());
     }
 }

@@ -560,7 +560,7 @@ class UserDashboardServiceTest {
                 IndicatorFormat.NUMBER, RenderHint.SCALAR,
                 new AggregationPolicy(AggregationType.SUM, Set.of(AggregationType.SUM, AggregationType.AVG, AggregationType.MEDIAN), NullHandling.EXCLUDE),
                 null, dimensionBindings,
-                new TimePolicy(timeSeriesSupported, timeSeriesSupported ? eu.openaire.observatory.indicator.model.MissingPeriodHandling.ZERO_FILL : eu.openaire.observatory.indicator.model.MissingPeriodHandling.OMIT),
+                new TimePolicy(timeSeriesSupported, timeSeriesSupported ? eu.openaire.observatory.indicator.model.MissingPeriodHandling.ZERO_FILL : eu.openaire.observatory.indicator.model.MissingPeriodHandling.OMIT, timeSeriesSupported),
                 new IndicatorExecutionBinding("test-handler", code),
                 IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1);
     }

@@ -2,8 +2,6 @@ package eu.openaire.observatory.indicator.validation;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
-import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
-import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
@@ -42,19 +40,16 @@ public class IndicatorQueryValidator {
     private final IndicatorDefinitionLookup definitions;
     private final DimensionDefinitionLookup dimensions;
     private final IndicatorAuthorizationService authorization;
-    private final IndicatorQueryHandlerRegistry handlers;
     private final DimensionMemberProviderRegistry memberProviders;
 
     public IndicatorQueryValidator(
             IndicatorDefinitionLookup definitions,
             DimensionDefinitionLookup dimensions,
             IndicatorAuthorizationService authorization,
-            IndicatorQueryHandlerRegistry handlers,
             DimensionMemberProviderRegistry memberProviders) {
         this.definitions = definitions;
         this.dimensions = dimensions;
         this.authorization = authorization;
-        this.handlers = handlers;
         this.memberProviders = memberProviders;
     }
 
@@ -322,10 +317,7 @@ public class IndicatorQueryValidator {
         if (timeRange.from() == timeRange.to()) {
             throw new InvalidComparisonRangeException(definition.code(), timeRange.from(), timeRange.to());
         }
-        if (definition.semanticType() == IndicatorSemanticType.ATTRIBUTE) {
-            throw new ComparisonNotSupportedException(definition.code());
-        }
-        if (!(handlers.getRequired(definition.executionBinding().handlerKey()) instanceof SupportsComparisonQueries)) {
+        if (definition.semanticType() == IndicatorSemanticType.ATTRIBUTE || !definition.timePolicy().comparisonSupported()) {
             throw new ComparisonNotSupportedException(definition.code());
         }
 

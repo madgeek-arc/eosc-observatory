@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator;
 
+import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
@@ -30,6 +31,14 @@ class IndicatorDefinitionCatalogTest {
             IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT,
             IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS, IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT
         );
+    }
+
+    @Test
+    void onlyOpenAireIndicatorsAllowComparison() {
+        for (var definition : catalog.getAll()) {
+            boolean openAire = definition.executionBinding().handlerKey().equals(HandlerKeys.OPENAIRE_STATS_TOOL);
+            assertThat(definition.timePolicy().comparisonSupported()).as(definition.code()).isEqualTo(openAire);
+        }
     }
 
     @Test

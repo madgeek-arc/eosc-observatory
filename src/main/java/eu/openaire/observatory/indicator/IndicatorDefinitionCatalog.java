@@ -83,10 +83,13 @@ public class IndicatorDefinitionCatalog {
      * share indicators consistent with their own zero-denominator handling, which already yields
      * {@code null}.
      */
-    private static final TimePolicy TIME_POLICY = new TimePolicy(true, MissingPeriodHandling.NULL_FILL);
+    private static final TimePolicy TIME_POLICY = new TimePolicy(true, MissingPeriodHandling.NULL_FILL, false);
+
+    /** {@link #TIME_POLICY}, also allowing comparisonMode queries. */
+    private static final TimePolicy COMPARABLE_TIME_POLICY = new TimePolicy(true, MissingPeriodHandling.NULL_FILL, true);
 
     /** For the 2 local-registry indicators, which have no year/time concept at all. */
-    private static final TimePolicy NON_TIME_SERIES_POLICY = new TimePolicy(false, MissingPeriodHandling.OMIT);
+    private static final TimePolicy NON_TIME_SERIES_POLICY = new TimePolicy(false, MissingPeriodHandling.OMIT, false);
 
     /** For MEASURE indicators summable across countries — publications.count and the 3 survey counts. */
     private static final AggregationPolicy SUM_AGGREGATION_POLICY = new AggregationPolicy(
@@ -229,7 +232,7 @@ public class IndicatorDefinitionCatalog {
                 filterOnlyBinding(GOLD_OA_DIMENSION),
                 filterOnlyBinding(GREEN_OA_DIMENSION)
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -269,7 +272,7 @@ public class IndicatorDefinitionCatalog {
                 new IndicatorDimensionBinding(CLASSIFICATION_DIMENSION, Set.of(DimensionUsage.GROUP), Set.of(), false),
                 countryBinding()
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -297,7 +300,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding(),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -325,7 +328,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding(),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -355,7 +358,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 
@@ -382,7 +385,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, HandlerKeys.OPENAIRE_STATS_TOOL
         );
     }
 

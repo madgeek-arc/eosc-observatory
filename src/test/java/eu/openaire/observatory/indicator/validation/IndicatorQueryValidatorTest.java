@@ -5,9 +5,6 @@ import eu.openaire.observatory.indicator.dimension.DimensionMember;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
 import eu.openaire.observatory.indicator.dimension.DimensionMembers;
-import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
-import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
-import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
@@ -15,14 +12,12 @@ import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorAccessLevel;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorDimensionBinding;
-import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
-import eu.openaire.observatory.indicator.result.IndicatorResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -49,7 +44,7 @@ class IndicatorQueryValidatorTest {
     private static final String REQUIRED_FILTER_CODE = "publications.count.required_filter";
     private static final String COMPARABLE_RATIO_CODE = "publications.access_status_share";
     private static final String COMPARABLE_ATTRIBUTE_CODE = "country.name.timeseries";
-    private static final String NON_COMPARABLE_COUNT_CODE = "publications.count.no_comparison_handler";
+    private static final String NON_COMPARABLE_COUNT_CODE = "publications.count.no_comparison";
     private static final String STATUS_FILTERABLE_CODE = "publications.count.status_filterable";
     private static final String SURVEY_YEAR_FILTERABLE_CODE = "survey.backed_measure";
     private static final String GROUP_REQUIRED_CODE = "publications.count.group_required";
@@ -62,7 +57,7 @@ class IndicatorQueryValidatorTest {
     private final IndicatorDefinition comparableRatioIndicator = IndicatorFixtures.timeSeriesRatioIndicator(COMPARABLE_RATIO_CODE);
     private final IndicatorDefinition comparableAttributeIndicator =
         IndicatorFixtures.timeSeriesAttributeIndicator(COMPARABLE_ATTRIBUTE_CODE);
-    private final IndicatorDefinition nonComparableCountIndicator = IndicatorFixtures.countIndicator(NON_COMPARABLE_COUNT_CODE);
+    private final IndicatorDefinition nonComparableCountIndicator = IndicatorFixtures.withoutComparison(IndicatorFixtures.countIndicator(NON_COMPARABLE_COUNT_CODE));
     private final IndicatorDefinition statusFilterableIndicator = IndicatorFixtures.statusFilterableIndicator(STATUS_FILTERABLE_CODE);
     private final IndicatorDefinition surveyYearFilterableIndicator =
         IndicatorFixtures.surveyYearFilterableIndicator(SURVEY_YEAR_FILTERABLE_CODE);
@@ -138,16 +133,9 @@ class IndicatorQueryValidatorTest {
     private final DimensionMemberProviderRegistry memberProviders =
         new DimensionMemberProviderRegistry(List.of(new StatusDimensionMemberProvider(), new SurveyYearDimensionMemberProvider()));
 
-    /** handlerKey defaults to the indicator's own code (IndicatorFixtures), so each handler below is keyed by code. */
-    private final IndicatorQueryHandlerRegistry handlers = new IndicatorQueryHandlerRegistry(List.of(
-        new ComparisonCapableHandler(COUNT_CODE),
-        new ComparisonCapableHandler(COMPARABLE_RATIO_CODE),
-        new ComparisonCapableHandler(COMPARABLE_ATTRIBUTE_CODE),
-        new PlainHandler(NON_COMPARABLE_COUNT_CODE)
-    ));
 
     private final IndicatorQueryValidator validator = new IndicatorQueryValidator(
-        definitionLookup, dimensionLookup, new AllowAllIndicatorAuthorizationService(), handlers, memberProviders
+        definitionLookup, dimensionLookup, new AllowAllIndicatorAuthorizationService(), memberProviders
     );
 
     private static final ActorContext ALLOW_ALL = level -> true;
@@ -196,7 +184,7 @@ class IndicatorQueryValidatorTest {
         var dimension = Mockito.mock(DimensionDefinition.class);
         Mockito.when(dimension.supportedOperators()).thenReturn(Set.of(FilterOperator.values()));
         var compiler = new IndicatorQueryValidator(code -> definition, code -> dimension,
-            new AllowAllIndicatorAuthorizationService(), handlers, new DimensionMemberProviderRegistry(List.of()));
+            new AllowAllIndicatorAuthorizationService(), new DimensionMemberProviderRegistry(List.of()));
         for (int size = 0; size <= 3; size++) {
             var query = IndicatorQueryBuilder.forIndicator(COUNT_CODE).withFilters(
                 new IndicatorFilter("country", operator, Collections.nCopies(size, "GR"))).build();
@@ -662,7 +650,7 @@ class IndicatorQueryValidatorTest {
     }
 
     @Test
-    void compileThrowsComparisonNotSupportedExceptionWhenHandlerLacksTheMarker() {
+    void compileThrowsComparisonNotSupportedExceptionWhenTheDefinitionDisallowsComparison() {
         var query = IndicatorQueryBuilder.forIndicator(NON_COMPARABLE_COUNT_CODE)
             .withTimeSeries(new TimeSeriesRequest(2020, 2022, null))
             .withComparisonMode(ComparisonMode.TWO_POINT)
@@ -670,51 +658,5 @@ class IndicatorQueryValidatorTest {
 
         assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
             .isInstanceOf(ComparisonNotSupportedException.class);
-    }
-
-    private static final class ComparisonCapableHandler implements IndicatorQueryHandler, SupportsComparisonQueries {
-        private final String handlerKey;
-
-        private ComparisonCapableHandler(String handlerKey) {
-            this.handlerKey = handlerKey;
-        }
-
-        @Override
-        public String handlerKey() {
-            return handlerKey;
-        }
-
-        @Override
-        public Set<String> supportedIndicatorKeys() {
-            return Set.of();
-        }
-
-        @Override
-        public IndicatorResult execute(IndicatorExecutionPlan plan) {
-            throw new UnsupportedOperationException("not exercised by validator tests");
-        }
-    }
-
-    private static final class PlainHandler implements IndicatorQueryHandler {
-        private final String handlerKey;
-
-        private PlainHandler(String handlerKey) {
-            this.handlerKey = handlerKey;
-        }
-
-        @Override
-        public String handlerKey() {
-            return handlerKey;
-        }
-
-        @Override
-        public Set<String> supportedIndicatorKeys() {
-            return Set.of();
-        }
-
-        @Override
-        public IndicatorResult execute(IndicatorExecutionPlan plan) {
-            throw new UnsupportedOperationException("not exercised by validator tests");
-        }
     }
 }

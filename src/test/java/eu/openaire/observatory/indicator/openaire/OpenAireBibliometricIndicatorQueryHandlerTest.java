@@ -897,7 +897,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     private static TimePolicy timePolicy() {
         return new TimePolicy(
-            true, MissingPeriodHandling.ZERO_FILL
+            true, MissingPeriodHandling.ZERO_FILL, true
         );
     }
 

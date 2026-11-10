@@ -82,7 +82,7 @@ class IndicatorCatalogItemTest {
             new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.PRESERVE),
             null,
             Set.of(),
-            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL),
+            new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
             new IndicatorExecutionBinding("mock", code),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );

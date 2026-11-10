@@ -7,7 +7,6 @@ import eu.openaire.observatory.indicator.handler.AbstractIndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
-import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
@@ -49,8 +48,7 @@ import java.util.function.Function;
  * denominator scoping, just entity=dataset.
  */
 @Service
-public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler
-        implements SupportsComparisonQueries {
+public class OpenAireStatsToolIndicatorQueryHandler extends AbstractIndicatorQueryHandler {
 
     public static final String HANDLER_KEY = HandlerKeys.OPENAIRE_STATS_TOOL;
 

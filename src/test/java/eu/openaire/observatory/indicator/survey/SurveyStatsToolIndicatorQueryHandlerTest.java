@@ -97,7 +97,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var handlers = new IndicatorQueryHandlerRegistry(List.of(handler));
         var validator = new IndicatorQueryValidator(
             code -> financialInvestmentDefinition(), new CatalogDimensionDefinitionLookup(catalog),
-            new AllowAllIndicatorAuthorizationService(), handlers, providers);
+            new AllowAllIndicatorAuthorizationService(), providers);
         var service = new IndicatorQueryService(validator, handlers,
             new TimeSeriesNormalizer(providers),
             new TimeSeriesAggregationCalculator(),
@@ -907,7 +907,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
     /** Every survey-stats-tool indicator is trend-capable — a timeSeries range yields one point per year, NULL_FILL for a year with no upstream data. */
     private static TimePolicy trendTimePolicy() {
-        return new TimePolicy(true, MissingPeriodHandling.NULL_FILL);
+        return new TimePolicy(true, MissingPeriodHandling.NULL_FILL, false);
     }
 
     /** surveyYear is filter-only and optional on every indicator here, since a timeSeries range is the alternative way to pick years. */

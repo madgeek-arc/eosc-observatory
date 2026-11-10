@@ -164,7 +164,7 @@ class SurveyStatsToolLiveBenchmarkTests {
                     IndicatorCodes.SURVEY_YEAR_DIMENSION, Set.of(DimensionUsage.FILTER), Set.of(FilterOperator.EQ), true
                 )
             ),
-            new TimePolicy(false, MissingPeriodHandling.OMIT),
+            new TimePolicy(false, MissingPeriodHandling.OMIT, false),
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRY_INITIATIVE_STATUS),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );

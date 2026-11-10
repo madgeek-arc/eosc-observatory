@@ -4,7 +4,6 @@ import eu.openaire.observatory.indicator.dimension.DimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
-import eu.openaire.observatory.indicator.handler.SupportsComparisonQueries;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
@@ -34,9 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class IndicatorQueryServiceTest {
-    private interface ComparableHandler extends IndicatorQueryHandler, SupportsComparisonQueries { }
-
-    private final ComparableHandler handler = mock(ComparableHandler.class);
+    private final IndicatorQueryHandler handler = mock(IndicatorQueryHandler.class);
     private final DimensionMemberProvider provider = mock(DimensionMemberProvider.class);
 
     private IndicatorQueryService service() {
@@ -45,7 +42,7 @@ class IndicatorQueryServiceTest {
         var handlers = new IndicatorQueryHandlerRegistry(List.of(handler));
         var providers = new DimensionMemberProviderRegistry(List.of(provider));
         var validator = new IndicatorQueryValidator(code -> IndicatorFixtures.countIndicator(code),
-            code -> IndicatorFixtures.countryDimension(), new AllowAllIndicatorAuthorizationService(), handlers, providers);
+            code -> IndicatorFixtures.countryDimension(), new AllowAllIndicatorAuthorizationService(), providers);
         return new IndicatorQueryService(validator, handlers, new TimeSeriesNormalizer(providers),
             new TimeSeriesAggregationCalculator(), new ComparisonCalculator());
     }

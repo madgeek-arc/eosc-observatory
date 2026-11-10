@@ -140,7 +140,7 @@ class LocalRegistryIndicatorQueryHandlerTest {
     }
 
     private static TimePolicy nonTimeSeriesPolicy() {
-        return new TimePolicy(false, MissingPeriodHandling.OMIT);
+        return new TimePolicy(false, MissingPeriodHandling.OMIT, false);
     }
 
     private static IndicatorDefinition countriesWithValidatedAnswersDefinition() {
