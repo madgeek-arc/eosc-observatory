@@ -4,15 +4,11 @@ import eu.openaire.observatory.domain.DashboardItem;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserDashboard;
-import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.AggregationType;
-import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
-import eu.openaire.observatory.indicator.query.IndicatorQuery;
+import eu.openaire.observatory.indicator.preset.PresetQueryService;
 import eu.openaire.observatory.indicator.validation.ActorContext;
-import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
-import eu.openaire.observatory.indicator.preset.PresetScopeValidation;
 import eu.openaire.observatory.utils.UserIds;
 import gr.uoa.di.madgik.catalogue.exception.ValidationException;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
@@ -34,15 +30,13 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
 
     private static final String RESOURCE_TYPE = "user_dashboard";
 
-    private final IndicatorQueryValidator indicatorQueryValidator;
+    private final PresetQueryService presetQueries;
     private final ActorContext actorContext;
     private final IndicatorPresetCatalog presetCatalog;
-    private final IndicatorDefinitionCatalog definitionCatalog;
 
-    public UserDashboardService(IndicatorQueryValidator indicatorQueryValidator,
+    public UserDashboardService(PresetQueryService presetQueries,
                                 ActorContext actorContext,
                                 IndicatorPresetCatalog presetCatalog,
-                                IndicatorDefinitionCatalog definitionCatalog,
                                 ResourceTypeService resourceTypeService,
                                 ResourceService resourceService,
                                 SearchService searchService,
@@ -50,10 +44,9 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
                                 ParserService parserService,
                                 ModelResponseValidator validator) {
         super(resourceTypeService, resourceService, searchService, versionService, parserService, validator);
-        this.indicatorQueryValidator = indicatorQueryValidator;
+        this.presetQueries = presetQueries;
         this.actorContext = actorContext;
         this.presetCatalog = presetCatalog;
-        this.definitionCatalog = definitionCatalog;
     }
 
     @Override
@@ -121,8 +114,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         List<AggregationType> seriesAggregations = request.getSeriesAggregations() == null
                 ? List.of() : request.getSeriesAggregations();
 
-        List<DashboardItem> resolvedItems = new ArrayList<>();
-        List<IndicatorDefinition> resolvedIndicators = new ArrayList<>();
+        List<IndicatorPreset> presets = new ArrayList<>();
         for (DashboardItem item : items) {
             if (item.getIndicatorId() == null || item.getIndicatorId().isBlank()) {
                 throw new ValidationException("Dashboard item indicatorId must not be null");
@@ -131,22 +123,14 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
             if (preset == null) {
                 throw new ValidationException("Unknown indicator id: " + item.getIndicatorId());
             }
-            resolvedItems.add(item);
-            resolvedIndicators.add(definitionCatalog.get(preset.indicatorCodeFor(countries, yearFrom, yearTo)));
+            presets.add(preset);
         }
 
         Set<String> seenIds = new HashSet<>();
         List<DashboardItem> normalized = new ArrayList<>();
-        for (int i = 0; i < resolvedItems.size(); i++) {
-            DashboardItem item = resolvedItems.get(i);
-            IndicatorPreset preset = presetCatalog.get(item.getIndicatorId());
-            IndicatorDefinition indicator = resolvedIndicators.get(i);
-
-            PresetScopeValidation.validate(
-                preset, indicator.timePolicy().supported(), yearFrom, yearTo, seriesAggregations);
-
-            IndicatorQuery query = preset.toIndicatorQuery(indicator, countries, yearFrom, yearTo, seriesAggregations);
-            indicatorQueryValidator.compile(query, actorContext);
+        for (int i = 0; i < items.size(); i++) {
+            DashboardItem item = items.get(i);
+            presetQueries.compile(presets.get(i), countries, yearFrom, yearTo, seriesAggregations, actorContext);
 
             String itemId = (item.getId() == null || item.getId().isBlank())
                     ? UUID.randomUUID().toString()

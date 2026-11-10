@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.preset;
 
+import eu.openaire.observatory.indicator.CatalogIndicatorDefinitionLookup;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.CountryScope;
@@ -37,6 +38,8 @@ class IndicatorPresetCatalogTest {
 
     private final IndicatorDefinitionCatalog definitionCatalog = new IndicatorDefinitionCatalog();
     private final IndicatorPresetCatalog catalog = new IndicatorPresetCatalog(definitionCatalog);
+    private final PresetQueryService queries =
+        new PresetQueryService(new CatalogIndicatorDefinitionLookup(definitionCatalog), null, null, null);
 
     @Test
     void containsSeventyPresets() {
@@ -238,7 +241,7 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void toIndicatorQueryBuildsACountryFilterAndGroupsByCountryForSelectedCountries() {
-        IndicatorQuery query = catalog.toIndicatorQuery(
+        IndicatorQuery query = queries.toIndicatorQuery(
             catalog.get("oa-1"), List.of("GR", "IT"), 2019, 2023, List.of());
 
         assertThat(query.filters())
@@ -249,7 +252,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryDoesNotGroupByCountryForAnAllCountriesScalarView() {
         // oa-1 ALL_COUNTRIES / SINGLE_YEAR view is SCALAR
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2023, 2023, List.of());
 
         assertThat(query.groupBy()).isEmpty();
     }
@@ -257,7 +260,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryDoesNotGroupByCountryForAnAllCountriesLineChartView() {
         // oa-1 ALL_COUNTRIES / TIME_RANGE view is LINE_CHART
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2019, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2019, 2023, List.of());
 
         assertThat(query.groupBy()).isEmpty();
     }
@@ -265,7 +268,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryGroupsByCountryForAnAllCountriesChoroplethView() {
         // cs-1 ALL_COUNTRIES / SINGLE_YEAR view is CHOROPLETH_MAP_WITH_TOP_5
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("cs-1"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("cs-1"), List.of(), 2023, 2023, List.of());
 
         assertThat(query.groupBy()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
         assertThat(query.filters()).noneMatch(f -> f.dimension().equals(IndicatorCodes.COUNTRY_DIMENSION));
@@ -274,7 +277,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryGroupsByCountryForAnAllCountriesMapView() {
         // oa-7 (NATIONAL_STATUS_VIEWS) ALL_COUNTRIES / SINGLE_YEAR view is MAP
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("oa-7"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-7"), List.of(), 2023, 2023, List.of());
 
         assertThat(query.groupBy()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
     }
@@ -285,7 +288,7 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void distributionPresetGroupsByTheSelectorDimensionAndClassificationForTheEuStackedColumnCell() {
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("oa-9"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-9"), List.of(), 2023, 2023, List.of());
 
         assertThat(query.groupBy())
             .containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION);
@@ -295,7 +298,7 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void distributionPresetGroupsByTheSelectorDimensionOnlyForTheEuTrendCell() {
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("oa-9"), List.of(), 2019, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-9"), List.of(), 2019, 2023, List.of());
 
         assertThat(query.groupBy()).containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION);
         assertThat(query.timeSeries()).isEqualTo(new TimeSeriesRequest(2019, 2023, null));
@@ -303,13 +306,13 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void distributionPresetAddsCountryForTheSelectedCountriesCells() {
-        IndicatorQuery singleYear = catalog.toIndicatorQuery(catalog.get("oa-9"), List.of("GR", "IT"), 2023, 2023, List.of());
+        IndicatorQuery singleYear = queries.toIndicatorQuery(catalog.get("oa-9"), List.of("GR", "IT"), 2023, 2023, List.of());
         assertThat(singleYear.groupBy())
             .containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
         assertThat(singleYear.filters())
             .contains(new IndicatorFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "IT")));
 
-        IndicatorQuery range = catalog.toIndicatorQuery(catalog.get("oa-9"), List.of("GR", "IT"), 2019, 2023, List.of());
+        IndicatorQuery range = queries.toIndicatorQuery(catalog.get("oa-9"), List.of("GR", "IT"), 2019, 2023, List.of());
         assertThat(range.groupBy())
             .containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
@@ -317,29 +320,29 @@ class IndicatorPresetCatalogTest {
     @Test
     void openDataDistributionPresetGroupsByAccessStatusWithoutForcingClassificationOffTheStackedColumn() {
         // od-8 backs on datasets.count — classification IS bound there, so the stacked column keeps it
-        IndicatorQuery stacked = catalog.toIndicatorQuery(catalog.get("od-8"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery stacked = queries.toIndicatorQuery(catalog.get("od-8"), List.of(), 2023, 2023, List.of());
         assertThat(stacked.groupBy())
             .containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION);
 
-        IndicatorQuery trend = catalog.toIndicatorQuery(catalog.get("od-8"), List.of(), 2019, 2023, List.of());
+        IndicatorQuery trend = queries.toIndicatorQuery(catalog.get("od-8"), List.of(), 2019, 2023, List.of());
         assertThat(trend.groupBy()).containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION);
     }
 
     @Test
     void investmentByAreaPresetGroupsByInvestmentAreaWithNoClassification() {
         // inv-2 backs on oa.financial_investment, which does not bind classification at all
-        IndicatorQuery euSingle = catalog.toIndicatorQuery(catalog.get("inv-2"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery euSingle = queries.toIndicatorQuery(catalog.get("inv-2"), List.of(), 2023, 2023, List.of());
         assertThat(euSingle.groupBy()).containsExactly(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
     }
 
     @Test
     void trendOfOpenAccessPresetGroupsByOaLicenseStatus() {
         // ost-3 backs on publications.count with an oaLicenseStatus selector on every view (OA split by licence)
-        IndicatorQuery euRange = catalog.toIndicatorQuery(catalog.get("ost-3"), List.of(), 2019, 2023, List.of());
+        IndicatorQuery euRange = queries.toIndicatorQuery(catalog.get("ost-3"), List.of(), 2019, 2023, List.of());
         assertThat(euRange.groupBy()).containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION);
         assertThat(euRange.filters()).isEmpty();
 
-        IndicatorQuery selected = catalog.toIndicatorQuery(catalog.get("ost-3"), List.of("GR"), 2019, 2023, List.of());
+        IndicatorQuery selected = queries.toIndicatorQuery(catalog.get("ost-3"), List.of("GR"), 2019, 2023, List.of());
         assertThat(selected.groupBy())
             .containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
@@ -353,14 +356,14 @@ class IndicatorPresetCatalogTest {
     @Test
     void nonDistributionPresetDerivesGroupByExactlyAsBefore() {
         // oa-1 has no selector on any view — the legacy perCountryBreakdown() path
-        assertThat(catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2023, 2023, List.of()).groupBy()).isEmpty();
-        assertThat(catalog.toIndicatorQuery(catalog.get("oa-1"), List.of("GR"), 2023, 2023, List.of()).groupBy())
+        assertThat(queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2023, 2023, List.of()).groupBy()).isEmpty();
+        assertThat(queries.toIndicatorQuery(catalog.get("oa-1"), List.of("GR"), 2023, 2023, List.of()).groupBy())
             .containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
     }
 
     @Test
     void toIndicatorQueryTurnsTheYearRangeIntoATimeSeriesForATrendCapablePreset() {
-        IndicatorQuery query = catalog.toIndicatorQuery(
+        IndicatorQuery query = queries.toIndicatorQuery(
             catalog.get("oa-1"), List.of(), 2019, 2023, List.of());
 
         assertThat(query.timeSeries()).isEqualTo(new TimeSeriesRequest(2019, 2023, null));
@@ -369,7 +372,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryTurnsTheYearRangeIntoATimeSeriesForANationalStatusPreset() {
         // oa-8 backs country_initiative_status, now trend-capable like every other survey indicator.
-        IndicatorQuery query = catalog.toIndicatorQuery(
+        IndicatorQuery query = queries.toIndicatorQuery(
             catalog.get("oa-8"), List.of(), 2019, 2023, List.of());
 
         assertThat(query.timeSeries()).isEqualTo(new TimeSeriesRequest(2019, 2023, null));
@@ -420,7 +423,7 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void toIndicatorQueryRejectsASeriesAggregationThePresetDoesNotAllow() {
-        assertThatThrownBy(() -> catalog.toIndicatorQuery(
+        assertThatThrownBy(() -> queries.toIndicatorQuery(
                 catalog.get("oa-1"), List.of(), 2019, 2023, List.of(AggregationType.SUM)))
             .isInstanceOf(SeriesAggregationNotAllowedException.class)
             .hasMessageContaining("oa-1")
@@ -429,28 +432,28 @@ class IndicatorPresetCatalogTest {
 
     @Test
     void toIndicatorQueryAcceptsAnAllowedSeriesAggregation() {
-        assertThatCode(() -> catalog.toIndicatorQuery(
+        assertThatCode(() -> queries.toIndicatorQuery(
                 catalog.get("oa-1"), List.of(), 2019, 2023, List.of(AggregationType.AVG, AggregationType.MEDIAN)))
             .doesNotThrowAnyException();
     }
 
     @Test
     void toIndicatorQueryRejectsAMissingYearTo() {
-        assertThatThrownBy(() -> catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2019, null, List.of()))
+        assertThatThrownBy(() -> queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2019, null, List.of()))
             .isInstanceOf(InvalidPresetScopeException.class)
             .hasMessageContaining("yearTo");
     }
 
     @Test
     void toIndicatorQueryRejectsAMissingYearFromForATrendCapablePreset() {
-        assertThatThrownBy(() -> catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), null, 2023, List.of()))
+        assertThatThrownBy(() -> queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), null, 2023, List.of()))
             .isInstanceOf(InvalidPresetScopeException.class)
             .hasMessageContaining("yearFrom");
     }
 
     @Test
     void toIndicatorQueryRejectsYearFromAfterYearTo() {
-        assertThatThrownBy(() -> catalog.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2024, 2023, List.of()))
+        assertThatThrownBy(() -> queries.toIndicatorQuery(catalog.get("oa-1"), List.of(), 2024, 2023, List.of()))
             .isInstanceOf(InvalidPresetScopeException.class)
             .hasMessageContaining("yearFrom");
     }
@@ -469,7 +472,7 @@ class IndicatorPresetCatalogTest {
     void areaCountPresetsQueryTheStatusMatrixForTheEuSingleYearCellAndCountsForTheOthers() {
         for (String id : List.of("nm-2", "osp-3")) {
             IndicatorPreset preset = catalog.get(id);
-            IndicatorQuery matrix = catalog.toIndicatorQuery(preset, List.of(), 2023, 2023, List.of());
+            IndicatorQuery matrix = queries.toIndicatorQuery(preset, List.of(), 2023, 2023, List.of());
             assertThat(matrix.indicatorCode()).isEqualTo(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
             assertThat(matrix.groupBy())
                 .containsExactly(IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
@@ -482,10 +485,10 @@ class IndicatorPresetCatalogTest {
             assertThat(types.values()).hasSize(12)
                 .allSatisfy(type -> assertThat((String) type).endsWith(id.equals("nm-2") ? "_MONITORING_INITIATIVE" : "_POLICY"));
 
-            IndicatorQuery selected = catalog.toIndicatorQuery(preset, List.of("GR"), 2023, 2023, List.of());
+            IndicatorQuery selected = queries.toIndicatorQuery(preset, List.of("GR"), 2023, 2023, List.of());
             assertThat(selected.indicatorCode()).isEqualTo(preset.indicatorCode());
             assertThat(selected.groupBy()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
-            IndicatorQuery range = catalog.toIndicatorQuery(preset, List.of(), 2019, 2023, List.of());
+            IndicatorQuery range = queries.toIndicatorQuery(preset, List.of(), 2019, 2023, List.of());
             assertThat(range.indicatorCode()).isEqualTo(preset.indicatorCode());
             assertThat(range.groupBy()).isEmpty();
         }
@@ -544,7 +547,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void byAreaPresetsPinEveryTopicAreaAndDeriveAnInitiativeTypeGroupBy() {
         // nm-1 ("… by Areas"): EU-wide single year -> group by initiativeType only, one series per area.
-        IndicatorQuery euSingle = catalog.toIndicatorQuery(catalog.get("nm-1"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery euSingle = queries.toIndicatorQuery(catalog.get("nm-1"), List.of(), 2023, 2023, List.of());
         assertThat(euSingle.groupBy()).containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
         assertThat(euSingle.filters()).anySatisfy(f -> {
             assertThat(f.dimension()).isEqualTo(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
@@ -553,7 +556,7 @@ class IndicatorPresetCatalogTest {
         });
 
         // selected countries -> initiativeType + country
-        IndicatorQuery selected = catalog.toIndicatorQuery(catalog.get("nm-1"), List.of("GR", "IT"), 2023, 2023, List.of());
+        IndicatorQuery selected = queries.toIndicatorQuery(catalog.get("nm-1"), List.of("GR", "IT"), 2023, 2023, List.of());
         assertThat(selected.groupBy())
             .containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
@@ -561,7 +564,7 @@ class IndicatorPresetCatalogTest {
     @Test
     @Disabled("osp-6 is commented out of IndicatorPresetCatalog")
     void byCountriesAndAreasMatrixPresetGroupsByInitiativeType() {
-        IndicatorQuery query = catalog.toIndicatorQuery(catalog.get("osp-6"), List.of(), 2023, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(catalog.get("osp-6"), List.of(), 2023, 2023, List.of());
         assertThat(query.groupBy()).contains(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
         assertThat(query.filters()).anySatisfy(f ->
             assertThat(f.dimension()).isEqualTo(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
@@ -580,7 +583,7 @@ class IndicatorPresetCatalogTest {
             "Year adopted", "Coverage trend", "Latest year");
 
         // groupBy is derived from the cell/selector, not from which switcher option is on screen.
-        IndicatorQuery query = catalog.toIndicatorQuery(ost1, List.of("GR", "IT"), 2019, 2023, List.of());
+        IndicatorQuery query = queries.toIndicatorQuery(ost1, List.of("GR", "IT"), 2019, 2023, List.of());
         assertThat(query.groupBy()).containsExactly(
             IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
@@ -601,7 +604,7 @@ class IndicatorPresetCatalogTest {
             // groupBy stays [<access dimension>, country] regardless of which switcher option is on screen.
             String accessDimension = id.equals("ost-3")
                 ? IndicatorCodes.OA_LICENSE_STATUS_DIMENSION : IndicatorCodes.ACCESS_STATUS_DIMENSION;
-            IndicatorQuery query = catalog.toIndicatorQuery(preset, List.of("GR", "IT"), 2019, 2023, List.of());
+            IndicatorQuery query = queries.toIndicatorQuery(preset, List.of("GR", "IT"), 2019, 2023, List.of());
             assertThat(query.groupBy()).as(id).containsExactly(accessDimension, IndicatorCodes.COUNTRY_DIMENSION);
         }
     }
@@ -642,11 +645,11 @@ class IndicatorPresetCatalogTest {
         assertThat(definitionCatalog.get(preset.indicatorCode()).executionBinding().handlerKey())
             .isEqualTo(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY);
 
-        IndicatorQuery allCountries = catalog.toIndicatorQuery(preset, List.of(), 2019, 2023, List.of());
+        IndicatorQuery allCountries = queries.toIndicatorQuery(preset, List.of(), 2019, 2023, List.of());
         assertThat(allCountries.timeSeries()).isNotNull();
         assertThat(allCountries.groupBy()).containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
 
-        IndicatorQuery selected = catalog.toIndicatorQuery(preset, List.of("GR", "IT"), 2019, 2023, List.of());
+        IndicatorQuery selected = queries.toIndicatorQuery(preset, List.of("GR", "IT"), 2019, 2023, List.of());
         assertThat(selected.groupBy())
             .containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }

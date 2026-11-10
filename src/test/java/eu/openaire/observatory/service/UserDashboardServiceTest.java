@@ -31,6 +31,7 @@ import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.PresetValueLabels;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
+import eu.openaire.observatory.indicator.preset.PresetQueryService;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
@@ -87,8 +88,9 @@ class UserDashboardServiceTest {
 
     @BeforeEach
     void setUp() {
+        var presetQueries = new PresetQueryService(definitionCatalog::get, indicatorQueryValidator, null, null);
         service = spy(new UserDashboardService(
-                indicatorQueryValidator, actorContext, presetCatalog, definitionCatalog,
+                presetQueries, actorContext, presetCatalog,
                 resourceTypeService, resourceService, searchService,
                 versionService, parserService, validator));
         authentication = OidcTestUtils.oidcAuthentication(EMAIL);

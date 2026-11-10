@@ -16,7 +16,6 @@ import eu.openaire.observatory.indicator.model.TimeScope;
 import eu.openaire.observatory.indicator.model.ViewQuery;
 import eu.openaire.observatory.indicator.model.ViewSelector;
 import org.springframework.beans.factory.annotation.Autowired;
-import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -330,26 +329,6 @@ public class IndicatorPresetCatalog {
 
     public IndicatorPreset get(String id) {
         return presetsById.get(id);
-    }
-
-    /**
-     * Builds the execution query for {@code preset} from the dashboard-style parameters that vary
-     * at use time, applying {@link PresetScopeValidation} — the same country/year/seriesAggregation
-     * rules the {@code PUT /dashboard} save path enforces.
-     *
-     * @throws eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException
-     *         if a requested series aggregation is not in the preset's allowed set
-     * @throws eu.openaire.observatory.indicator.validation.InvalidPresetScopeException
-     *         if {@code yearTo} is null, {@code yearFrom} is null for a time-series indicator, or
-     *         {@code yearFrom > yearTo}
-     */
-    public IndicatorQuery toIndicatorQuery(IndicatorPreset preset, List<String> countries,
-            Integer yearFrom, Integer yearTo, List<AggregationType> seriesAggregations) {
-        IndicatorDefinition definition = definitionCatalog.get(preset.indicatorCodeFor(countries, yearFrom, yearTo));
-        PresetScopeValidation.validate(
-            preset, definition.timePolicy().supported(), yearFrom, yearTo, seriesAggregations);
-        List<AggregationType> requested = seriesAggregations == null ? List.of() : seriesAggregations;
-        return preset.toIndicatorQuery(definition, countries, yearFrom, yearTo, requested);
     }
 
     private void validateViews(IndicatorPreset preset, IndicatorDefinition definition) {
