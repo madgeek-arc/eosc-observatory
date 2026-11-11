@@ -14,9 +14,6 @@ import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.support.NumericAggregation;
-import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -27,10 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 
 /**
@@ -60,7 +54,7 @@ import java.util.stream.IntStream;
  *
  * <p>oa.country_initiative_status (ATTRIBUTE) and oa.eu_country_coverage (RATIO) are two
  * renderings of the same per-initiativeType Yes/No dataset — one raw per-country map, one turned
- * into a percentage — so both share {@link #fetchInitiativeStatusByCountry} rather than issuing
+ * into a percentage — so both read the same question once rather than issuing
  * duplicate stats-tool calls. oa.eu_country_coverage's denominator is that year's raw survey
  * respondent count (matching observatory-ui's own calculatePercentage exactly, including
  * countries that gave no answer), not a fixed EU-membership population — despite the name, this
@@ -98,23 +92,7 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
     /** One numeric ("in millions of Euros") survey question per investmentArea member. */
     private static final Map<String, String> QUESTION_CODE_BY_INVESTMENT_AREA = OpenScienceArea.investmentQuestionCodes();
 
-    private static final Logger logger = LoggerFactory.getLogger(SurveyStatsToolIndicatorQueryHandler.class);
-
-    private final SurveyStatsToolQueryBuilder queryBuilder;
-    private final SurveyStatsToolClient client;
-    private final PausedSurveyQuestions pausedQuestions;
-
-    /** {@code year|questionCode} pairs already logged as missing, so the WARN fires once per process. */
-    private final Set<String> loggedMissingData = ConcurrentHashMap.newKeySet();
-
-    /** {@code year|questionCode} pairs already logged as paused, so the INFO fires once per process. */
-    private final Set<String> loggedPausedQuestions = ConcurrentHashMap.newKeySet();
-
-    /** The first survey year; earlier years have no survey data, so they are answered without a call. */
-    private final int firstSurveyYear;
-
-    /** The most stats-tool calls a single query may make. */
-    private final int maxUpstreamCalls;
+    private final SurveyQuestionSource questions;
 
     private final ProviderIndicatorRoutes routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
             Map.entry(IndicatorCodes.FINANCIAL_INVESTMENT, this::queryFinancialInvestment),
@@ -134,93 +112,12 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
                                                 PausedSurveyQuestions pausedQuestions,
                                                 @Value("${indicator.survey.first-year:2021}") int firstSurveyYear,
                                                 @Value("${indicator.survey.max-upstream-calls:150}") int maxUpstreamCalls) {
-        this.queryBuilder = queryBuilder;
-        this.client = client;
-        this.pausedQuestions = pausedQuestions;
-        this.firstSurveyYear = firstSurveyYear;
-        this.maxUpstreamCalls = maxUpstreamCalls;
+        this.questions = new SurveyQuestionSource(queryBuilder, client, pausedQuestions, firstSurveyYear, maxUpstreamCalls);
     }
 
     public SurveyStatsToolIndicatorQueryHandler(SurveyStatsToolQueryBuilder queryBuilder, SurveyStatsToolClient client,
                                                 PausedSurveyQuestions pausedQuestions) {
         this(queryBuilder, client, pausedQuestions, 2021, 150);
-    }
-
-    /**
-     * Rejects a query that would need more stats-tool calls than allowed: one per survey year and
-     * item, times {@code callsPerItem}. Years before the first survey cost nothing.
-     */
-    private void requireWithinCallBudget(List<Integer> years, int itemsPerYear, int callsPerItem) {
-        long surveyYears = years.stream().filter(year -> year >= firstSurveyYear).count();
-        long calls = surveyYears * itemsPerYear * callsPerItem;
-        if (calls > maxUpstreamCalls) {
-            throw new InvalidFilterShapeException("scope", ("the query needs %d survey stats-tool calls (%d years x %d values x %d "
-                + "questions) but at most %d are allowed; narrow the year range or the number of values")
-                .formatted(calls, surveyYears, itemsPerYear, callsPerItem, maxUpstreamCalls));
-        }
-    }
-
-    /**
-     * Fetches one question's per-country rows for a year, or empty when there is nothing to count: the
-     * question is paused in that year's survey, or the stats-tool has no data for it.
-     */
-    private Optional<List<List<String>>> fetchQuestionRows(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
-        if (year < firstSurveyYear) {
-            return Optional.empty();
-        }
-        if (paused.isPaused(year, questionCode)) {
-            if (loggedPausedQuestions.add(year + "|" + questionCode)) {
-                logger.info("Skipping paused survey question {} for {} (indicator {})", questionCode, year, indicatorCode);
-            }
-            return Optional.empty();
-        }
-        Optional<List<List<String>>> maybeRows = SurveyEditions.forReferenceYear(year)
-            .flatMap(edition -> client.fetchRowsIfAvailable(
-                queryBuilder.surveyQuestionSeriesRequest(edition.statsYear(), questionCode)));
-        if (maybeRows.isEmpty()) {
-            warnNoData(year, questionCode, indicatorCode);
-        }
-        return maybeRows;
-    }
-
-    /** Whether the member's question is paused that year; if so, records the exclusion. */
-    private boolean excludeIfPaused(PausedSurveyQuestions.Snapshot paused, List<IndicatorExclusion> exclusions, int year,
-                                    String dimension, String member, String questionCode) {
-        if (!paused.isPaused(year, questionCode)) {
-            return false;
-        }
-        exclusions.add(IndicatorExclusion.questionPaused(year, dimension, member));
-        return true;
-    }
-
-    /**
-     * The members of {@code dimension} whose question is not paused in {@code year}, for a value that is
-     * either split per member or summed across them. Split: each paused member is recorded as omitted.
-     * Summed: each paused member is recorded as partial, or, when every member is paused, the whole
-     * period is recorded as omitted and the result is empty.
-     */
-    private List<String> unpausedMembers(PausedSurveyQuestions.Snapshot paused, List<IndicatorExclusion> exclusions,
-                                         int year, String dimension, List<String> members,
-                                         Function<String, String> questionCode, boolean splitByMember) {
-        List<String> unpaused = members.stream().filter(m -> !paused.isPaused(year, questionCode.apply(m))).toList();
-        if (!splitByMember && unpaused.isEmpty()) {
-            exclusions.add(IndicatorExclusion.questionPaused(year));
-            return unpaused;
-        }
-        for (String member : members) {
-            if (!unpaused.contains(member)) {
-                exclusions.add(splitByMember
-                    ? IndicatorExclusion.questionPaused(year, dimension, member)
-                    : IndicatorExclusion.questionPausedPartial(year, dimension, member));
-            }
-        }
-        return unpaused;
-    }
-
-    private void warnNoData(int year, String questionCode, String indicatorCode) {
-        if (loggedMissingData.add(year + "|" + questionCode)) {
-            logger.warn("survey-stats-tool has no data for reference year {}, question {} (indicator {})", year, questionCode, indicatorCode);
-        }
     }
 
     @Override
@@ -257,17 +154,15 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, types.size(), 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
-                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
                     continue;
                 }
-                InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
-                paused, year, questionCodeForInitiativeType(type), plan.definition().code());
-                narrowToRequestedCountries(plan, fetch.byCountry(), InitiativeStatus.AWAITING_DATA).forEach((country, status) -> {
+                SurveyQuestionSource.Answers fetch = source.answers(year, questionCodeForInitiativeType(type), plan.definition().code());
+                narrowToRequestedCountries(plan, fetch.statuses(), InitiativeStatus.AWAITING_DATA).forEach((country, status) -> {
                     Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
                     dimensions.put(COUNTRY_DIMENSION, country);
                     if (byType) {
@@ -301,23 +196,21 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, types.size(), 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
-                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
                     continue;
                 }
-                InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
-                paused, year, questionCodeForInitiativeType(type), plan.definition().code());
+                SurveyQuestionSource.Answers fetch = source.answers(year, questionCodeForInitiativeType(type), plan.definition().code());
 
                 if (byCountry) {
                     // Per-country rows always include every requested country, but one with no
                     // usable answer (absent from the survey response, or InitiativeStatus.AWAITING_DATA)
                     // reports as null rather than a computed percentage — only an explicit Yes/No
                     // answer does; a country that explicitly answered No is a real 0%.
-                    narrowToRequestedCountries(plan, fetch.byCountry()).forEach((country, status) -> {
+                    narrowToRequestedCountries(plan, fetch.statuses()).forEach((country, status) -> {
                         Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
                         dimensions.put(COUNTRY_DIMENSION, country);
                         if (byType) {
@@ -333,9 +226,9 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
                     // requested-but-dataless country from both numerator and denominator (selectedValues)
                     // rather than counting it as a confirmed non-adopter — a different, correct-as-is
                     // concept (NullHandling.EXCLUDE) from "don't drop a row".
-                    List<String> selected = selectedValues(plan, fetch.byCountry());
+                    List<String> selected = selectedValues(plan, fetch.statuses());
                     long adopted = selected.stream().filter(InitiativeStatus.YES::equals).count();
-                    long total = plan.filterValues(COUNTRY_DIMENSION).isEmpty() ? fetch.totalRespondents() : selected.size();
+                    long total = plan.filterValues(COUNTRY_DIMENSION).isEmpty() ? fetch.respondents() : selected.size();
                     Object value = RatioPercentage.of(adopted, total);
 
                     Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
@@ -373,21 +266,19 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, types.size() + 1, 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, types.size() + 1, 1);
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
-            if (paused.isPaused(year, RESEARCHERS_QUESTION_CODE)) {
+            if (source.isPaused(year, RESEARCHERS_QUESTION_CODE)) {
                 exclusions.add(IndicatorExclusion.questionPaused(year));
                 continue;
             }
-            Map<String, Long> researchers = fetchCountsByCountry(paused, year, RESEARCHERS_QUESTION_CODE, plan.definition().code());
+            Map<String, Long> researchers = source.answers(year, RESEARCHERS_QUESTION_CODE, plan.definition().code()).counts();
             for (String type : types) {
-                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
+                if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCodeForInitiativeType(type))) {
                     continue;
                 }
-                Map<String, String> statuses = fetchInitiativeStatusByCountry(
-                    paused, year, questionCodeForInitiativeType(type), plan.definition().code()).byCountry();
+                Map<String, String> statuses = source.answers(year, questionCodeForInitiativeType(type), plan.definition().code()).statuses();
 
                 Map<String, Object> typeDimensions = new LinkedHashMap<>(periodDimensions);
                 if (byType) {
@@ -459,20 +350,18 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, types.size(), 2);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 2);
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
             for (String type : types) {
                 String questionCode = questionCodeForInitiativeType(type);
-                if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode)) {
+                if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode)) {
                     continue;
                 }
                 String indicatorCode = plan.definition().code();
                 Map<String, String> baseByCountry = narrowToRequestedCountries(
-                    plan, fetchInitiativeStatusByCountry(paused, year, questionCode, indicatorCode).byCountry(), InitiativeStatus.AWAITING_DATA);
-                Map<String, String> mandatoryByCountry = fetchInitiativeStatusByCountry(
-                paused, year, mandatoryQuestionCode(questionCode), indicatorCode).byCountry();
+                    plan, source.answers(year, questionCode, indicatorCode).statuses(), InitiativeStatus.AWAITING_DATA);
+                Map<String, String> mandatoryByCountry = source.answers(year, mandatoryQuestionCode(questionCode), indicatorCode).statuses();
 
                 baseByCountry.forEach((country, baseStatus) -> {
                     String status = switch (baseStatus) {
@@ -522,8 +411,7 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, types.size(), 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
         if (plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION)) {
             for (int year : years) {
                 Map<String, Object> periodDimensions = periodDimensions(plan, year);
@@ -531,11 +419,11 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
                 Set<String> participants = new HashSet<>();
                 for (String type : types) {
                     String questionCode = questionCodeForInitiativeType(type);
-                    if (excludeIfPaused(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode)) {
+                    if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, questionCode)) {
                         continue;
                     }
                     Map<String, String> statusByCountry = narrowToRequestedCountries(plan,
-                        fetchInitiativeStatusByCountry(paused, year, questionCode, plan.definition().code()).byCountry());
+                        source.answers(year, questionCode, plan.definition().code()).statuses());
                     participants.addAll(statusByCountry.keySet());
                     yesByType.put(type, statusByCountry.values().stream().filter(InitiativeStatus.YES::equals).count());
                 }
@@ -548,16 +436,15 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
             return IndicatorResults.of(plan, plan.resultDimensions(List.of(INITIATIVE_TYPE_DIMENSION)), data, exclusions);
         }
         for (int year : years) {
-            List<String> unpausedTypes = unpausedMembers(paused, exclusions, year, INITIATIVE_TYPE_DIMENSION, types,
+            List<String> unpausedTypes = source.unpausedMembers(exclusions, year, INITIATIVE_TYPE_DIMENSION, types,
                 this::questionCodeForInitiativeType, false);
             if (unpausedTypes.isEmpty()) {
                 continue;
             }
             Map<String, Long> countByCountry = new LinkedHashMap<>();
             for (String type : unpausedTypes) {
-                InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(
-                paused, year, questionCodeForInitiativeType(type), plan.definition().code());
-                fetch.byCountry().forEach((country, status) -> {
+                SurveyQuestionSource.Answers fetch = source.answers(year, questionCodeForInitiativeType(type), plan.definition().code());
+                fetch.statuses().forEach((country, status) -> {
                     if (InitiativeStatus.YES.equals(status)) {
                         countByCountry.merge(country, 1L, Long::sum);
                     } else {
@@ -574,43 +461,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
             });
         }
         return IndicatorResults.of(plan, plan.resultDimensions(List.of(COUNTRY_DIMENSION)), data, exclusions);
-    }
-
-    /**
-     * Fetches the raw per-country Yes/No/no-answer rows once; shared by queryCountryInitiativeStatus
-     * and queryEuCountryCoverage so the same initiativeType question is never fetched twice.
-     * totalRespondents is the raw row count, which already includes AWAITING_DATA countries.
-     * Non-respondent countries are reported as AWAITING_DATA rather than dropped, so a consumer can
-     * tell "answered No" apart from "hasn't answered yet" — the survey itself has no richer status
-     * than this 3-value set (confirmed live: every policy/monitoring question is a flat Yes/No radio
-     * field, see IndicatorDefinitionCatalog.countryInitiativeStatus() javadoc).
-     */
-    private InitiativeStatusFetch fetchInitiativeStatusByCountry(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
-        Optional<List<List<String>>> maybeRows = fetchQuestionRows(paused, year, questionCode, indicatorCode);
-        if (maybeRows.isEmpty()) {
-            return new InitiativeStatusFetch(Map.of(), 0);
-        }
-        List<List<String>> rows = maybeRows.get();
-
-        Map<String, String> byCountry = new LinkedHashMap<>();
-        for (List<String> row : rows) {
-            if (row.isEmpty()) {
-                continue;
-            }
-            String country = row.get(0);
-            String rawValue = row.size() > 1 ? row.get(1) : null;
-            byCountry.put(country, isNoAnswer(rawValue) ? InitiativeStatus.AWAITING_DATA : switch (rawValue) {
-                case "Yes" -> InitiativeStatus.YES;
-                case "No" -> InitiativeStatus.NO;
-                // An unexpected value (e.g. 2021's Question6, which carries numeric funding data
-                // where a Yes/No is expected) means "no usable answer", not a hard failure.
-                default -> InitiativeStatus.AWAITING_DATA;
-            });
-        }
-        return new InitiativeStatusFetch(byCountry, rows.size());
-    }
-
-    private record InitiativeStatusFetch(Map<String, String> byCountry, int totalRespondents) {
     }
 
     /**
@@ -637,12 +487,11 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, areas.size(), 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, areas.size(), 1);
         for (int year : years) {
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
 
-            List<String> unpausedAreas = unpausedMembers(paused, exclusions, year, INVESTMENT_AREA_DIMENSION, areas,
+            List<String> unpausedAreas = source.unpausedMembers(exclusions, year, INVESTMENT_AREA_DIMENSION, areas,
                 this::questionCodeForInvestmentArea, byArea);
             if (unpausedAreas.isEmpty()) {
                 continue;
@@ -650,8 +499,7 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
             Map<String, Map<String, Double>> millionsByCountryPerArea = new LinkedHashMap<>();
             Map<String, Double> millionsByCountryAllAreas = new LinkedHashMap<>();
             for (String area : unpausedAreas) {
-                Map<String, Double> millionsByCountry = fetchDoublesByCountry(
-                paused, year, questionCodeForInvestmentArea(area), plan.definition().code());
+                Map<String, Double> millionsByCountry = source.answers(year, questionCodeForInvestmentArea(area), plan.definition().code()).numbers();
                 millionsByCountryPerArea.put(area, millionsByCountry);
                 millionsByCountry.forEach((country, millions) -> millionsByCountryAllAreas.merge(country, millions, Double::sum));
             }
@@ -698,30 +546,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         return aggregatedMillions == null ? null : toEuros(aggregatedMillions.doubleValue());
     }
 
-    private Map<String, Double> fetchDoublesByCountry(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
-        Optional<List<List<String>>> maybeRows = fetchQuestionRows(paused, year, questionCode, indicatorCode);
-        if (maybeRows.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, Double> byCountry = new LinkedHashMap<>();
-        for (List<String> row : maybeRows.get()) {
-            if (row.isEmpty()) {
-                continue;
-            }
-            String country = row.get(0);
-            String rawValue = row.size() > 1 ? row.get(1) : null;
-            if (isNoAnswer(rawValue)) {
-                continue;
-            }
-            try {
-                byCountry.put(country, Double.parseDouble(rawValue));
-            } catch (NumberFormatException e) {
-                // A non-numeric answer -> treat as no answer, same as an omitted country.
-            }
-        }
-        return byCountry;
-    }
-
     /** Survey values are collected in millions of euros; the indicator's declared unit is plain currency (euros). */
     private static double toEuros(double millions) {
         return millions * 1_000_000.0;
@@ -739,14 +563,13 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = resolveYears(plan);
-        requireWithinCallBudget(years, 1, 1);
-        PausedSurveyQuestions.Snapshot paused = pausedQuestions.snapshot(years);
+        SurveyQuestionSource.Scope source = questions.open(years, 1, 1);
         for (int year : years) {
-            if (paused.isPaused(year, questionCode)) {
+            if (source.isPaused(year, questionCode)) {
                 exclusions.add(IndicatorExclusion.questionPaused(year));
                 continue;
             }
-            Map<String, Long> countByCountry = fetchCountsByCountry(paused, year, questionCode, plan.definition().code());
+            Map<String, Long> countByCountry = source.answers(year, questionCode, plan.definition().code()).counts();
             Map<String, Object> periodDimensions = periodDimensions(plan, year);
 
             if (byCountry) {
@@ -762,31 +585,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         }
         return IndicatorResults.of(plan, plan.resultDimensions(byCountry ? List.of(COUNTRY_DIMENSION) : List.of()), data, exclusions);
     }
-
-    private Map<String, Long> fetchCountsByCountry(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
-        Optional<List<List<String>>> maybeRows = fetchQuestionRows(paused, year, questionCode, indicatorCode);
-        if (maybeRows.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, Long> byCountry = new LinkedHashMap<>();
-        for (List<String> row : maybeRows.get()) {
-            if (row.isEmpty()) {
-                continue;
-            }
-            String country = row.get(0);
-            String rawValue = row.size() > 1 ? row.get(1) : null;
-            if (isNoAnswer(rawValue)) {
-                continue;
-            }
-            try {
-                byCountry.put(country, Math.round(Double.parseDouble(rawValue)));
-            } catch (NumberFormatException e) {
-                // A non-numeric answer -> treat as no answer, same as an omitted country.
-            }
-        }
-        return byCountry;
-    }
-
 
     /** No timeRange -> no period dimension at all (matches the non-trend indicators' existing shape); otherwise one "period" dimension per year, mirroring OpenAireStatsToolIndicatorQueryHandler's own period handling. */
     private static Map<String, Object> periodDimensions(IndicatorExecutionPlan plan, int year) {
@@ -830,11 +628,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
             narrowed.put(country, byCountry.getOrDefault(country, missingValue));
         }
         return narrowed;
-    }
-
-    /** A real JSON null, the literal string "null", and an empty string were all observed live and all mean "no answer". */
-    private static boolean isNoAnswer(String rawValue) {
-        return rawValue == null || rawValue.isBlank() || rawValue.equals("null");
     }
 
     private String questionCodeForInitiativeType(String initiativeType) {

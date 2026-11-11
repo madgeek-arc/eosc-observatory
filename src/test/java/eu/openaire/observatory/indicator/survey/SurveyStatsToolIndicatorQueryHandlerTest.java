@@ -1689,7 +1689,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void aMissingYearQuestionIsLoggedExactlyOnce() {
-        Logger logger = (Logger) LogManager.getLogger(SurveyStatsToolIndicatorQueryHandler.class);
+        Logger logger = (Logger) LogManager.getLogger(SurveyQuestionSource.class);
         CapturingAppender appender = new CapturingAppender();
         appender.start();
         logger.addAppender(appender);
