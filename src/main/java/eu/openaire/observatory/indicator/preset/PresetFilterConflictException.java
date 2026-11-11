@@ -1,5 +1,6 @@
-package eu.openaire.observatory.indicator.validation;
+package eu.openaire.observatory.indicator.preset;
 
+import eu.openaire.observatory.indicator.validation.IndicatorValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 

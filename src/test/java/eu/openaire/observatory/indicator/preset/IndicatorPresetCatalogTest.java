@@ -19,8 +19,6 @@ import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
 import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHandler;
-import eu.openaire.observatory.indicator.validation.InvalidPresetScopeException;
-import eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 

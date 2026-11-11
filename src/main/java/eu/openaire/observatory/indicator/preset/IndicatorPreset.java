@@ -18,7 +18,6 @@ import eu.openaire.observatory.indicator.model.ViewQuery;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
-import eu.openaire.observatory.indicator.validation.PresetFilterConflictException;
 
 import java.util.ArrayList;
 import java.util.List;

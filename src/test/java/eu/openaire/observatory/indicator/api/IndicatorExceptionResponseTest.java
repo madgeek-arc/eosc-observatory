@@ -6,7 +6,7 @@ import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorAccessDeniedException;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
-import eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException;
+import eu.openaire.observatory.indicator.preset.SeriesAggregationNotAllowedException;
 import eu.openaire.observatory.indicator.validation.UnknownIndicatorException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

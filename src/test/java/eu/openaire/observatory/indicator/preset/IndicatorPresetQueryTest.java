@@ -10,7 +10,6 @@ import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.query.SortDirection;
 import eu.openaire.observatory.indicator.query.SortRequest;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
-import eu.openaire.observatory.indicator.validation.PresetFilterConflictException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

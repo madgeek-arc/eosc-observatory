@@ -35,9 +35,9 @@ public class PresetQueryService {
     }
 
     /**
-     * @throws eu.openaire.observatory.indicator.validation.SeriesAggregationNotAllowedException
+     * @throws eu.openaire.observatory.indicator.preset.SeriesAggregationNotAllowedException
      *         if a requested series aggregation is not in the preset's allowed set
-     * @throws eu.openaire.observatory.indicator.validation.InvalidPresetScopeException
+     * @throws eu.openaire.observatory.indicator.preset.InvalidPresetScopeException
      *         if {@code yearTo} is null, {@code yearFrom} is null for a time-series indicator, or
      *         {@code yearFrom > yearTo}
      */
