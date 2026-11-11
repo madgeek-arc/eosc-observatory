@@ -6,9 +6,7 @@ import java.util.stream.Stream;
 
 /**
  * Base for a {@link DimensionMemberProvider} whose fixed member list mirrors a closed Java enum's
- * constants one-to-one (e.g. the OpenAIRE filter-literal translation enums in the {@code openaire}
- * package) — deriving the list from the enum removes the risk of it drifting out of sync with the
- * enum by hand. The member code is always the constant's {@link Enum#name()}; the label defaults
+ * constants one-to-one, so the list can't drift out of sync with the enum. The member code is always the constant's {@link Enum#name()}; the label defaults
  * to the same {@code name()} but can be overridden when the catalog needs different display copy
  * than the raw constant name (e.g. "Embargoed" instead of "EMBARGOED").
  */

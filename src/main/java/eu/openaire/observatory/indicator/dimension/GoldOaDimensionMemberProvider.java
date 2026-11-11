@@ -1,18 +1,14 @@
 package eu.openaire.observatory.indicator.dimension;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
-import eu.openaire.observatory.indicator.openaire.OpenAireBooleanFlag;
+import eu.openaire.observatory.indicator.model.BooleanFlag;
 import org.springframework.stereotype.Service;
 
-/**
- * Mirrors {@link OpenAireBooleanFlag}'s YES/NO constants for the "goldOA" dimension used by
- * publications.count.
- */
+/** The {@link BooleanFlag} members of the "goldOA" dimension. */
 @Service
-public class GoldOaDimensionMemberProvider extends EnumDimensionMemberProvider<OpenAireBooleanFlag> {
+public class GoldOaDimensionMemberProvider extends EnumDimensionMemberProvider<BooleanFlag> {
 
     public GoldOaDimensionMemberProvider() {
-        super(IndicatorCodes.GOLD_OA_DIMENSION, OpenAireBooleanFlag.class,
-            flag -> flag == OpenAireBooleanFlag.YES ? "Yes" : "No");
+        super(IndicatorCodes.GOLD_OA_DIMENSION, BooleanFlag.class, BooleanFlag::label);
     }
 }
