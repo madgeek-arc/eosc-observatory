@@ -1,7 +1,10 @@
-package eu.openaire.observatory.indicator.dimension;
+package eu.openaire.observatory.indicator.openaire;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.openaire.observatory.indicator.dimension.DimensionMember;
+import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.openaire.OpenAireDimensionMemberFetcher;
 import eu.openaire.observatory.indicator.openaire.OpenAireQueryBuilder;
 import eu.openaire.observatory.indicator.openaire.OpenAireStatsToolClient;
 import eu.openaire.observatory.service.CacheService;

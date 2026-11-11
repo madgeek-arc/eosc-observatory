@@ -1,5 +1,7 @@
-package eu.openaire.observatory.indicator.dimension;
+package eu.openaire.observatory.indicator.openaire;
 
+import eu.openaire.observatory.indicator.dimension.DimensionMember;
+import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.openaire.DimensionFilters;
 import eu.openaire.observatory.indicator.openaire.OpenAireQueryBuilder;
 import eu.openaire.observatory.indicator.openaire.OpenAireStatsToolClient;

@@ -10,12 +10,12 @@ import java.util.stream.Stream;
  * applies the same case-insensitive "label or code contains searchText" predicate to its own member
  * source, so only that source (and whether it's already sorted, e.g. a fixed hand-ordered vocabulary) varies.
  */
-final class DimensionMemberSearch {
+public final class DimensionMemberSearch {
 
     private DimensionMemberSearch() {
     }
 
-    static DimensionMembers filter(List<DimensionMember> members, String searchText, int limit, boolean sortByLabel) {
+    public static DimensionMembers filter(List<DimensionMember> members, String searchText, int limit, boolean sortByLabel) {
         String normalizedSearch = searchText == null ? "" : searchText.trim().toLowerCase(Locale.ROOT);
 
         Stream<DimensionMember> matching = members.stream()

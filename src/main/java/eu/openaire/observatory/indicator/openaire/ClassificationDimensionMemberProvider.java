@@ -1,5 +1,8 @@
-package eu.openaire.observatory.indicator.dimension;
+package eu.openaire.observatory.indicator.openaire;
 
+import eu.openaire.observatory.indicator.dimension.DimensionMemberProvider;
+import eu.openaire.observatory.indicator.dimension.DimensionMemberSearch;
+import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.openaire.OpenAireQueryBuilder;
 import org.springframework.stereotype.Service;
