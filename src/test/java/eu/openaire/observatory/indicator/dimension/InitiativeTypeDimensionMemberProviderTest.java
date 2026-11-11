@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.dimension;
 
 import eu.openaire.observatory.indicator.model.OpenScienceArea;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,5 +44,23 @@ class InitiativeTypeDimensionMemberProviderTest {
     @Test
     void validCodesReturnsAllThirtySevenFixedInitiativeTypes() {
         assertThat(provider.validCodes(null)).hasSize(37).contains("OA_PUBLICATION_POLICY", "SOFTWARE_MONITORING_INITIATIVE");
+    }
+
+    @Test
+    void everyMemberIsGroupedByTheInitiativeKindItsCodeEndsWith() {
+        assertThat(provider.search(null, "", 100).members()).allSatisfy(member ->
+            assertThat(member.code()).endsWith("_" + member.group()));
+        assertThat(provider.search(null, "immediate", 100).members())
+            .extracting(DimensionMember::group).containsExactly("POLICY");
+    }
+
+    @Test
+    void groupIsSerializedOnlyWhenSet() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+
+        assertThat(mapper.writeValueAsString(new DimensionMember("OPEN_DATA_POLICY", "Open Data", "POLICY")))
+            .contains("\"group\":\"POLICY\"");
+        assertThat(mapper.writeValueAsString(new DimensionMember("GR", "Greece")))
+            .doesNotContain("group");
     }
 }
