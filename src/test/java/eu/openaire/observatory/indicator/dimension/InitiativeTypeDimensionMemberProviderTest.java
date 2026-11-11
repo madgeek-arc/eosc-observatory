@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.dimension;
 
+import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

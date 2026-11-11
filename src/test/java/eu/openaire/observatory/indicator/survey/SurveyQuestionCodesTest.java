@@ -1,5 +1,6 @@
-package eu.openaire.observatory.indicator.dimension;
+package eu.openaire.observatory.indicator.survey;
 
+import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -7,19 +8,14 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class OpenScienceAreaTest {
-
-    @Test
-    void thereAreTwelveAreas() {
-        assertThat(OpenScienceArea.values()).hasSize(12);
-    }
+class SurveyQuestionCodesTest {
 
     @Test
     void everyAreaHasAnInvestmentQuestionAndOneQuestionPerInitiativeKind() {
         for (OpenScienceArea area : OpenScienceArea.values()) {
-            assertThat(area.investmentQuestion()).startsWith("Question");
+            assertThat(SurveyQuestionCodes.investment(area)).startsWith("Question");
             for (OpenScienceArea.InitiativeKind kind : OpenScienceArea.InitiativeKind.values()) {
-                assertThat(area.initiativeQuestion(kind)).as(area + " " + kind).startsWith("Question");
+                assertThat(SurveyQuestionCodes.initiative(area, kind)).as(area + " " + kind).startsWith("Question");
             }
         }
     }
@@ -28,9 +24,10 @@ class OpenScienceAreaTest {
     void noQuestionCodeIsUsedByTwoAreaCells() {
         var seen = new HashSet<String>();
         for (OpenScienceArea area : OpenScienceArea.values()) {
-            assertThat(seen.add(area.investmentQuestion())).as(area.investmentQuestion()).isTrue();
+            assertThat(seen.add(SurveyQuestionCodes.investment(area))).as(SurveyQuestionCodes.investment(area)).isTrue();
             for (OpenScienceArea.InitiativeKind kind : OpenScienceArea.InitiativeKind.values()) {
-                assertThat(seen.add(area.initiativeQuestion(kind))).as(area.initiativeQuestion(kind)).isTrue();
+                String code = SurveyQuestionCodes.initiative(area, kind);
+                assertThat(seen.add(code)).as(code).isTrue();
             }
         }
         assertThat(seen).hasSize(48);
@@ -38,7 +35,7 @@ class OpenScienceAreaTest {
 
     @Test
     void initiativeQuestionCodesCoverTheGridAndImmediateOaPolicy() {
-        Map<String, String> codes = OpenScienceArea.initiativeQuestionCodes();
+        Map<String, String> codes = SurveyQuestionCodes.byInitiativeType();
 
         assertThat(codes).hasSize(37)
             .containsEntry("OA_PUBLICATION_POLICY", "Question6")
@@ -50,10 +47,8 @@ class OpenScienceAreaTest {
     }
 
     @Test
-    void initiativeTypeLabelIsTheAreaLabelForEveryKind() {
-        for (OpenScienceArea.InitiativeKind kind : OpenScienceArea.InitiativeKind.values()) {
-            assertThat(OpenScienceArea.OPEN_DATA.initiativeTypeLabel(kind)).isEqualTo("Open Data");
-            assertThat(OpenScienceArea.SERVICES.initiativeTypeLabel(kind)).isEqualTo("Services");
-        }
+    void investmentAreasFollowAreaOrder() {
+        assertThat(SurveyQuestionCodes.investmentAreas()).first().isEqualTo("OA_PUBLICATION");
+        assertThat(SurveyQuestionCodes.forInvestmentArea("CITIZEN_SCIENCE")).isEqualTo("Question100");
     }
 }

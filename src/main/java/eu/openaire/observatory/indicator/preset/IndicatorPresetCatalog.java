@@ -1,7 +1,7 @@
 package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
-import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
+import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;

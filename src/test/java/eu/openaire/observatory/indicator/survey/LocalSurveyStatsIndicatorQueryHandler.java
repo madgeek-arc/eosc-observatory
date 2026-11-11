@@ -1,7 +1,6 @@
 package eu.openaire.observatory.indicator.survey;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
-import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
@@ -37,7 +36,7 @@ public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHand
 
 
     /** One survey question per fixed initiativeType member. */
-    private static final Map<String, String> QUESTION_CODE_BY_INITIATIVE_TYPE = OpenScienceArea.initiativeQuestionCodes();
+    private static final Map<String, String> QUESTION_CODE_BY_INITIATIVE_TYPE = SurveyQuestionCodes.byInitiativeType();
 
     private final SurveyService surveyService;
 

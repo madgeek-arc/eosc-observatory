@@ -240,7 +240,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     void aQueryNeedingMoreCallsThanAllowedIsRejectedBeforeAnyCall() {
         var handler = handlerReturning("{\"datasets\":[]}");
         var allTypes = new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
-            List.<Object>copyOf(eu.openaire.observatory.indicator.dimension.OpenScienceArea.initiativeQuestionCodes().keySet()));
+            List.<Object>copyOf(SurveyQuestionCodes.byInitiativeType().keySet()));
         var timeRange = new ResolvedTimeRange(2021, 2026, MissingPeriodHandling.NULL_FILL);
 
         assertThatThrownBy(() -> handler.execute(plan(countryInitiativeStatusDefinition(), List.of(allTypes),
@@ -254,8 +254,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     void theTwelveAreaPolicyMatrixOverTheSurveyYearsStaysWithinTheBudget() {
         var handler = handlerReturning("{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"No\"]}]}}]}");
         var policyTypes = new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
-            List.<Object>copyOf(eu.openaire.observatory.indicator.dimension.OpenScienceArea.initiativeTypes(
-                eu.openaire.observatory.indicator.dimension.OpenScienceArea.InitiativeKind.POLICY)));
+            List.<Object>copyOf(eu.openaire.observatory.indicator.model.OpenScienceArea.initiativeTypes(
+                eu.openaire.observatory.indicator.model.OpenScienceArea.InitiativeKind.POLICY)));
         var timeRange = new ResolvedTimeRange(2015, 2026, MissingPeriodHandling.NULL_FILL);
 
         handler.execute(plan(countryPolicyStatusDefinition(), List.of(policyTypes),

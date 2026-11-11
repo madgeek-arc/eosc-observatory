@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.survey;
 
-import eu.openaire.observatory.indicator.dimension.OpenScienceArea;
+import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;

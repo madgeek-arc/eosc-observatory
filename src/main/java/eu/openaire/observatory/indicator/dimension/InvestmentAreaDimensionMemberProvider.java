@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.dimension;
 
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
