@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.model.IndicatorSemanticType;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
 import eu.openaire.observatory.indicator.result.ComparisonValue;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
@@ -165,13 +166,13 @@ class ComparisonCalculatorTest {
     void aPairWithAnExcludedEndpointHasNoDelta() {
         var base = resultWithPeriods(Map.of("2020", 100, "2022", 150));
         var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
-            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+            List.of(), List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED)));
         var range = new ResolvedTimeRange(2020, 2022, null);
 
         var compared = calculator.compare(result, ComparisonMode.CONSECUTIVE, range, IndicatorSemanticType.MEASURE);
 
         assertThat(compared.data()).isEmpty();
-        assertThat(compared.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2021));
+        assertThat(compared.exclusions()).containsExactly(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED));
     }
 
     @Test

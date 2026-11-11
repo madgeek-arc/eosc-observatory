@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.survey;
 
 import eu.openaire.observatory.indicator.model.InitiativeStatus;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
 import org.slf4j.Logger;
@@ -110,7 +111,7 @@ final class SurveyQuestionSource {
             if (!paused.isPaused(year, questionCode)) {
                 return false;
             }
-            exclusions.add(IndicatorExclusion.questionPaused(year, dimension, member));
+            exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED, dimension, member));
             return true;
         }
 
@@ -124,14 +125,14 @@ final class SurveyQuestionSource {
                                      Function<String, String> questionCode, boolean splitByMember) {
             List<String> unpaused = members.stream().filter(m -> !paused.isPaused(year, questionCode.apply(m))).toList();
             if (!splitByMember && unpaused.isEmpty()) {
-                exclusions.add(IndicatorExclusion.questionPaused(year));
+                exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));
                 return unpaused;
             }
             for (String member : members) {
                 if (!unpaused.contains(member)) {
                     exclusions.add(splitByMember
-                        ? IndicatorExclusion.questionPaused(year, dimension, member)
-                        : IndicatorExclusion.questionPausedPartial(year, dimension, member));
+                        ? IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED, dimension, member)
+                        : IndicatorExclusion.partial(year, ExclusionReason.QUESTION_PAUSED, dimension, member));
                 }
             }
             return unpaused;

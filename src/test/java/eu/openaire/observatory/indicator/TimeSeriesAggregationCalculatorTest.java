@@ -2,6 +2,7 @@ package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
@@ -128,7 +129,7 @@ class TimeSeriesAggregationCalculatorTest {
         periodToValue.put("2021", 10L);
         periodToValue.put("2022", null);
         var base = resultWithPeriods(periodToValue);
-        var result = withExclusions(base, IndicatorExclusion.questionPaused(2023));
+        var result = withExclusions(base, IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
 
         var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
 
@@ -139,7 +140,7 @@ class TimeSeriesAggregationCalculatorTest {
     @Test
     void skipsAPartialYear() {
         var base = resultWithPeriods(Map.of("2021", 500L, "2022", 520L, "2023", 430L, "2024", 560L));
-        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+        var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
         var summarized = calculator.summarize(result, List.of(AggregationType.MIN, AggregationType.AVG));
 
@@ -158,7 +159,7 @@ class TimeSeriesAggregationCalculatorTest {
         var base = new IndicatorResult(
             new IndicatorMetadata("oa.financial_investment", "label", null, null, null),
             List.of("investmentArea", "period"), data, new QueryExecutionMetadata(Instant.now(), false));
-        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+        var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
         var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
 
@@ -177,7 +178,7 @@ class TimeSeriesAggregationCalculatorTest {
     @Test
     void aGroupWithOnlyPartialYearsHasANullSummaryAndNoPeriods() {
         var base = resultWithPeriods(Map.of("2023", 430L));
-        var result = withExclusions(base, IndicatorExclusion.questionPausedPartial(2023, "investmentArea", "SERVICES"));
+        var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
         var summarized = calculator.summarize(result, List.of(AggregationType.AVG));
 

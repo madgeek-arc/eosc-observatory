@@ -43,8 +43,8 @@ class IndicatorResultSerializationTest {
     @Test
     void aWholeValueExclusionOmitsDimensionAndMember() {
         var result = new IndicatorResult(null, List.of(), List.of(), null, List.of(), List.of(
-            IndicatorExclusion.questionPaused(2025),
-            IndicatorExclusion.questionPaused(2025, "investmentArea", "SERVICES")));
+            IndicatorExclusion.omitted(2025, ExclusionReason.QUESTION_PAUSED),
+            IndicatorExclusion.omitted(2025, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES")));
 
         JsonNode exclusions = mapper.valueToTree(result).get("exclusions");
 

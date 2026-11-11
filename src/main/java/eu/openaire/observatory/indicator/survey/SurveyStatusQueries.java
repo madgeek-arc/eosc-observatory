@@ -8,6 +8,7 @@ import eu.openaire.observatory.indicator.model.InitiativeStatus;
 import eu.openaire.observatory.indicator.model.PolicyStatus;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 
@@ -176,7 +177,7 @@ final class SurveyStatusQueries {
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
             if (source.isPaused(year, SurveyQuestionCodes.RESEARCHERS)) {
-                exclusions.add(IndicatorExclusion.questionPaused(year));
+                exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));
                 continue;
             }
             Map<String, Long> researchers = source.answers(year, SurveyQuestionCodes.RESEARCHERS, plan.definition().code()).counts();

@@ -34,6 +34,7 @@ import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
@@ -692,8 +693,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             assertThat(dp.total()).isEqualTo(10L);
         });
         assertThat(paused.exclusions()).containsExactlyInAnyOrder(
-            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_MONITORING_INITIATIVE"),
-            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "REPOSITORIES_CONNECT_MONITORING_INITIATIVE"));
+            IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_MONITORING_INITIATIVE"),
+            IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "REPOSITORIES_CONNECT_MONITORING_INITIATIVE"));
         assertThat(unpaused.data()).singleElement().satisfies(dp -> {
             assertThat(dp.value()).isEqualTo(12L);
             assertThat(dp.total()).isEqualTo(12L);
@@ -710,8 +711,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
         assertThat(result.data()).singleElement().satisfies(dp -> assertThat(dp.value()).isNotNull());
         assertThat(result.exclusions()).containsExactlyInAnyOrder(
-            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"),
-            IndicatorExclusion.questionPausedPartial(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "REPOSITORIES_CONNECT"));
+            IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"),
+            IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "REPOSITORIES_CONNECT"));
     }
 
     @Test
@@ -726,7 +727,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             .noneMatch(dp -> "SERVICES".equals(dp.dimensions().get(IndicatorCodes.INVESTMENT_AREA_DIMENSION)))
             .allSatisfy(dp -> assertThat(dp.value()).isNotNull());
         assertThat(result.exclusions()).containsExactly(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"));
+            IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INVESTMENT_AREA_DIMENSION, "SERVICES"));
     }
 
     @Test
@@ -739,7 +740,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
         assertThat(capturedRequests).isEmpty();
         assertThat(result.data()).isEmpty();
-        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
+        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
     }
 
     @Test
@@ -750,7 +751,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(longTermPreservationCountDefinition(), List.of(SURVEY_YEAR_2023), List.of(), null, AggregationType.SUM));
 
         assertThat(capturedRequests).isEmpty();
-        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
+        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
         assertThat(result.data()).isEmpty();
     }
 
@@ -783,7 +784,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).singleElement()
             .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
         assertThat(result.exclusions()).containsExactly(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY"));
+            IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY"));
     }
 
     @Test
@@ -793,7 +794,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var servicesPolicy = new ResolvedFilter(
             IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("SERVICES_POLICY"));
         var filters = List.of(SURVEY_YEAR_2023, servicesPolicy);
-        var expected = IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY");
+        var expected = IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY");
 
         var coverage = handler.execute(plan(euCountryCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
         var status = handler.execute(plan(countryPolicyStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
@@ -1265,7 +1266,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(result.data()).isEmpty();
-        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.questionPaused(2023));
+        assertThat(result.exclusions()).containsExactly(IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
         assertThat(capturedRequests).isEmpty();
     }
 
@@ -1278,7 +1279,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
         assertThat(result.data()).isEmpty();
         assertThat(result.exclusions()).containsExactly(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
+            IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
     }
 
     @Test
@@ -1295,7 +1296,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).singleElement()
             .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
         assertThat(result.exclusions()).containsExactly(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
+            IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
     }
 
     @Test
@@ -1319,7 +1320,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             .containsExactlyInAnyOrder("OA_PUBLICATION_POLICY@2022", "OPEN_DATA_POLICY@2022", "OPEN_DATA_POLICY@2023");
         assertThat(result.data()).allSatisfy(dp -> assertThat(dp.value()).isEqualTo(40.0));
         assertThat(result.exclusions()).containsExactly(
-            IndicatorExclusion.questionPaused(2023, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
+            IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OA_PUBLICATION_POLICY"));
     }
 
     @Test

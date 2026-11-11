@@ -7,6 +7,7 @@ import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorMetadata;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
@@ -68,7 +69,7 @@ class TimeSeriesNormalizerTest {
     void aMissingYearListedAsExcludedIsLeftOutUnderZeroFill() {
         var base = resultWithPeriods(Map.of("2020", 10, "2022", 20));
         var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
-            List.of(), List.of(IndicatorExclusion.questionPaused(2021, "investmentArea", "SERVICES")));
+            List.of(), List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES")));
         var range = new ResolvedTimeRange(2020, 2022, MissingPeriodHandling.ZERO_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());
@@ -81,7 +82,7 @@ class TimeSeriesNormalizerTest {
     void aMissingYearListedAsExcludedIsLeftOutUnderNullFill() {
         var base = resultWithPeriods(Map.of("2020", 10));
         var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
-            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+            List.of(), List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED)));
         var range = new ResolvedTimeRange(2020, 2022, MissingPeriodHandling.NULL_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());
@@ -94,7 +95,7 @@ class TimeSeriesNormalizerTest {
     void anExcludedPointTheHandlerReturnedIsKept() {
         var base = resultWithPeriods(Map.of("2020", 10, "2021", 3));
         var result = new IndicatorResult(base.metadata(), base.dimensions(), base.data(), base.execution(),
-            List.of(), List.of(IndicatorExclusion.questionPaused(2021)));
+            List.of(), List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED)));
         var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.NULL_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());
@@ -109,7 +110,7 @@ class TimeSeriesNormalizerTest {
             List.of("initiativeType", IndicatorResult.PERIOD_DIMENSION),
             List.of(),
             new QueryExecutionMetadata(Instant.now(), false), List.of(),
-            List.of(IndicatorExclusion.questionPaused(2023)));
+            List.of(IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED)));
         var range = new ResolvedTimeRange(2023, 2023, MissingPeriodHandling.NULL_FILL);
         var filters = List.of(new ResolvedFilter("initiativeType", FilterOperator.IN, List.of("OPEN_DATA_POLICY")));
 
@@ -126,7 +127,7 @@ class TimeSeriesNormalizerTest {
             new IndicatorDataPoint(Map.of("investmentArea", "SERVICES", "period", "2020"), 7));
         var result = new IndicatorResult(metadata, List.of("investmentArea", "period"), data,
             new QueryExecutionMetadata(Instant.now(), false), List.of(),
-            List.of(IndicatorExclusion.questionPaused(2021, "investmentArea", "SERVICES")));
+            List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES")));
         var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.ZERO_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());
@@ -143,7 +144,7 @@ class TimeSeriesNormalizerTest {
         var data = List.of(new IndicatorDataPoint(Map.of("country", "GR", "period", "2020"), 5));
         var result = new IndicatorResult(metadata, List.of("country", "period"), data,
             new QueryExecutionMetadata(Instant.now(), false), List.of(),
-            List.of(IndicatorExclusion.questionPaused(2021)));
+            List.of(IndicatorExclusion.omitted(2021, ExclusionReason.QUESTION_PAUSED)));
         var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.ZERO_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());
@@ -160,7 +161,7 @@ class TimeSeriesNormalizerTest {
             new IndicatorDataPoint(Map.of("country", "GR", "period", "2021"), 4));
         var result = new IndicatorResult(metadata, List.of("country", "period"), data,
             new QueryExecutionMetadata(Instant.now(), false), List.of(),
-            List.of(IndicatorExclusion.questionPausedPartial(2021, "initiativeType", "SERVICES_MONITORING_INITIATIVE")));
+            List.of(IndicatorExclusion.partial(2021, ExclusionReason.QUESTION_PAUSED, "initiativeType", "SERVICES_MONITORING_INITIATIVE")));
         var range = new ResolvedTimeRange(2020, 2021, MissingPeriodHandling.NULL_FILL);
 
         var normalized = normalizer.normalize(result, range, List.of());

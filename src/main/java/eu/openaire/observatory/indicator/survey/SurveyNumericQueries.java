@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.support.NumericAggregation;
@@ -131,7 +132,7 @@ final class SurveyNumericQueries {
         SurveyQuestionSource.Scope source = questions.open(years, 1, 1);
         for (int year : years) {
             if (source.isPaused(year, questionCode)) {
-                exclusions.add(IndicatorExclusion.questionPaused(year));
+                exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));
                 continue;
             }
             Map<String, Long> countByCountry = source.answers(year, questionCode, plan.definition().code()).counts();
