@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Nested under the indicator (rather than a flat {@code /dimensions/{code}/members}) because a
@@ -54,17 +55,15 @@ public class DimensionMemberController {
      * @throws eu.openaire.observatory.indicator.validation.UnknownIndicatorException for an unknown indicator code
      */
     DimensionMembers search(String indicatorCode, String dimensionCode, String search, int limit) {
-        List<String> allowed = definitions.getRequired(indicatorCode).dimensionBindings().stream()
-            .filter(binding -> binding.dimensionCode().equals(dimensionCode))
-            .findFirst()
-            .map(IndicatorDimensionBinding::allowedMembers)
-            .orElse(List.of());
-        if (allowed.isEmpty()) {
+        Optional<IndicatorDimensionBinding> restricted = definitions.getRequired(indicatorCode).binding(dimensionCode)
+            .filter(binding -> !binding.allowedMembers().isEmpty());
+        if (restricted.isEmpty()) {
             return dimensionMemberProviderRegistry.search(dimensionCode, indicatorCode, search, limit);
         }
+        // Reads every matching member before narrowing, so the limit counts allowed members only.
         List<DimensionMember> members = dimensionMemberProviderRegistry
             .search(dimensionCode, indicatorCode, search, Integer.MAX_VALUE).members().stream()
-            .filter(member -> allowed.contains(member.code()))
+            .filter(member -> restricted.get().permits(member.code()))
             .limit(limit)
             .toList();
         return new DimensionMembers(members);

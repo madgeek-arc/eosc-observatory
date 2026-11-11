@@ -45,6 +45,11 @@ public record IndicatorDimensionBinding(
         exclusiveWith = Set.copyOf(exclusiveWith);
     }
 
+    /** Whether a filter on this dimension may name {@code memberCode} for this indicator. */
+    public boolean permits(String memberCode) {
+        return allowedMembers.isEmpty() || allowedMembers.contains(memberCode);
+    }
+
     public IndicatorDimensionBinding withAllowedMembers(List<String> members) {
         return new IndicatorDimensionBinding(dimensionCode, usages, allowedOperators, requiredFilter,
             groupByRequiredForMultipleValues, members, exclusiveWith);

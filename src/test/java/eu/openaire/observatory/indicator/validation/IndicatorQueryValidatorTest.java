@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -180,6 +181,7 @@ class IndicatorQueryValidatorTest {
             "country", Set.of(DimensionUsage.FILTER),
             Set.of(FilterOperator.values()), false);
         Mockito.when(definition.dimensionBindings()).thenReturn(Set.of(binding));
+        Mockito.when(definition.binding("country")).thenReturn(Optional.of(binding));
         Mockito.when(definition.aggregationPolicy()).thenReturn(countIndicator.aggregationPolicy());
         var dimension = Mockito.mock(DimensionDefinition.class);
         Mockito.when(dimension.supportedOperators()).thenReturn(Set.of(FilterOperator.values()));

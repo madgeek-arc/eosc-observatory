@@ -228,7 +228,7 @@ public class IndicatorQueryValidator {
             return;
         }
         for (Object value : filter.values()) {
-            if (!binding.allowedMembers().contains(String.valueOf(value))) {
+            if (!binding.permits(String.valueOf(value))) {
                 throw new InvalidFilterShapeException(filter.dimension(), "'%s' is not allowed for indicator %s; expected one of %s"
                     .formatted(value, definition.code(), binding.allowedMembers()));
             }
@@ -354,9 +354,7 @@ public class IndicatorQueryValidator {
 
     private IndicatorDimensionBinding requireDimensionBinding(
             IndicatorDefinition definition, String dimensionCode, DimensionUsage usage) {
-        IndicatorDimensionBinding binding = definition.dimensionBindings().stream()
-            .filter(b -> b.dimensionCode().equals(dimensionCode))
-            .findFirst()
+        IndicatorDimensionBinding binding = definition.binding(dimensionCode)
             .orElseThrow(() -> new UnsupportedDimensionException(definition.code(), dimensionCode));
 
         if (!binding.usages().contains(usage)) {

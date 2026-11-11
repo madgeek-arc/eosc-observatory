@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.model;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,5 +29,10 @@ public record IndicatorDefinition(
 ) {
     public IndicatorDefinition {
         dimensionBindings = Set.copyOf(dimensionBindings);
+    }
+
+    /** This indicator's binding to {@code dimensionCode}, if it binds that dimension. */
+    public Optional<IndicatorDimensionBinding> binding(String dimensionCode) {
+        return dimensionBindings.stream().filter(b -> b.dimensionCode().equals(dimensionCode)).findFirst();
     }
 }
