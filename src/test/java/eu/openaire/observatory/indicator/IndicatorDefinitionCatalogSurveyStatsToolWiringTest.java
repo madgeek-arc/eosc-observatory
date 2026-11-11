@@ -318,6 +318,20 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     }
 
     @Test
+    void thePolicyIndicatorRejectsAnInFilterOnlyForItsNonPolicyValue() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_POLICY_STATUS)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
+                List.of("OPEN_DATA_POLICY", "OPEN_DATA_MONITORING_INITIATIVE")), SURVEY_YEAR_2023)
+            .withGroupBy(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidFilterShapeException.class)
+            .hasMessageContaining("'OPEN_DATA_MONITORING_INITIATIVE' is not allowed")
+            .hasMessageNotContaining("'OPEN_DATA_POLICY' is not allowed");
+    }
+
+    @Test
     void countryInitiativeStatusAcceptsANonPolicyInitiativeType() {
         var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ,
