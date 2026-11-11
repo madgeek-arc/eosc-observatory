@@ -627,8 +627,7 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("inv-1", "Total amount of investments in EOSC and Open Science", INVESTMENTS_IN_EOSC)
                 .views(totalInvestmentViews()).allowedSeriesAggregations(AVG_MEDIAN)
                 .indicatorCode(FINANCIAL_INVESTMENT).fullWidth().order(10).build(),
-            // Same oa.financial_investment indicator as inv-1, broken out per investment area — the
-            // definition is groupable by investmentArea (see IndicatorDefinitionCatalog.financialInvestment).
+            // Same oa.financial_investment indicator as inv-1, broken out per investment area.
             IndicatorPreset.builder("inv-2", "Investments in EOSC and Open Science (by Open Science area)", INVESTMENTS_IN_EOSC)
                 .views(investmentByAreaViews()).allowedSeriesAggregations(AVG_MEDIAN)
                 .indicatorCode(FINANCIAL_INVESTMENT).fullWidth().order(20).build(),

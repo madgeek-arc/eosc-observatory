@@ -74,7 +74,9 @@ public class ComparisonCalculator {
 
     /**
      * MEASURE -> {absolute diff, relative % change (null on zero baseline)}: a whole-number diff for
-     * integral values, a one-decimal diff otherwise. RATIO -> {null, point difference}.
+     * integral values, a one-decimal diff otherwise. Integral is decided by Java type: Long, Integer,
+     * Short and Byte keep a Long diff, while a whole-valued Double or BigDecimal gets a one-decimal
+     * diff. RATIO -> {null, point difference}.
      */
     private ComparisonValue delta(IndicatorDataPoint base, IndicatorDataPoint target, IndicatorSemanticType semanticType) {
         Object baseValue = base != null ? base.value() : null;
@@ -103,7 +105,7 @@ public class ComparisonCalculator {
         return value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte;
     }
 
-    /** Same one-decimal rounding convention as RatioPercentage, for UI consistency. */
+    /** Rounds to one decimal place. */
     private double round(double value) {
         return Math.round(value * 10.0) / 10.0;
     }

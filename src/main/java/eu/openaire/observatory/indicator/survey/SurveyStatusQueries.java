@@ -128,10 +128,8 @@ final class SurveyStatusQueries {
                         data.add(new IndicatorDataPoint(dimensions, value));
                     });
                 } else {
-                    // The aggregate percentage, unlike the per-country listing above, still excludes a
-                    // requested-but-dataless country from both numerator and denominator (selectedValues)
-                    // rather than counting it as a confirmed non-adopter — a different, correct-as-is
-                    // concept (NullHandling.EXCLUDE) from "don't drop a row".
+                    // A selected country with no answer is left out of both the numerator and the
+                    // denominator rather than counted as a non-adopter.
                     List<String> selected = countries.selected(fetch.statuses());
                     long adopted = selected.stream().filter(InitiativeStatus.YES::equals).count();
                     long total = countries.isEmpty() ? fetch.respondents() : selected.size();
