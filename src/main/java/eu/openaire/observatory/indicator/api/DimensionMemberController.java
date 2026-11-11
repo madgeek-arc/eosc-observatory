@@ -1,7 +1,10 @@
 package eu.openaire.observatory.indicator.api;
 
+import eu.openaire.observatory.indicator.dimension.DimensionMember;
 import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
+import eu.openaire.observatory.indicator.model.IndicatorDimensionBinding;
+import eu.openaire.observatory.indicator.validation.IndicatorDefinitionLookup;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
@@ -11,6 +14,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Nested under the indicator (rather than a flat {@code /dimensions/{code}/members}) because a
@@ -25,9 +30,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class DimensionMemberController {
 
     private final DimensionMemberProviderRegistry dimensionMemberProviderRegistry;
+    private final IndicatorDefinitionLookup definitions;
 
-    public DimensionMemberController(DimensionMemberProviderRegistry dimensionMemberProviderRegistry) {
+    public DimensionMemberController(DimensionMemberProviderRegistry dimensionMemberProviderRegistry,
+                                     IndicatorDefinitionLookup definitions) {
         this.dimensionMemberProviderRegistry = dimensionMemberProviderRegistry;
+        this.definitions = definitions;
     }
 
     @Operation(summary = "Search valid dimension member values for an indicator")
@@ -36,6 +44,29 @@ public class DimensionMemberController {
                                                        @PathVariable String code,
                                                        @RequestParam(defaultValue = "") String search,
                                                        @RequestParam(defaultValue = "100") int limit) {
-        return ResponseEntity.ok(dimensionMemberProviderRegistry.search(code, indicatorCode, search, limit));
+        return ResponseEntity.ok(search(indicatorCode, code, search, limit));
+    }
+
+    /**
+     * The dimension's members matching {@code search}, at most {@code limit} of them. When the
+     * indicator's binding for the dimension declares allowed members, only those are returned.
+     *
+     * @throws eu.openaire.observatory.indicator.validation.UnknownIndicatorException for an unknown indicator code
+     */
+    DimensionMembers search(String indicatorCode, String dimensionCode, String search, int limit) {
+        List<String> allowed = definitions.getRequired(indicatorCode).dimensionBindings().stream()
+            .filter(binding -> binding.dimensionCode().equals(dimensionCode))
+            .findFirst()
+            .map(IndicatorDimensionBinding::allowedMembers)
+            .orElse(List.of());
+        if (allowed.isEmpty()) {
+            return dimensionMemberProviderRegistry.search(dimensionCode, indicatorCode, search, limit);
+        }
+        List<DimensionMember> members = dimensionMemberProviderRegistry
+            .search(dimensionCode, indicatorCode, search, Integer.MAX_VALUE).members().stream()
+            .filter(member -> allowed.contains(member.code()))
+            .limit(limit)
+            .toList();
+        return new DimensionMembers(members);
     }
 }
