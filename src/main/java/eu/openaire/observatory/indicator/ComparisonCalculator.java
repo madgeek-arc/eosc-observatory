@@ -72,7 +72,10 @@ public class ComparisonCalculator {
         return pairs;
     }
 
-    /** MEASURE -> {absolute diff, relative % change (null on zero baseline)}. RATIO -> {null, point difference}. */
+    /**
+     * MEASURE -> {absolute diff, relative % change (null on zero baseline)}: a whole-number diff for
+     * integral values, a one-decimal diff otherwise. RATIO -> {null, point difference}.
+     */
     private ComparisonValue delta(IndicatorDataPoint base, IndicatorDataPoint target, IndicatorSemanticType semanticType) {
         Object baseValue = base != null ? base.value() : null;
         Object targetValue = target != null ? target.value() : null;
@@ -84,10 +87,20 @@ public class ComparisonCalculator {
             return new ComparisonValue(null, round(targetNumber.doubleValue() - baseNumber.doubleValue()));
         }
 
-        long baseCount = baseNumber.longValue();
-        long targetCount = targetNumber.longValue();
-        Double percent = baseCount == 0 ? null : round((targetCount - baseCount) / (double) baseCount * 100.0);
-        return new ComparisonValue(targetCount - baseCount, percent);
+        if (isIntegral(baseNumber) && isIntegral(targetNumber)) {
+            long baseCount = baseNumber.longValue();
+            long targetCount = targetNumber.longValue();
+            Double percent = baseCount == 0 ? null : round((targetCount - baseCount) / (double) baseCount * 100.0);
+            return new ComparisonValue(targetCount - baseCount, percent);
+        }
+        double baseAmount = baseNumber.doubleValue();
+        double targetAmount = targetNumber.doubleValue();
+        Double percent = baseAmount == 0 ? null : round((targetAmount - baseAmount) / baseAmount * 100.0);
+        return new ComparisonValue(round(targetAmount - baseAmount), percent);
+    }
+
+    private static boolean isIntegral(Number value) {
+        return value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte;
     }
 
     /** Same one-decimal rounding convention as RatioPercentage, for UI consistency. */

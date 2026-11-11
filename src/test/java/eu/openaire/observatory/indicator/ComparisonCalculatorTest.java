@@ -186,6 +186,26 @@ class ComparisonCalculatorTest {
         assertThat(pairValue(compared, "2020", "2021")).isEqualTo(new ComparisonValue(null, null));
     }
 
+    @Test
+    void decimalMeasureValuesAreNotTruncated() {
+        var result = resultWithPeriods(Map.of("2021", 2.5, "2022", 4.0));
+        var range = new ResolvedTimeRange(2021, 2022, null);
+
+        var compared = calculator.compare(result, ComparisonMode.TWO_POINT, range, IndicatorSemanticType.MEASURE);
+
+        assertThat(pairValue(compared, "2021", "2022")).isEqualTo(new ComparisonValue(1.5, 60.0));
+    }
+
+    @Test
+    void aDecimalOnEitherSideGivesADecimalDelta() {
+        var result = resultWithPeriods(Map.of("2021", 2L, "2022", 2.5));
+        var range = new ResolvedTimeRange(2021, 2022, null);
+
+        var compared = calculator.compare(result, ComparisonMode.TWO_POINT, range, IndicatorSemanticType.MEASURE);
+
+        assertThat(pairValue(compared, "2021", "2022")).isEqualTo(new ComparisonValue(0.5, 25.0));
+    }
+
     private static ComparisonValue pairValue(IndicatorResult result, String from, String to) {
         IndicatorDataPoint point = result.data().stream()
             .filter(dp -> from.equals(dp.dimensions().get(ComparisonCalculator.FROM_PERIOD_DIMENSION))
