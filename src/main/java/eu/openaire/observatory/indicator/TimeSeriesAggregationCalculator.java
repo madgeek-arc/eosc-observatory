@@ -3,6 +3,7 @@ package eu.openaire.observatory.indicator;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
+import eu.openaire.observatory.indicator.support.NumericAggregation;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -52,75 +53,10 @@ public class TimeSeriesAggregationCalculator {
             for (AggregationType type : types) {
                 Map<String, Object> dimensions = new LinkedHashMap<>(groupKey);
                 dimensions.put(AGGREGATION_DIMENSION, type.name());
-                summary.add(new IndicatorDataPoint(dimensions, aggregate(type, values), null, periods));
+                summary.add(new IndicatorDataPoint(dimensions, NumericAggregation.apply(type, values), null, periods));
             }
         }
 
         return result.withSummary(summary);
-    }
-
-    /**
-     * Small, deliberate duplicate of SurveyStatsToolIndicatorQueryHandler's private
-     * aggregateNumbers/median — generalized to a heterogeneous List<Number> (this axis operates on
-     * whatever Object values already sit in result.data(), from any handler, not a single handler's
-     * typed per-country map), so it isn't the same generic shape and doesn't share code cleanly.
-     * Preserves Long results for all-Long input (a count series' SUM stays 186, not 186.0).
-     */
-    private Object aggregate(AggregationType type, List<Number> values) {
-        if (values.isEmpty()) {
-            return null;
-        }
-        boolean allLongs = allLongs(values);
-        // Each branch is boxed through an Object-returning helper before the ternary sees it —
-        // a bare `allLongs ? longSum : doubleSum` would trigger Java's binary numeric promotion
-        // (JLS 15.25) and silently widen the long branch to double even when allLongs is true.
-        return switch (type) {
-            case SUM -> allLongs ? sumLongs(values) : sumDoubles(values);
-            case AVG -> values.stream().mapToDouble(Number::doubleValue).average().orElseThrow();
-            case MEDIAN -> median(values);
-            case MIN -> allLongs ? minLong(values) : minDouble(values);
-            case MAX -> allLongs ? maxLong(values) : maxDouble(values);
-            case FIRST -> values.get(0);
-            case LAST -> values.get(values.size() - 1);
-            default -> throw new IllegalStateException("Unsupported seriesAggregation: " + type);
-        };
-    }
-
-    private boolean allLongs(List<Number> values) {
-        return values.stream().allMatch(v -> v instanceof Long);
-    }
-
-    private Object sumLongs(List<Number> values) {
-        return values.stream().mapToLong(Number::longValue).sum();
-    }
-
-    private Object sumDoubles(List<Number> values) {
-        return values.stream().mapToDouble(Number::doubleValue).sum();
-    }
-
-    private Object minLong(List<Number> values) {
-        return values.stream().mapToLong(Number::longValue).min().orElseThrow();
-    }
-
-    private Object minDouble(List<Number> values) {
-        return values.stream().mapToDouble(Number::doubleValue).min().orElseThrow();
-    }
-
-    private Object maxLong(List<Number> values) {
-        return values.stream().mapToLong(Number::longValue).max().orElseThrow();
-    }
-
-    private Object maxDouble(List<Number> values) {
-        return values.stream().mapToDouble(Number::doubleValue).max().orElseThrow();
-    }
-
-    /** Even-count lists average the two middle values (always a Double) — odd-count lists return the natural middle element untouched. */
-    private Object median(List<Number> values) {
-        List<Number> sorted = values.stream().sorted(Comparator.comparingDouble(Number::doubleValue)).toList();
-        int middle = sorted.size() / 2;
-        if (sorted.size() % 2 == 1) {
-            return sorted.get(middle);
-        }
-        return (sorted.get(middle - 1).doubleValue() + sorted.get(middle).doubleValue()) / 2.0;
     }
 }

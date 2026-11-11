@@ -7,13 +7,13 @@ import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
-import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.InitiativeStatus;
 import eu.openaire.observatory.indicator.model.PolicyStatus;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.support.NumericAggregation;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +22,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +30,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -696,9 +694,8 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
     }
 
     private Object aggregatedEuros(IndicatorExecutionPlan plan, Map<String, Double> millionsByCountry) {
-        Double aggregatedMillions = (Double) aggregateNumbers(
-            plan.aggregation(), selectedValues(plan, millionsByCountry), Double::sum, "oa.financial_investment");
-        return aggregatedMillions == null ? null : toEuros(aggregatedMillions);
+        Number aggregatedMillions = (Number) NumericAggregation.apply(plan.aggregation(), selectedValues(plan, millionsByCountry));
+        return aggregatedMillions == null ? null : toEuros(aggregatedMillions.doubleValue());
     }
 
     private Map<String, Double> fetchDoublesByCountry(PausedSurveyQuestions.Snapshot paused, int year, String questionCode, String indicatorCode) {
@@ -759,8 +756,7 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
                     data.add(new IndicatorDataPoint(dimensions, value));
                 });
             } else {
-                Object aggregated = aggregateNumbers(
-                    plan.aggregation(), selectedValues(plan, countByCountry), Long::sum, "count-by-question indicator");
+                Object aggregated = NumericAggregation.apply(plan.aggregation(), selectedValues(plan, countByCountry));
                 data.add(new IndicatorDataPoint(periodDimensions, aggregated));
             }
         }
@@ -834,37 +830,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
             narrowed.put(country, byCountry.getOrDefault(country, missingValue));
         }
         return narrowed;
-    }
-
-    /**
-     * Shared SUM/AVG/MIN/MAX switch for both financial-investment (millions of euros, as Double)
-     * and plain integer counts (as Long) — SUM/MIN/MAX preserve the input type T, AVG always
-     * yields a Double, matching each domain's natural arithmetic.
-     */
-    private static <T extends Number & Comparable<T>> Object aggregateNumbers(
-            AggregationType aggregation, List<T> values, BinaryOperator<T> sum, String indicatorDescription) {
-        if (values.isEmpty()) {
-            return null;
-        }
-        return switch (aggregation) {
-            case SUM -> values.stream().reduce(sum).orElseThrow();
-            case AVG -> values.stream().mapToDouble(Number::doubleValue).average().orElseThrow();
-            case MEDIAN -> median(values);
-            case MIN -> values.stream().min(Comparator.naturalOrder()).orElseThrow();
-            case MAX -> values.stream().max(Comparator.naturalOrder()).orElseThrow();
-            default -> throw new IllegalStateException(
-                "Unsupported aggregation for " + indicatorDescription + ": " + aggregation);
-        };
-    }
-
-    /** Even-count lists average the two middle values (always a Double, like AVG) — odd-count lists return the natural middle element untouched (preserving type T, like MIN/MAX). */
-    private static <T extends Number & Comparable<T>> Object median(List<T> values) {
-        List<T> sorted = values.stream().sorted().toList();
-        int middle = sorted.size() / 2;
-        if (sorted.size() % 2 == 1) {
-            return sorted.get(middle);
-        }
-        return (sorted.get(middle - 1).doubleValue() + sorted.get(middle).doubleValue()) / 2.0;
     }
 
     /** A real JSON null, the literal string "null", and an empty string were all observed live and all mean "no answer". */
