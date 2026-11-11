@@ -1,5 +1,7 @@
-package eu.openaire.observatory.indicator.dimension;
+package eu.openaire.observatory.indicator.survey;
 
+import eu.openaire.observatory.indicator.dimension.DimensionMember;
+import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.service.SurveyService;
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.registry.domain.Browsing;
