@@ -8,6 +8,7 @@ import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorDimensionBinding;
 import eu.openaire.observatory.indicator.model.IndicatorSemanticType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
 import eu.openaire.observatory.indicator.plan.ResolvedDimension;
@@ -84,7 +85,7 @@ public class IndicatorQueryValidator {
         ComparisonMode comparisonMode = resolveComparisonMode(definition, query, timeRange);
 
         int limit = query.limit() != null ? query.limit() : DEFAULT_LIMIT;
-        List<AggregationType> seriesAggregations = resolveSeriesAggregations(definition, query);
+        List<SeriesAggregationType> seriesAggregations = resolveSeriesAggregations(definition, query, timeRange);
 
         return new IndicatorExecutionPlan(
             definition, aggregation, filters, groupBy, timeRange, comparisonMode, securityScope, limit,
@@ -107,18 +108,19 @@ public class IndicatorQueryValidator {
 
     /**
      * Summary aggregation(s) across the whole time series — a different axis from the primary
-     * {@code aggregation} (which collapses per-dimension values within a single period). {@code NONE}
-     * is always rejected here regardless of semantic type or policy: unlike the primary aggregation,
-     * it has no meaning as a summary statistic.
+     * {@code aggregation} (which collapses per-dimension values within a single period), so they are
+     * checked against {@link IndicatorDefinition#seriesAggregations()}, not the aggregation policy.
+     * A query without a time range has no series to summarize.
      */
-    private List<AggregationType> resolveSeriesAggregations(IndicatorDefinition definition, IndicatorQuery query) {
-        for (AggregationType type : query.seriesAggregations()) {
-            if (type == AggregationType.NONE) {
-                throw new InvalidAggregationException(definition.code(), type);
+    private List<SeriesAggregationType> resolveSeriesAggregations(
+            IndicatorDefinition definition, IndicatorQuery query, ResolvedTimeRange timeRange) {
+        List<SeriesAggregationType> allowed = definition.seriesAggregations();
+        for (SeriesAggregationType type : query.seriesAggregations()) {
+            if (timeRange == null) {
+                throw new InvalidSeriesAggregationException(definition.code(), type, "the query is not a time series");
             }
-            if (definition.semanticType() != IndicatorSemanticType.RATIO
-                    && !definition.aggregationPolicy().allowedAggregations().contains(type)) {
-                throw new InvalidAggregationException(definition.code(), type);
+            if (!allowed.contains(type)) {
+                throw new InvalidSeriesAggregationException(definition.code(), type, "allowed: " + allowed);
             }
         }
         return query.seriesAggregations();

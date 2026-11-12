@@ -19,6 +19,7 @@ import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RatioPolicy;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
@@ -909,6 +910,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(
                 OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE
             ),
@@ -934,6 +936,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(
                 OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE
             ),
@@ -966,6 +969,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.PUBLICATIONS_COUNT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -992,6 +996,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.DATASETS_COUNT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -1018,6 +1023,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.SOFTWARE_COUNT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -1044,6 +1050,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             timePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(
                 OpenAireStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT
             ),

@@ -7,6 +7,7 @@ import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorAccessLevel;
@@ -24,6 +25,7 @@ import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.RenderStyle;
 import eu.openaire.observatory.indicator.model.TimeScope;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.ViewQuery;
 import eu.openaire.observatory.indicator.model.ViewSelector;
 import eu.openaire.observatory.indicator.model.UnitType;
@@ -36,7 +38,6 @@ import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
 import eu.openaire.observatory.indicator.preset.InvalidPresetScopeException;
-import eu.openaire.observatory.indicator.preset.SeriesAggregationNotAllowedException;
 import eu.openaire.observatory.utils.OidcTestUtils;
 import gr.uoa.di.madgik.catalogue.exception.ValidationException;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
@@ -95,16 +96,18 @@ class UserDashboardServiceTest {
                 versionService, parserService, validator));
         authentication = OidcTestUtils.oidcAuthentication(EMAIL);
 
-        trendDefinition = new IndicatorPreset(
-                TREND_WIDGET_ID, "Trend Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS, List.of(), null,
-                List.of(AggregationType.AVG, AggregationType.MEDIAN), "indicator.trend", Map.of(), PresetValueLabels.NONE, 10);
         trendIndicator = indicatorDefinition("indicator.trend", true,
                 Set.of(new IndicatorDimensionBinding(
                         IndicatorCodes.COUNTRY_DIMENSION, Set.of(DimensionUsage.FILTER), Set.of(FilterOperator.EQ, FilterOperator.IN), false)));
+        trendDefinition = new IndicatorPreset(
+                TREND_WIDGET_ID, "Trend Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
+                List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.LINE_CHART)
+                        .resolvedAgainst(trendIndicator)),
+                null, "indicator.trend", Map.of(), PresetValueLabels.NONE, 10);
 
         nonTrendDefinition = new IndicatorPreset(
                 NON_TREND_WIDGET_ID, "Non-Trend Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS, List.of(), null,
-                List.of(), "indicator.non-trend", Map.of(), PresetValueLabels.NONE, 20);
+                "indicator.non-trend", Map.of(), PresetValueLabels.NONE, 20);
         nonTrendIndicator = indicatorDefinition("indicator.non-trend", false, Set.of());
 
         lenient().when(presetCatalog.get(TREND_WIDGET_ID)).thenReturn(trendDefinition);
@@ -342,7 +345,7 @@ class UserDashboardServiceTest {
         IndicatorPreset perCountryPreset = new IndicatorPreset(
                 "widget-map", "Map Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
                 List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.MAP)),
-                null, List.of(), "indicator.trend", Map.of(), PresetValueLabels.NONE, 30);
+                null, "indicator.trend", Map.of(), PresetValueLabels.NONE, 30);
         lenient().when(presetCatalog.get("widget-map")).thenReturn(perCountryPreset);
         UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", "widget-map")), null, 2023, 2023, null);
 
@@ -362,7 +365,7 @@ class UserDashboardServiceTest {
                         List.of(IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.INITIATIVE_TYPE_DIMENSION)));
         IndicatorPreset preset = new IndicatorPreset(
                 "widget-matrix", "Matrix Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS, List.of(matrixView),
-                null, List.of(), "indicator.non-trend", Map.of(), PresetValueLabels.NONE, 40);
+                null, "indicator.non-trend", Map.of(), PresetValueLabels.NONE, 40);
         lenient().when(presetCatalog.get("widget-matrix")).thenReturn(preset);
         lenient().when(definitionCatalog.get("indicator.matrix")).thenReturn(indicatorDefinition("indicator.matrix", false, Set.of()));
         UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", "widget-matrix")), null, 2023, 2023, null);
@@ -387,7 +390,7 @@ class UserDashboardServiceTest {
                 "widget-distribution", "Distribution Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
                 List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SHARE_STACKED_COLUMN_CHART, selector)
                         .withFullWidth(true)),
-                null, List.of(), "indicator.distribution", Map.of(), PresetValueLabels.NONE, 40);
+                null, "indicator.distribution", Map.of(), PresetValueLabels.NONE, 40);
         IndicatorDefinition distributionIndicator = indicatorDefinition("indicator.distribution", true, Set.of(
                 new IndicatorDimensionBinding(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION,
                         Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP), Set.of(FilterOperator.EQ, FilterOperator.IN), false),
@@ -433,40 +436,48 @@ class UserDashboardServiceTest {
                 .anyMatch(f -> f.dimension().equals(IndicatorCodes.SURVEY_YEAR_DIMENSION) && f.values().equals(List.of(2023))));
     }
 
-    // --- validation: seriesAggregations (dashboard-level, checked per item's own allowed set) ---
+    // --- seriesAggregations (dashboard-level: each item computes the ones its matched view allows) ---
 
     @Test
     void save_passesThroughAllowedSeriesAggregations() {
         doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
         doReturn(new UserDashboard()).when(service).add(any());
-        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)), null, 2022, 2023, List.of(AggregationType.AVG));
+        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)), null, 2022, 2023, List.of(SeriesAggregationType.AVG));
 
         service.save(authentication, request);
 
         var captor = org.mockito.ArgumentCaptor.forClass(IndicatorQuery.class);
         verify(indicatorQueryValidator).compile(captor.capture(), eq(actorContext));
-        assertEquals(List.of(AggregationType.AVG), captor.getValue().seriesAggregations());
+        assertEquals(List.of(SeriesAggregationType.AVG), captor.getValue().seriesAggregations());
     }
 
     @Test
-    void save_rejectsSeriesAggregationNotAllowedForWidget() {
-        // nonTrendDefinition.allowedSeriesAggregations() is empty for this widget
-        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", NON_TREND_WIDGET_ID)), null, null, 2023, List.of(AggregationType.AVG));
+    void save_skipsASeriesAggregationTheItemsViewDoesNotAllow() {
+        doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
+        doReturn(new UserDashboard()).when(service).add(any());
+        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", NON_TREND_WIDGET_ID)), null, null, 2023, List.of(SeriesAggregationType.AVG));
 
-        assertThrows(SeriesAggregationNotAllowedException.class, () -> service.save(authentication, request));
-        verifyNoInteractions(resourceService);
+        assertDoesNotThrow(() -> service.save(authentication, request));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(IndicatorQuery.class);
+        verify(indicatorQueryValidator).compile(captor.capture(), eq(actorContext));
+        assertEquals(List.of(), captor.getValue().seriesAggregations());
     }
 
     @Test
-    void save_rejectsSharedSeriesAggregationInvalidForOneOfMultipleWidgets() {
+    void save_appliesASharedSeriesAggregationOnlyToTheItemsThatAllowIt() {
+        doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
+        doReturn(new UserDashboard()).when(service).add(any());
         UserDashboard request = dashboardRequest(
                 List.of(dashboardItem("i-1", TREND_WIDGET_ID), dashboardItem("i-2", NON_TREND_WIDGET_ID)),
-                null, 2022, 2023, List.of(AggregationType.AVG));
+                null, 2022, 2023, List.of(SeriesAggregationType.AVG, SeriesAggregationType.SUM));
 
-        SeriesAggregationNotAllowedException ex = assertThrows(
-                SeriesAggregationNotAllowedException.class, () -> service.save(authentication, request));
-        assertTrue(ex.getMessage().contains(NON_TREND_WIDGET_ID));
-        verifyNoInteractions(resourceService);
+        service.save(authentication, request);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(IndicatorQuery.class);
+        verify(indicatorQueryValidator, org.mockito.Mockito.times(2)).compile(captor.capture(), eq(actorContext));
+        assertEquals(List.of(SeriesAggregationType.AVG, SeriesAggregationType.SUM), captor.getAllValues().get(0).seriesAggregations());
+        assertEquals(List.of(), captor.getAllValues().get(1).seriesAggregations());
     }
 
     @Test
@@ -545,7 +556,7 @@ class UserDashboardServiceTest {
     }
 
     private UserDashboard dashboardRequest(List<DashboardItem> items, List<String> countries, Integer yearFrom,
-                                            Integer yearTo, List<AggregationType> seriesAggregations) {
+                                            Integer yearTo, List<SeriesAggregationType> seriesAggregations) {
         UserDashboard request = new UserDashboard();
         request.setItems(items);
         request.setCountries(countries);
@@ -563,6 +574,7 @@ class UserDashboardServiceTest {
                 new AggregationPolicy(AggregationType.SUM, Set.of(AggregationType.SUM, AggregationType.AVG, AggregationType.MEDIAN), NullHandling.EXCLUDE),
                 null, dimensionBindings,
                 new TimePolicy(timeSeriesSupported, timeSeriesSupported ? eu.openaire.observatory.indicator.model.MissingPeriodHandling.ZERO_FILL : eu.openaire.observatory.indicator.model.MissingPeriodHandling.OMIT, timeSeriesSupported),
+                TemporalNature.FLOW,
                 new IndicatorExecutionBinding("test-handler", code),
                 IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1);
     }

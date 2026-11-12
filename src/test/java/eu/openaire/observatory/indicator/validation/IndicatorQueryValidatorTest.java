@@ -6,6 +6,7 @@ import eu.openaire.observatory.indicator.dimension.DimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
 import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.DimensionDefinition;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
@@ -293,32 +294,62 @@ class IndicatorQueryValidatorTest {
     @Test
     void compileResolvesSeriesAggregationsOntoThePlan() {
         var query = IndicatorQueryBuilder.forIndicator(COUNT_CODE)
-            .withSeriesAggregations(AggregationType.AVG, AggregationType.MAX)
+            .withTimeSeries(new TimeSeriesRequest(2020, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.AVG, SeriesAggregationType.SUM, SeriesAggregationType.CAGR)
             .build();
 
         var plan = validator.compile(query, ALLOW_ALL);
 
-        assertThat(plan.seriesAggregations()).containsExactly(AggregationType.AVG, AggregationType.MAX);
+        assertThat(plan.seriesAggregations())
+            .containsExactly(SeriesAggregationType.AVG, SeriesAggregationType.SUM, SeriesAggregationType.CAGR);
     }
 
     @Test
-    void compileThrowsInvalidAggregationExceptionWhenSeriesAggregationNotAllowed() {
+    void compileAcceptsAChangeSeriesAggregationOnARatio() {
+        var query = IndicatorQueryBuilder.forIndicator(COMPARABLE_RATIO_CODE)
+            .withTimeSeries(new TimeSeriesRequest(2020, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.CHANGE, SeriesAggregationType.AVG_ANNUAL_CHANGE)
+            .build();
+
+        assertThat(validator.compile(query, ALLOW_ALL).seriesAggregations())
+            .containsExactly(SeriesAggregationType.CHANGE, SeriesAggregationType.AVG_ANNUAL_CHANGE);
+    }
+
+    @Test
+    void compileRejectsSumAndRelativeChangeOnAPercentage() {
+        for (SeriesAggregationType type : List.of(
+                SeriesAggregationType.SUM, SeriesAggregationType.RELATIVE_CHANGE, SeriesAggregationType.CAGR)) {
+            var query = IndicatorQueryBuilder.forIndicator(COMPARABLE_RATIO_CODE)
+                .withTimeSeries(new TimeSeriesRequest(2020, 2023, null))
+                .withSeriesAggregations(type)
+                .build();
+
+            assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+                .isInstanceOf(InvalidSeriesAggregationException.class)
+                .hasMessageContaining(type.name());
+        }
+    }
+
+    @Test
+    void compileRejectsAnySeriesAggregationOnANonNumericIndicator() {
+        var query = IndicatorQueryBuilder.forIndicator(COMPARABLE_ATTRIBUTE_CODE)
+            .withTimeSeries(new TimeSeriesRequest(2020, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.FIRST)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidSeriesAggregationException.class);
+    }
+
+    @Test
+    void compileRejectsASeriesAggregationOnAQueryThatIsNotATimeSeries() {
         var query = IndicatorQueryBuilder.forIndicator(COUNT_CODE)
-            .withSeriesAggregations(AggregationType.MEDIAN)
+            .withSeriesAggregations(SeriesAggregationType.AVG)
             .build();
 
         assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
-            .isInstanceOf(InvalidAggregationException.class);
-    }
-
-    @Test
-    void compileThrowsInvalidAggregationExceptionWhenSeriesAggregationIsNone() {
-        var query = IndicatorQueryBuilder.forIndicator(RATIO_CODE)
-            .withSeriesAggregations(AggregationType.NONE)
-            .build();
-
-        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
-            .isInstanceOf(InvalidAggregationException.class);
+            .isInstanceOf(InvalidSeriesAggregationException.class)
+            .hasMessageContaining("not a time series");
     }
 
     @Test

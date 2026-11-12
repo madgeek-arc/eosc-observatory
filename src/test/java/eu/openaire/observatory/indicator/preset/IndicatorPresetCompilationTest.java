@@ -10,9 +10,12 @@ import eu.openaire.observatory.indicator.dimension.GreenOaDimensionMemberProvide
 import eu.openaire.observatory.indicator.dimension.InitiativeTypeDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.InvestmentAreaDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.OaLicenseStatusDimensionMemberProvider;
+import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Every preset indicator's query, in every country/time cell, passes the real query validator, so a
@@ -63,5 +67,25 @@ class IndicatorPresetCompilationTest {
 
         assertThatCode(() -> QUERIES.compile(preset, countries, yearFrom, yearTo, null, ALLOW_ALL))
             .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest(name = "{0} countries={1} {2}-{3}")
+    @MethodSource("presetCells")
+    void compilesWithEverySeriesAggregationItsViewAllows(String presetId, List<String> countries, int yearFrom, int yearTo) {
+        IndicatorPreset preset = PRESETS.get(presetId);
+        PresetView view = preset.viewFor(countries, yearFrom, yearTo);
+
+        assertThatCode(() -> QUERIES.compile(
+                preset, countries, yearFrom, yearTo, view.allowedSeriesAggregations(), ALLOW_ALL))
+            .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsASeriesAggregationOnASingleYearCellWithAClearMessage() {
+        assertThatThrownBy(() -> QUERIES.compile(
+                PRESETS.get("nm-2"), List.of(), 2023, 2023, List.of(SeriesAggregationType.AVG), ALLOW_ALL))
+            .isInstanceOf(SeriesAggregationNotAllowedException.class)
+            .hasMessageContaining("nm-2")
+            .hasMessageContaining("ALL_COUNTRIES/SINGLE_YEAR");
     }
 }

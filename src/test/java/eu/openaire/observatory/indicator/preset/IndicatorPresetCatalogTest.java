@@ -3,6 +3,8 @@ package eu.openaire.observatory.indicator.preset;
 import eu.openaire.observatory.indicator.CatalogIndicatorDefinitionLookup;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
+import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
@@ -31,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 class IndicatorPresetCatalogTest {
 
@@ -38,6 +41,52 @@ class IndicatorPresetCatalogTest {
     private final IndicatorPresetCatalog catalog = new IndicatorPresetCatalog(definitionCatalog);
     private final PresetQueryService queries =
         new PresetQueryService(new CatalogIndicatorDefinitionLookup(definitionCatalog), null, null, null);
+
+    @Test
+    void everyViewDescribesThePayloadOfTheIndicatorItQueries() {
+        for (IndicatorPreset preset : catalog.getAll()) {
+            for (PresetView view : preset.views()) {
+                String queried = view.viewQuery() != null ? view.viewQuery().indicatorCode() : preset.indicatorCode();
+                var definition = definitionCatalog.get(queried);
+                String cell = preset.id() + " " + view.countryScope() + "/" + view.timeScope();
+                assertThat(view.format()).as(cell).isEqualTo(definition.format());
+                assertThat(view.allowedSeriesAggregations()).as(cell).isEqualTo(
+                    view.timeScope() == TimeScope.SINGLE_YEAR ? List.of() : definition.seriesAggregations());
+            }
+        }
+    }
+
+    @Test
+    void theAreaCountStatusMatrixCellIsDescribedAsYesNo() {
+        PresetView matrix = catalog.get("nm-2").viewFor(List.of(), 2023, 2023);
+        assertThat(matrix.format()).isEqualTo(IndicatorFormat.YES_NO);
+        assertThat(catalog.get("nm-2").format()).isEqualTo(IndicatorFormat.NUMBER);
+        assertThat(catalog.get("nm-2").viewFor(List.of(), 2021, 2023).allowedSeriesAggregations())
+            .contains(SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN);
+    }
+
+    @Test
+    void nationalStatusPresetsAllowNoSeriesAggregation() {
+        for (String id : List.of("oa-7", "oa-8", "dm-5", "sw-7")) {
+            assertThat(catalog.get(id).views()).as(id)
+                .allSatisfy(view -> assertThat(view.allowedSeriesAggregations()).isEmpty());
+        }
+    }
+
+    @Test
+    void shareStylesDisplayAsPercentagesWhileTheirPayloadStaysACount() {
+        PresetView inv2Range = catalog.get("inv-2").viewFor(List.of(), 2021, 2023);
+        assertThat(inv2Range.format()).isEqualTo(IndicatorFormat.CURRENCY);
+        assertThat(inv2Range.renderStyles()).extracting(RenderStyleOption::label, RenderStyleOption::displayFormat)
+            .containsExactly(tuple("Amount", null), tuple("Share", IndicatorFormat.PERCENTAGE));
+
+        PresetView ost3Range = catalog.get("ost-3").viewFor(List.of("GR"), 2021, 2023);
+        assertThat(ost3Range.renderStyles()).extracting(RenderStyleOption::displayFormat)
+            .containsOnly(IndicatorFormat.PERCENTAGE);
+
+        assertThat(catalog.get("oa-1").views())
+            .allSatisfy(view -> assertThat(view.renderStyles()).extracting(RenderStyleOption::displayFormat).containsOnlyNulls());
+    }
 
     @Test
     void containsSeventyPresets() {
@@ -408,7 +457,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void catalogRejectsValueLabelsOnAPresetWhoseFormatIsNotAStatusFormat() {
         IndicatorPreset magnitudeWithLabels = new IndicatorPreset(
-            "oa-1", "OA", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS, List.of(), null, List.of(),
+            "oa-1", "OA", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS, List.of(), null,
             "publications.access_status_share", java.util.Map.of(),
             PresetValueLabels.forMissing("N/A"), 10);
 
@@ -422,7 +471,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryRejectsASeriesAggregationThePresetDoesNotAllow() {
         assertThatThrownBy(() -> queries.toIndicatorQuery(
-                catalog.get("oa-1"), List.of(), 2019, 2023, List.of(AggregationType.SUM)))
+                catalog.get("oa-1"), List.of(), 2019, 2023, List.of(SeriesAggregationType.SUM)))
             .isInstanceOf(SeriesAggregationNotAllowedException.class)
             .hasMessageContaining("oa-1")
             .hasMessageContaining("SUM");
@@ -431,7 +480,7 @@ class IndicatorPresetCatalogTest {
     @Test
     void toIndicatorQueryAcceptsAnAllowedSeriesAggregation() {
         assertThatCode(() -> queries.toIndicatorQuery(
-                catalog.get("oa-1"), List.of(), 2019, 2023, List.of(AggregationType.AVG, AggregationType.MEDIAN)))
+                catalog.get("oa-1"), List.of(), 2019, 2023, List.of(SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN)))
             .doesNotThrowAnyException();
     }
 
@@ -495,7 +544,7 @@ class IndicatorPresetCatalogTest {
     private IndicatorPreset presetWithViewQuery(ViewQuery viewQuery, ViewSelector selector) {
         PresetView view = new PresetView(
             CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR,
-            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery);
+            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, null, List.of());
         return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }

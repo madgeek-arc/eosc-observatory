@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.plan;
 
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
@@ -21,7 +22,7 @@ public record IndicatorExecutionPlan(
     ComparisonMode comparisonMode, // nullable; only meaningful alongside timeRange
     QuerySecurityScope securityScope, // trusted, server-derived; never from the client request
     int limit,
-    List<AggregationType> seriesAggregations
+    List<SeriesAggregationType> seriesAggregations
 ) {
     /** The codes of the dimensions the result is grouped by, in request order. */
     public List<String> groupByCodes() {

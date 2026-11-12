@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.query;
 
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.AggregationType;
 
 import java.util.List;
@@ -18,7 +19,7 @@ public record IndicatorQuery(
     // MEDIAN of every period's value in the range), not one aggregate per period — a different axis
     // from `aggregation`, which collapses per-dimension values (e.g. per country) within a single
     // period. Only meaningful alongside `timeSeries`; a harmless no-op otherwise. Defaults to `[]`.
-    List<AggregationType> seriesAggregations
+    List<SeriesAggregationType> seriesAggregations
 ) {
     public IndicatorQuery {
         filters = filters != null ? filters : List.of();

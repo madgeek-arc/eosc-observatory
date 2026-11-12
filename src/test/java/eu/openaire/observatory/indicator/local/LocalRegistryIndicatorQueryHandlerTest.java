@@ -18,6 +18,7 @@ import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
@@ -154,6 +155,7 @@ class LocalRegistryIndicatorQueryHandlerTest {
                 IndicatorCodes.SURVEY_ID_DIMENSION, Set.of(DimensionUsage.FILTER), Set.of(FilterOperator.EQ), true
             )),
             nonTimeSeriesPolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(LocalRegistryIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -168,6 +170,7 @@ class LocalRegistryIndicatorQueryHandlerTest {
             null,
             Set.of(),
             nonTimeSeriesPolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(
                 LocalRegistryIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT
             ),

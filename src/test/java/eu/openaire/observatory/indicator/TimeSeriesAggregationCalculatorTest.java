@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator;
 
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.ExclusionReason;
 import eu.openaire.observatory.indicator.result.IndicatorExclusion;
@@ -44,7 +44,7 @@ class TimeSeriesAggregationCalculatorTest {
     void computesAvgAndMedianAcrossTheWholeSeries() {
         var result = resultWithPeriods(Map.of("2020", 10L, "2021", 20L, "2022", 30L));
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.AVG, AggregationType.MEDIAN));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN));
 
         assertThat(summarized.data()).isSameAs(result.data());
         assertThat(summarized.summary()).hasSize(2);
@@ -67,7 +67,7 @@ class TimeSeriesAggregationCalculatorTest {
             new QueryExecutionMetadata(Instant.now(), false)
         );
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.AVG));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.AVG));
 
         assertThat(summarized.summary()).hasSize(2);
         assertThat(summarized.summary()).anySatisfy(dp -> {
@@ -88,7 +88,7 @@ class TimeSeriesAggregationCalculatorTest {
         periodToValue.put("2022", 30L);
         var result = resultWithPeriods(periodToValue);
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.AVG));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.AVG));
 
         assertThat(aggregationValue(summarized, "AVG")).isEqualTo(20.0);
     }
@@ -107,7 +107,7 @@ class TimeSeriesAggregationCalculatorTest {
             new QueryExecutionMetadata(Instant.now(), false)
         );
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.FIRST, AggregationType.LAST));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.FIRST, SeriesAggregationType.LAST));
 
         assertThat(aggregationValue(summarized, "FIRST")).isEqualTo(10L);
         assertThat(aggregationValue(summarized, "LAST")).isEqualTo(30L);
@@ -118,8 +118,8 @@ class TimeSeriesAggregationCalculatorTest {
         var longResult = resultWithPeriods(Map.of("2020", 10L, "2021", 20L));
         var doubleResult = resultWithPeriods(Map.of("2020", 10.5, "2021", 20.0));
 
-        assertThat(aggregationValue(calculator.summarize(longResult, List.of(AggregationType.SUM)), "SUM")).isEqualTo(30L);
-        assertThat(aggregationValue(calculator.summarize(doubleResult, List.of(AggregationType.SUM)), "SUM")).isEqualTo(30.5);
+        assertThat(aggregationValue(calculator.summarize(longResult, List.of(SeriesAggregationType.SUM)), "SUM")).isEqualTo(30L);
+        assertThat(aggregationValue(calculator.summarize(doubleResult, List.of(SeriesAggregationType.SUM)), "SUM")).isEqualTo(30.5);
     }
 
     @Test
@@ -131,7 +131,7 @@ class TimeSeriesAggregationCalculatorTest {
         var base = resultWithPeriods(periodToValue);
         var result = withExclusions(base, IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.SUM));
 
         assertThat(aggregationValue(summarized, "SUM")).isEqualTo(50L);
         assertThat(aggregationPeriods(summarized, "SUM")).containsExactly("2021", "2024");
@@ -142,7 +142,7 @@ class TimeSeriesAggregationCalculatorTest {
         var base = resultWithPeriods(Map.of("2021", 500L, "2022", 520L, "2023", 430L, "2024", 560L));
         var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.MIN, AggregationType.AVG));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.MIN, SeriesAggregationType.AVG));
 
         assertThat(aggregationValue(summarized, "MIN")).isEqualTo(500L);
         assertThat((Double) aggregationValue(summarized, "AVG")).isCloseTo(526.67, org.assertj.core.data.Offset.offset(0.01));
@@ -161,7 +161,7 @@ class TimeSeriesAggregationCalculatorTest {
             List.of("investmentArea", "period"), data, new QueryExecutionMetadata(Instant.now(), false));
         var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.SUM));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.SUM));
 
         assertThat(summarized.summary()).anySatisfy(dp -> {
             assertThat(dp.dimensions()).containsEntry("investmentArea", "SERVICES");
@@ -180,10 +180,31 @@ class TimeSeriesAggregationCalculatorTest {
         var base = resultWithPeriods(Map.of("2023", 430L));
         var result = withExclusions(base, IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
 
-        var summarized = calculator.summarize(result, List.of(AggregationType.AVG));
+        var summarized = calculator.summarize(result, List.of(SeriesAggregationType.AVG));
 
         assertThat(aggregationValue(summarized, "AVG")).isNull();
         assertThat(aggregationPeriods(summarized, "AVG")).isEmpty();
+    }
+
+    @Test
+    void changeFallsBackToTheNearestYearsWithAValueAndReportsThem() {
+        // 2020 is gap-filled (null) and 2023 is partial: the change runs 2021 -> 2022.
+        var data = new java.util.LinkedHashMap<String, Object>();
+        data.put("2020", null);
+        data.put("2021", 10L);
+        data.put("2022", 25L);
+        data.put("2023", 3L);
+        var result = withExclusions(resultWithPeriods(data),
+            IndicatorExclusion.partial(2023, ExclusionReason.QUESTION_PAUSED, "investmentArea", "SERVICES"));
+
+        var summarized = calculator.summarize(result,
+            List.of(SeriesAggregationType.CHANGE, SeriesAggregationType.FIRST, SeriesAggregationType.MAX));
+
+        assertThat(aggregationValue(summarized, "CHANGE")).isEqualTo(15L);
+        assertThat(aggregationPeriods(summarized, "CHANGE")).containsExactly("2021", "2022");
+        assertThat(aggregationPeriods(summarized, "FIRST")).containsExactly("2021");
+        assertThat(aggregationPoint(summarized, "MAX").extremePeriod()).isEqualTo("2022");
+        assertThat(aggregationPoint(summarized, "CHANGE").extremePeriod()).isNull();
     }
 
     private static IndicatorResult withExclusions(IndicatorResult base, IndicatorExclusion... exclusions) {

@@ -20,6 +20,7 @@ import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
@@ -218,6 +219,7 @@ class SurveyStatsToolBenchmarkTest {
                 )
             ),
             new TimePolicy(false, MissingPeriodHandling.OMIT, false),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRY_INITIATIVE_STATUS),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );

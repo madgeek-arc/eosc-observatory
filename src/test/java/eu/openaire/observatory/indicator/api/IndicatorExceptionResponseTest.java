@@ -2,7 +2,7 @@ package eu.openaire.observatory.indicator.api;
 
 import eu.openaire.observatory.controller.advices.ExceptionControllerAdvice;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorAccessDeniedException;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
@@ -52,7 +52,7 @@ class IndicatorExceptionResponseTest {
     @Test
     void seriesAggregationNotAllowed_isBadRequestWithMessage() throws Exception {
         when(queryService.execute(any(), any()))
-            .thenThrow(new SeriesAggregationNotAllowedException("preset-1", AggregationType.SUM));
+            .thenThrow(new SeriesAggregationNotAllowedException("preset-1", null, SeriesAggregationType.SUM, java.util.List.of()));
 
         mockMvc.perform(post("/indicators/query").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())

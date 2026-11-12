@@ -4,7 +4,7 @@ import eu.openaire.observatory.indicator.dimension.DimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandlerRegistry;
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
@@ -57,7 +57,7 @@ class IndicatorQueryServiceTest {
                     new IndicatorDataPoint(Map.of("country", "GR"), 20L)))) {
             var raw = new IndicatorResult(null, List.of("country"), rows, null, existingSummary);
             when(handler.execute(any())).thenReturn(raw);
-            var query = IndicatorQueryBuilder.forIndicator("count").withSeriesAggregations(AggregationType.SUM).build();
+            var query = IndicatorQueryBuilder.forIndicator("count").build();
             assertThat(service.execute(query, level -> true)).isSameAs(raw);
         }
     }
@@ -70,7 +70,7 @@ class IndicatorQueryServiceTest {
             new IndicatorDataPoint(Map.of("period", "2023"), 20L)), null));
         var query = IndicatorQueryBuilder.forIndicator("count")
             .withTimeSeries(new TimeSeriesRequest(2021, 2023, null))
-            .withSeriesAggregations(AggregationType.AVG)
+            .withSeriesAggregations(SeriesAggregationType.AVG)
             .withComparisonMode(ComparisonMode.TWO_POINT).build();
         var result = service.execute(query, level -> true);
         assertThat(result.summary()).containsExactly(

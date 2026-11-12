@@ -21,6 +21,7 @@ import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RatioPolicy;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 
@@ -100,6 +101,7 @@ public final class IndicatorFixtures {
                 false
             )),
             new TimePolicy(true, MissingPeriodHandling.NULL_FILL, true),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -132,6 +134,7 @@ public final class IndicatorFixtures {
                 false
             )),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(code, code), // handlerKey defaults to the indicator code; override per-test as needed
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -164,6 +167,7 @@ public final class IndicatorFixtures {
                 false
             )),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -184,7 +188,7 @@ public final class IndicatorFixtures {
                 false,
                 true
             )),
-            base.timePolicy(), base.executionBinding(), base.accessLevel(), base.status(), base.version());
+            base.timePolicy(), base.temporalNature(), base.executionBinding(), base.accessLevel(), base.status(), base.version());
     }
 
     /** A RATIO indicator — allowedAggregations deliberately excludes anything the query might ask for. */
@@ -207,6 +211,7 @@ public final class IndicatorFixtures {
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(),
             new TimePolicy(false, MissingPeriodHandling.OMIT, false),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -230,6 +235,7 @@ public final class IndicatorFixtures {
             null,
             Set.of(),
             new TimePolicy(false, MissingPeriodHandling.OMIT, false),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -258,6 +264,7 @@ public final class IndicatorFixtures {
                 true
             )),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -281,6 +288,7 @@ public final class IndicatorFixtures {
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -304,6 +312,7 @@ public final class IndicatorFixtures {
             null,
             Set.of(),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(code, code),
             IndicatorAccessLevel.PUBLIC,
             IndicatorStatus.ACTIVE,
@@ -316,7 +325,7 @@ public final class IndicatorFixtures {
         return new IndicatorDefinition(
             base.id(), base.code(), base.label(), base.description(), base.valueType(),
             base.semanticType(), base.unit(), base.format(), base.renderHint(), base.aggregationPolicy(), base.ratioPolicy(),
-            base.dimensionBindings(), base.timePolicy(), base.executionBinding(), IndicatorAccessLevel.RESTRICTED,
+            base.dimensionBindings(), base.timePolicy(), base.temporalNature(), base.executionBinding(), IndicatorAccessLevel.RESTRICTED,
             base.status(), base.version()
         );
     }
@@ -326,7 +335,7 @@ public final class IndicatorFixtures {
         TimePolicy time = d.timePolicy();
         return new IndicatorDefinition(d.id(), d.code(), d.label(), d.description(), d.valueType(), d.semanticType(),
             d.unit(), d.format(), d.renderHint(), d.aggregationPolicy(), d.ratioPolicy(), d.dimensionBindings(),
-            new TimePolicy(time.supported(), time.missingPeriodHandling(), false), d.executionBinding(),
+            new TimePolicy(time.supported(), time.missingPeriodHandling(), false), d.temporalNature(), d.executionBinding(),
             d.accessLevel(), d.status(), d.version());
     }
 }

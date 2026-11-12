@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.api;
 
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.validation.DimensionDefinitionLookup;
 
 import java.util.List;
@@ -20,7 +21,8 @@ public record IndicatorCatalogItem(
     String format, // "percentage" | "number" | "currency" | "category" | "yes-no"
     String renderHint, // "SCALAR" | "ENTITY_MAP"
     List<IndicatorDimensionCapability> dimensions,
-    boolean supportsTimeRange
+    boolean supportsTimeRange,
+    List<SeriesAggregationType> allowedSeriesAggregations // seriesAggregations a time-series query may request
 ) {
     public static IndicatorCatalogItem from(IndicatorDefinition definition, DimensionDefinitionLookup dimensionLookup) {
         List<IndicatorDimensionCapability> dimensions = definition.dimensionBindings().stream()
@@ -28,7 +30,7 @@ public record IndicatorCatalogItem(
             .toList();
         return new IndicatorCatalogItem(
             definition.code(), definition.label(), definition.format().wireValue(), definition.renderHint().name(),
-            dimensions, definition.timePolicy().supported()
+            dimensions, definition.timePolicy().supported(), definition.seriesAggregations()
         );
     }
 }

@@ -16,6 +16,7 @@ import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.validation.DimensionDefinitionLookup;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,7 @@ class IndicatorCatalogItemTest {
             null,
             Set.of(),
             new TimePolicy(true, MissingPeriodHandling.ZERO_FILL, true),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding("mock", code),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );

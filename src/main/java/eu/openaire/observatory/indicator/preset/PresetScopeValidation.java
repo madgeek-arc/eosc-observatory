@@ -1,7 +1,7 @@
 package eu.openaire.observatory.indicator.preset;
 
-import eu.openaire.observatory.indicator.preset.IndicatorPreset;
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 
 import java.util.List;
 
@@ -20,17 +20,24 @@ public final class PresetScopeValidation {
      * @param trendCapable whether the preset's backing indicator supports a time series
      *                     ({@code timePolicy().supported()})
      * @throws SeriesAggregationNotAllowedException a requested series aggregation is not in the
-     *                                              preset's {@code allowedSeriesAggregations}
+     *                                              {@code allowedSeriesAggregations} of the view
+     *                                              {@code countries}/{@code yearFrom}/{@code yearTo}
+     *                                              select
      * @throws InvalidPresetScopeException          {@code yearTo} is null, {@code yearFrom} is null
      *                                              for a trend-capable indicator, or
      *                                              {@code yearFrom > yearTo}
      */
     public static void validate(IndicatorPreset preset, boolean trendCapable,
-            Integer yearFrom, Integer yearTo, List<AggregationType> seriesAggregations) {
-        List<AggregationType> requested = seriesAggregations == null ? List.of() : seriesAggregations;
-        for (AggregationType aggregation : requested) {
-            if (!preset.allowedSeriesAggregations().contains(aggregation)) {
-                throw new SeriesAggregationNotAllowedException(preset.id(), aggregation);
+            List<String> countries, Integer yearFrom, Integer yearTo,
+            List<SeriesAggregationType> seriesAggregations) {
+        List<SeriesAggregationType> requested = seriesAggregations == null ? List.of() : seriesAggregations;
+        if (!requested.isEmpty()) {
+            PresetView view = preset.viewFor(countries, yearFrom, yearTo);
+            List<SeriesAggregationType> allowed = view == null ? List.of() : view.allowedSeriesAggregations();
+            for (SeriesAggregationType aggregation : requested) {
+                if (!allowed.contains(aggregation)) {
+                    throw new SeriesAggregationNotAllowedException(preset.id(), view, aggregation, allowed);
+                }
             }
         }
         if (yearTo == null) {

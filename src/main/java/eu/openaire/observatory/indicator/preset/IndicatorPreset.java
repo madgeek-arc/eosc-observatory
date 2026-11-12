@@ -3,7 +3,6 @@ package eu.openaire.observatory.indicator.preset;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
@@ -13,6 +12,7 @@ import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
 import eu.openaire.observatory.indicator.model.PresetView;
 import eu.openaire.observatory.indicator.model.RenderStyle;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.TimeScope;
 import eu.openaire.observatory.indicator.model.ViewQuery;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * One dashboard-ready preset indicator: a generic {@link IndicatorDefinition} with filter values
@@ -35,7 +36,10 @@ import java.util.Objects;
  * current filter state; the backend never decides or persists a rendering.
  *
  * <p>{@code format} is copied from the linked definition by the catalog (see
- * {@link #resolvedAgainst(IndicatorDefinition)}); authored entries leave it {@code null}.
+ * {@link #resolvedAgainst}); authored entries leave it {@code null}. Each view additionally carries
+ * the format and allowed series aggregations of the indicator that view queries (see
+ * {@link PresetView#resolvedAgainst}), which is the preset's own unless the view has a
+ * {@link ViewQuery}.
  *
  * <p>{@code labels} ({@link PresetValueLabels}) lets a preset name the display strings its query
  * results carry — a raw per-country status value like {@code "YES"} maps to
@@ -52,7 +56,6 @@ public record IndicatorPreset(
     IndicatorGroup group,
     List<PresetView> views, // renderings that make sense for this preset; UI picks by the actor's filter state
     IndicatorFormat format, // resolved from the linked IndicatorDefinition by IndicatorPresetCatalog
-    List<AggregationType> allowedSeriesAggregations, // meaningful seriesAggregations values for this preset — empty if none
     String indicatorCode, // must resolve in IndicatorDefinitionCatalog
     Map<String, List<String>> presetFilters, // dimensionCode -> values; empty when none needed
     @JsonIgnore PresetValueLabels labels, // legend labels for this preset's raw values; serialized flat, see valueLabels()/missingValueLabel()
@@ -76,16 +79,26 @@ public record IndicatorPreset(
         return labels.missingValue();
     }
 
-    /** A copy with {@code format} filled from {@code definition}. Called once, at catalog construction. */
-    public IndicatorPreset resolvedAgainst(IndicatorDefinition definition) {
+    /**
+     * A copy with {@code format} filled from {@code definition} (the preset's own indicator) and every
+     * view resolved against the indicator it queries, looked up through {@code definitions}. Called
+     * once, at catalog construction.
+     */
+    public IndicatorPreset resolvedAgainst(
+            IndicatorDefinition definition, Function<String, IndicatorDefinition> definitions) {
+        List<PresetView> resolvedViews = views.stream()
+            .map(view -> view.resolvedAgainst(view.viewQuery() != null
+                ? definitions.apply(view.viewQuery().indicatorCode())
+                : definition))
+            .toList();
         return new IndicatorPreset(
-            id, label, group, views, definition.format(),
-            allowedSeriesAggregations, indicatorCode, presetFilters, labels, order);
+            id, label, group, resolvedViews, definition.format(),
+            indicatorCode, presetFilters, labels, order);
     }
 
     /** A copy carrying {@code labels} — used by the catalog to attach a preset's legend labels. */
     public IndicatorPreset withValueLabels(PresetValueLabels labels) {
-        return new IndicatorPreset(id, label, group, views, format, allowedSeriesAggregations,
+        return new IndicatorPreset(id, label, group, views, format,
             indicatorCode, presetFilters, labels, order);
     }
 
@@ -108,7 +121,6 @@ public record IndicatorPreset(
         private final String label;
         private final IndicatorGroup group;
         private List<PresetView> views;
-        private List<AggregationType> allowedSeriesAggregations = List.of();
         private String indicatorCode;
         private Map<String, List<String>> presetFilters = Map.of();
         private PresetValueLabels valueLabels = PresetValueLabels.NONE;
@@ -123,11 +135,6 @@ public record IndicatorPreset(
 
         public Builder views(List<PresetView> views) {
             this.views = views;
-            return this;
-        }
-
-        public Builder allowedSeriesAggregations(List<AggregationType> allowedSeriesAggregations) {
-            this.allowedSeriesAggregations = allowedSeriesAggregations;
             return this;
         }
 
@@ -169,7 +176,7 @@ public record IndicatorPreset(
                 ? views.stream().map(view -> view.withFullWidth(true)).toList()
                 : views;
             return new IndicatorPreset(id, label, group, resolvedViews, null,
-                allowedSeriesAggregations, indicatorCode, presetFilters, valueLabels, order);
+                indicatorCode, presetFilters, valueLabels, order);
         }
     }
 
@@ -225,7 +232,7 @@ public record IndicatorPreset(
      */
     public IndicatorQuery toIndicatorQuery(
             IndicatorDefinition indicator, List<String> countries, Integer yearFrom, Integer yearTo,
-            List<AggregationType> seriesAggregations) {
+            List<SeriesAggregationType> seriesAggregations) {
         List<IndicatorFilter> filters = new ArrayList<>();
         if (countries != null && !countries.isEmpty()) {
             filters.add(new IndicatorFilter(IndicatorCodes.COUNTRY_DIMENSION,
@@ -237,7 +244,7 @@ public record IndicatorPreset(
         } else if (yearTo != null) {
             filters.add(new IndicatorFilter(IndicatorCodes.SURVEY_YEAR_DIMENSION, FilterOperator.EQ, List.of(yearTo)));
         }
-        List<AggregationType> resolvedSeriesAggregations = seriesAggregations == null ? List.of() : seriesAggregations;
+        List<SeriesAggregationType> resolvedSeriesAggregations = seriesAggregations == null ? List.of() : seriesAggregations;
         PresetView matched = viewFor(countries, yearFrom, yearTo);
         if (matched != null && matched.viewQuery() != null) {
             ViewQuery viewQuery = matched.viewQuery();
@@ -254,7 +261,7 @@ public record IndicatorPreset(
      * The view whose {@code (countryScope, timeScope)} cell the given filter state falls into, or
      * {@code null} if the preset has none.
      */
-    PresetView viewFor(List<String> countries, Integer yearFrom, Integer yearTo) {
+    public PresetView viewFor(List<String> countries, Integer yearFrom, Integer yearTo) {
         CountryScope countryScope = (countries == null || countries.isEmpty())
             ? CountryScope.ALL_COUNTRIES : CountryScope.SELECTED_COUNTRIES;
         TimeScope timeScope = (yearFrom == null || yearFrom.equals(yearTo))

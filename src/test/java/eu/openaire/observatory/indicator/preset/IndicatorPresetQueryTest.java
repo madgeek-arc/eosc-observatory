@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
 import eu.openaire.observatory.indicator.query.ComparisonMode;
@@ -23,7 +24,7 @@ class IndicatorPresetQueryTest {
     private static IndicatorPreset preset(Map<String, List<String>> presetFilters) {
         return new IndicatorPreset(
             "oa-1", "OA Publication in Europe", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
-            List.of(), null, List.of(AggregationType.AVG, AggregationType.MEDIAN),
+            List.of(), null,
             "publications.access_status_share", presetFilters, PresetValueLabels.NONE, 10
         );
     }
@@ -85,7 +86,7 @@ class IndicatorPresetQueryTest {
             .withComparisonMode(ComparisonMode.TWO_POINT)
             .withSort(sort)
             .withLimit(50)
-            .withSeriesAggregations(AggregationType.AVG, AggregationType.MEDIAN)
+            .withSeriesAggregations(SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN)
             .build();
 
         var query = definition.toIndicatorQuery(request);
@@ -96,7 +97,7 @@ class IndicatorPresetQueryTest {
         assertThat(query.comparisonMode()).isEqualTo(ComparisonMode.TWO_POINT);
         assertThat(query.sort()).containsExactly(sort);
         assertThat(query.limit()).isEqualTo(50);
-        assertThat(query.seriesAggregations()).containsExactly(AggregationType.AVG, AggregationType.MEDIAN);
+        assertThat(query.seriesAggregations()).containsExactly(SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN);
     }
 
     @Test

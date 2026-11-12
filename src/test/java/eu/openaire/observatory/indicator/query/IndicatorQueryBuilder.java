@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.query;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 
 import java.util.List;
 
@@ -19,7 +20,7 @@ public final class IndicatorQueryBuilder {
     private ComparisonMode comparisonMode;
     private List<SortRequest> sort = List.of();
     private Integer limit;
-    private List<AggregationType> seriesAggregations = List.of();
+    private List<SeriesAggregationType> seriesAggregations = List.of();
 
     private IndicatorQueryBuilder(String indicatorCode) {
         this.indicatorCode = indicatorCode;
@@ -64,7 +65,7 @@ public final class IndicatorQueryBuilder {
         return this;
     }
 
-    public IndicatorQueryBuilder withSeriesAggregations(AggregationType... seriesAggregations) {
+    public IndicatorQueryBuilder withSeriesAggregations(SeriesAggregationType... seriesAggregations) {
         this.seriesAggregations = List.of(seriesAggregations);
         return this;
     }

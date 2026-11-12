@@ -6,6 +6,9 @@ import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
+import eu.openaire.observatory.indicator.model.IndicatorFormat;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,6 +34,36 @@ class IndicatorDefinitionCatalogTest {
             IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT,
             IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS, IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT
         );
+    }
+
+    @Test
+    void nonNumericAndNonTimeSeriesIndicatorsHaveNoSeriesAggregations() {
+        for (String code : List.of(IndicatorCodes.COUNTRY_POLICY_STATUS, IndicatorCodes.COUNTRY_INITIATIVE_STATUS,
+                IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS, IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT)) {
+            assertThat(catalog.get(code).seriesAggregations()).as(code).isEmpty();
+        }
+    }
+
+    @Test
+    void percentagesHaveNoSumAndNoRelativeChange() {
+        for (var definition : catalog.getAll()) {
+            if (definition.format() == IndicatorFormat.PERCENTAGE) {
+                assertThat(definition.seriesAggregations()).as(definition.code())
+                    .contains(SeriesAggregationType.AVG, SeriesAggregationType.CHANGE)
+                    .doesNotContain(SeriesAggregationType.SUM, SeriesAggregationType.RELATIVE_CHANGE, SeriesAggregationType.CAGR);
+            }
+        }
+    }
+
+    @Test
+    void onlyFlowsAllowSumAcrossYears() {
+        assertThat(catalog.get(IndicatorCodes.FINANCIAL_INVESTMENT).seriesAggregations())
+            .containsExactly(SeriesAggregationType.values());
+        assertThat(catalog.get(IndicatorCodes.MONITORED_AREAS_COUNT).seriesAggregations())
+            .contains(SeriesAggregationType.AVG, SeriesAggregationType.CAGR)
+            .doesNotContain(SeriesAggregationType.SUM);
+        assertThat(catalog.get(IndicatorCodes.LONG_TERM_PRESERVATION_COUNT).seriesAggregations())
+            .doesNotContain(SeriesAggregationType.SUM);
     }
 
     @Test

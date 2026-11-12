@@ -182,4 +182,9 @@ public enum RenderStyle {
             default -> true;
         };
     }
+
+    /** Whether this style draws each member's share of the total of the values it receives, rather than the values themselves. */
+    public boolean derivesShare() {
+        return this == SHARE_STACKED_COLUMN_CHART || this == SHARE_MULTI_STACKED_COLUMN_CHARTS;
+    }
 }

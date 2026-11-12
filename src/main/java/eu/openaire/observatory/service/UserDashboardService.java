@@ -4,7 +4,7 @@ import eu.openaire.observatory.domain.DashboardItem;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserDashboard;
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
 import eu.openaire.observatory.indicator.preset.PresetQueryService;
@@ -111,7 +111,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         List<String> countries = request.getCountries();
         Integer yearFrom = request.getYearFrom();
         Integer yearTo = request.getYearTo();
-        List<AggregationType> seriesAggregations = request.getSeriesAggregations() == null
+        List<SeriesAggregationType> seriesAggregations = request.getSeriesAggregations() == null
                 ? List.of() : request.getSeriesAggregations();
 
         List<IndicatorPreset> presets = new ArrayList<>();
@@ -130,7 +130,11 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         List<DashboardItem> normalized = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
             DashboardItem item = items.get(i);
-            presetQueries.compile(presets.get(i), countries, yearFrom, yearTo, seriesAggregations, actorContext);
+            IndicatorPreset preset = presets.get(i);
+            // One list is shared by every item: each computes the aggregations its view allows and skips the rest.
+            presetQueries.compile(preset, countries, yearFrom, yearTo,
+                    presetQueries.applicableSeriesAggregations(preset, countries, yearFrom, yearTo, seriesAggregations),
+                    actorContext);
 
             String itemId = (item.getId() == null || item.getId().isBlank())
                     ? UUID.randomUUID().toString()

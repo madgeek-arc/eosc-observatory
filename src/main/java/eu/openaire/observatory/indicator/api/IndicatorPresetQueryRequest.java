@@ -1,6 +1,6 @@
 package eu.openaire.observatory.indicator.api;
 
-import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 
 import java.util.List;
 
@@ -17,14 +17,14 @@ import java.util.List;
  *   <li>{@code yearFrom} — required only when the preset's indicator supports a time series;
  *       unused for survey-backed presets, where {@code yearTo} alone picks the survey year. Must
  *       be {@code <= yearTo} when given.
- *   <li>{@code seriesAggregations} — null/empty means none; every value must be in the preset's
- *       {@code allowedSeriesAggregations}.
+ *   <li>{@code seriesAggregations} — null/empty means none; every value must be in the
+ *       {@code allowedSeriesAggregations} of the view these countries/years select.
  * </ul>
  */
 public record IndicatorPresetQueryRequest(
     List<String> countries,
     Integer yearFrom,
     Integer yearTo,
-    List<AggregationType> seriesAggregations
+    List<SeriesAggregationType> seriesAggregations
 ) {
 }

@@ -33,8 +33,7 @@ class IndicatorPresetSerializationTest {
         JsonNode json = objectMapper.valueToTree(catalog.get("oa-1"));
 
         assertThat(fieldNames(json)).containsExactlyInAnyOrder(
-            "id", "label", "group", "views", "format",
-            "allowedSeriesAggregations", "indicatorCode", "presetFilters");
+            "id", "label", "group", "views", "format", "indicatorCode", "presetFilters");
 
         assertThat(json.get("id").asText()).isEqualTo("oa-1");
         assertThat(json.get("group").asText()).isEqualTo("Open Access Publications");
@@ -51,10 +50,14 @@ class IndicatorPresetSerializationTest {
 
         assertThat(views.isArray()).isTrue();
         assertThat(views).hasSize(4);
-        views.forEach(view -> assertThat(fieldNames(view))
-            .containsExactlyInAnyOrder("countryScope", "timeScope", "renderStyles", "fullWidth"));
+        views.forEach(view -> assertThat(fieldNames(view)).containsExactlyInAnyOrder(
+            "countryScope", "timeScope", "renderStyles", "fullWidth", "format", "allowedSeriesAggregations"));
 
         JsonNode allCountriesSingleYear = findView(views, "ALL_COUNTRIES", "SINGLE_YEAR");
+        assertThat(allCountriesSingleYear.get("format").asText()).isEqualTo("percentage");
+        assertThat(allCountriesSingleYear.get("allowedSeriesAggregations")).isEmpty();
+        assertThat(findView(views, "ALL_COUNTRIES", "TIME_RANGE").get("allowedSeriesAggregations").get(0).asText())
+            .isEqualTo("AVG");
         assertThat(allCountriesSingleYear.get("renderStyles")).hasSize(1);
         assertThat(allCountriesSingleYear.get("renderStyles").get(0).get("style").asText()).isEqualTo("SCALAR");
         assertThat(findView(views, "SELECTED_COUNTRIES", "SINGLE_YEAR").get("renderStyles").get(0).get("style").asText())
@@ -66,7 +69,8 @@ class IndicatorPresetSerializationTest {
         JsonNode view = objectMapper.valueToTree(
             new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SCALAR));
 
-        assertThat(fieldNames(view)).containsExactlyInAnyOrder("countryScope", "timeScope", "renderStyles", "fullWidth");
+        assertThat(fieldNames(view)).containsExactlyInAnyOrder(
+            "countryScope", "timeScope", "renderStyles", "fullWidth", "allowedSeriesAggregations");
     }
 
     @Test

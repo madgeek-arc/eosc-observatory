@@ -30,6 +30,7 @@ import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RatioPolicy;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
+import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
@@ -918,6 +919,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             null,
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRY_INITIATIVE_STATUS),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -931,6 +933,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.EU_COUNTRY_COVERAGE),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -944,6 +947,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             new RatioPolicy(ZeroDenominatorHandling.NULL),
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.RESEARCHER_POLICY_COVERAGE),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -957,6 +961,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             null,
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRY_POLICY_STATUS),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -970,6 +975,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             null,
             Set.of(optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.MONITORED_AREAS_COUNT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -983,6 +989,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             null,
             Set.of(optionalSurveyYearBinding()),
             trendTimePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.POLICY_AREAS_COUNT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -1014,6 +1021,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
                 )
             ),
             trendTimePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.FINANCIAL_INVESTMENT),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
@@ -1044,6 +1052,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
                 optionalSurveyYearBinding()
             ),
             trendTimePolicy(),
+            TemporalNature.FLOW,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, code),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
