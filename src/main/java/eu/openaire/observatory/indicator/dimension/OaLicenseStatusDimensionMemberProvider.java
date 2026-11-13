@@ -9,6 +9,6 @@ import org.springframework.stereotype.Service;
 public class OaLicenseStatusDimensionMemberProvider extends EnumDimensionMemberProvider<OaLicenseStatus> {
 
     public OaLicenseStatusDimensionMemberProvider() {
-        super(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, OaLicenseStatus.class, OaLicenseStatus::label);
+        super(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, OaLicenseStatus.class, OaLicenseStatus::label, OaLicenseStatus::group);
     }
 }
