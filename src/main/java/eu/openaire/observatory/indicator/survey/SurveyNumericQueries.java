@@ -53,7 +53,7 @@ final class SurveyNumericQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, areas.size(), 1);
+        SurveyQuestionSource.Scope source = questions.open(years, areas.stream().map(SurveyQuestionCodes::forInvestmentArea).toList());
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
 
@@ -129,7 +129,7 @@ final class SurveyNumericQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, 1, 1);
+        SurveyQuestionSource.Scope source = questions.open(years, List.of(questionCode));
         for (int year : years) {
             if (source.isPaused(year, questionCode)) {
                 exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.openaire.observatory.statistics.StatsToolProperties;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -45,5 +47,23 @@ class SurveyStatsToolQueryBuilderTest {
 
         JsonNode root = objectMapper.readTree(json);
         assertThat(root.path("series").size()).isEqualTo(1);
+    }
+
+    @Test
+    void surveyAnswersRequestIsOneSeriesWithSurveyIdAndQuestionLists() throws Exception {
+        String json = builder.surveyAnswersRequest(List.of("m-jlFggsCN", "m-eosc-sb-2023"), List.of("Question6", "Question6.1"));
+
+        JsonNode root = objectMapper.readTree(json);
+        assertThat(root.path("verbose").asBoolean()).isTrue();
+        assertThat(root.path("series").size()).isEqualTo(1);
+        JsonNode query = root.path("series").get(0).path("query");
+        assertThat(query.path("name").asText()).isEqualTo("eosc.sb.answers");
+        assertThat(query.path("profile").asText()).isEqualTo("eosc-obs");
+        JsonNode parameters = query.path("namedParameters");
+        assertThat(parameters.size()).isEqualTo(2);
+        assertThat(parameters.path("surveyIds").isArray()).isTrue();
+        assertThat(parameters.path("surveyIds")).extracting(JsonNode::asText).containsExactly("m-jlFggsCN", "m-eosc-sb-2023");
+        assertThat(parameters.path("questions").isArray()).isTrue();
+        assertThat(parameters.path("questions")).extracting(JsonNode::asText).containsExactly("Question6", "Question6.1");
     }
 }

@@ -3,10 +3,12 @@ package eu.openaire.observatory.indicator.survey;
 import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import eu.openaire.observatory.indicator.model.OpenScienceArea.InitiativeKind;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Survey question codes for the members of the survey-backed dimensions and for fixed questions.
@@ -29,6 +31,16 @@ final class SurveyQuestionCodes {
 
     /** One numeric ("in millions of Euros") question per investmentArea member, in area order. */
     private static final Map<String, String> BY_INVESTMENT_AREA = investmentAreaCodes();
+
+    /**
+     * The questions served by the {@code eosc.sb.answers} named query: per area the policy, its
+     * mandatory sub-question, the financial strategy, monitoring and investment questions, then the
+     * immediate open access policy, long-term preservation and new citizen-science projects. Other
+     * questions, such as those read from external datasets, have their own per-year query.
+     */
+    static final List<String> ANSWERS_BUNDLE = answersBundleCodes();
+
+    private static final Set<String> ANSWERS_BUNDLE_SET = Set.copyOf(ANSWERS_BUNDLE);
 
     private SurveyQuestionCodes() {
     }
@@ -96,6 +108,11 @@ final class SurveyQuestionCodes {
         return List.copyOf(BY_INVESTMENT_AREA.keySet());
     }
 
+    /** Whether {@code eosc.sb.answers} serves the question. */
+    static boolean inAnswersBundle(String questionCode) {
+        return ANSWERS_BUNDLE_SET.contains(questionCode);
+    }
+
     /**
      * A policy question's nested "Is this policy mandatory?" sub-question, always
      * {@code questionCode + ".1"} (e.g. Question18 -> Question18.1, Question6.3 -> Question6.3.1),
@@ -114,6 +131,22 @@ final class SurveyQuestionCodes {
         }
         codes.put(OpenScienceArea.IMMEDIATE_OA_POLICY, IMMEDIATE_OA_POLICY);
         return Collections.unmodifiableMap(codes);
+    }
+
+    private static List<String> answersBundleCodes() {
+        List<String> codes = new ArrayList<>();
+        for (OpenScienceArea area : OpenScienceArea.values()) {
+            String policy = initiative(area, InitiativeKind.POLICY);
+            codes.add(policy);
+            codes.add(mandatory(policy));
+            codes.add(initiative(area, InitiativeKind.FINANCIAL_STRATEGY));
+            codes.add(initiative(area, InitiativeKind.MONITORING_INITIATIVE));
+            codes.add(investment(area));
+        }
+        codes.add(IMMEDIATE_OA_POLICY);
+        codes.add(LONG_TERM_PRESERVATION);
+        codes.add(CITIZEN_SCIENCE_NEW_PROJECTS);
+        return List.copyOf(codes);
     }
 
     private static Map<String, String> investmentAreaCodes() {

@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.survey;
 
+import com.sun.net.httpserver.HttpServer;
 import eu.openaire.observatory.statistics.StatsToolProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -8,6 +9,9 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -134,6 +138,39 @@ class SurveyStatsToolClientTest {
 
         assertThatThrownBy(() -> client.fetchRows("{}"))
             .isInstanceOf(SurveyStatsToolQueryException.class);
+    }
+
+    @Test
+    void readsAResponseLargerThanTheDefaultInMemoryLimitOverRealHttp() throws Exception {
+        StringBuilder body = new StringBuilder("{\"datasets\":[{\"series\":{\"result\":[");
+        int rows = 8_000;
+        for (int i = 0; i < rows; i++) {
+            body.append(i == 0 ? "" : ",").append("{\"row\":[\"m-eosc-sb-2024\",\"Question6.1\",\"C").append(i)
+                .append("\",\"Yes\"]}");
+        }
+        body.append("]}}]}");
+        byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+        assertThat(bytes.length).isGreaterThan(256 * 1024);
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", MediaType.APPLICATION_JSON_VALUE);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            StatsToolProperties properties = new StatsToolProperties()
+                .setEndpoint("http://localhost:" + server.getAddress().getPort() + "/stats-api/")
+                .setSurveyProfile("eosc-obs");
+            SurveyStatsToolClient client = new SurveyStatsToolClient(WebClient.builder(), properties);
+
+            assertThat(client.fetchRowsIfAvailable("{}")).hasValueSatisfying(result -> assertThat(result).hasSize(rows));
+        } finally {
+            server.stop(0);
+        }
     }
 
     private static SurveyStatsToolClient clientReturning(HttpStatus status, String body) {

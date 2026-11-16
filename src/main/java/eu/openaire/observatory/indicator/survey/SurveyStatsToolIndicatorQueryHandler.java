@@ -38,8 +38,10 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
     public SurveyStatsToolIndicatorQueryHandler(SurveyStatsToolQueryBuilder queryBuilder, SurveyStatsToolClient client,
                                                 PausedSurveyQuestions pausedQuestions,
                                                 @Value("${indicator.survey.first-year:2021}") int firstSurveyYear,
-                                                @Value("${indicator.survey.max-upstream-calls:150}") int maxUpstreamCalls) {
-        SurveyQuestionSource questions = new SurveyQuestionSource(queryBuilder, client, pausedQuestions, firstSurveyYear, maxUpstreamCalls);
+                                                @Value("${indicator.survey.max-upstream-calls:150}") int maxUpstreamCalls,
+                                                @Value("${indicator.survey.bundle.enabled:true}") boolean bundleEnabled) {
+        SurveyQuestionSource questions = new SurveyQuestionSource(
+            queryBuilder, client, pausedQuestions, firstSurveyYear, maxUpstreamCalls, bundleEnabled);
         SurveyStatusQueries status = new SurveyStatusQueries(questions);
         SurveyNumericQueries numeric = new SurveyNumericQueries(questions);
         this.routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
@@ -56,9 +58,10 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         ));
     }
 
+    /** Reads every question with its own per-year call, without the answers bundle. */
     public SurveyStatsToolIndicatorQueryHandler(SurveyStatsToolQueryBuilder queryBuilder, SurveyStatsToolClient client,
                                                 PausedSurveyQuestions pausedQuestions) {
-        this(queryBuilder, client, pausedQuestions, 2021, 150);
+        this(queryBuilder, client, pausedQuestions, 2021, 150, false);
     }
 
     @Override

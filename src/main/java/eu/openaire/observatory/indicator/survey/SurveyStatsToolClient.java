@@ -44,13 +44,21 @@ public class SurveyStatsToolClient {
     private static final Set<Integer> NO_DATA_STATUSES =
         Set.of(HttpStatus.NOT_FOUND.value(), HttpStatus.UNPROCESSABLE_ENTITY.value());
 
+    /**
+     * The largest response body read into memory. An {@code eosc.sb.answers} response for several
+     * surveys is well above WebClient's 256 KB default.
+     */
+    static final int MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+
     private final String endpoint;
     private final WebClient webClient;
     private final Duration responseTimeout;
 
     public SurveyStatsToolClient(WebClient.Builder webClientBuilder, StatsToolProperties statsToolProperties) {
         this.endpoint = statsToolProperties.getEndpoint();
-        this.webClient = webClientBuilder.baseUrl(this.endpoint).build();
+        this.webClient = webClientBuilder.baseUrl(this.endpoint)
+            .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(MAX_RESPONSE_BYTES))
+            .build();
         this.responseTimeout = statsToolProperties.getResponseTimeout();
     }
 

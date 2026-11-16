@@ -4,6 +4,7 @@ import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,5 +51,33 @@ class SurveyQuestionCodesTest {
     void investmentAreasFollowAreaOrder() {
         assertThat(SurveyQuestionCodes.investmentAreas()).first().isEqualTo("OA_PUBLICATION");
         assertThat(SurveyQuestionCodes.forInvestmentArea("CITIZEN_SCIENCE")).isEqualTo("Question100");
+    }
+
+    @Test
+    void theAnswersBundleHasTheSixtyThreeIndicatorQuestions() {
+        assertThat(SurveyQuestionCodes.ANSWERS_BUNDLE).hasSize(63).doesNotHaveDuplicates();
+
+        var expected = new HashSet<String>(SurveyQuestionCodes.byInitiativeType().values());
+        for (OpenScienceArea area : OpenScienceArea.values()) {
+            expected.add(SurveyQuestionCodes.investment(area));
+            expected.add(SurveyQuestionCodes.mandatory(SurveyQuestionCodes.initiative(area, OpenScienceArea.InitiativeKind.POLICY)));
+        }
+        expected.add(SurveyQuestionCodes.LONG_TERM_PRESERVATION);
+        expected.add(SurveyQuestionCodes.CITIZEN_SCIENCE_NEW_PROJECTS);
+
+        assertThat(SurveyQuestionCodes.ANSWERS_BUNDLE).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(SurveyQuestionCodes.ANSWERS_BUNDLE).contains("Question6", "Question6.1", "Question6.3", "Question50.1",
+            "Question89", "Question101");
+    }
+
+    @Test
+    void externalDatasetQuestionsAreNotInTheAnswersBundle() {
+        for (String code : List.of("Question1", "Question57", "Question69", "Question73", "Question77", "Question97")) {
+            assertThat(SurveyQuestionCodes.inAnswersBundle(code)).as(code).isFalse();
+        }
+        assertThat(SurveyQuestionCodes.inAnswersBundle(SurveyQuestionCodes.RESEARCHERS)).isFalse();
+        assertThat(SurveyQuestionCodes.inAnswersBundle(SurveyQuestionCodes.SOFTWARE_OPEN_SOURCE_SETS)).isFalse();
+        assertThat(SurveyQuestionCodes.inAnswersBundle("Question6.3.1")).isFalse();
+        assertThat(SurveyQuestionCodes.inAnswersBundle("Question89")).isTrue();
     }
 }

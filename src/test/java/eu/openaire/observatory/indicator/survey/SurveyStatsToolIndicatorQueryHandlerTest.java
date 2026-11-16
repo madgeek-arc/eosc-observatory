@@ -815,6 +815,168 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(paused.isPaused(2025, "Question300")).isFalse();
     }
 
+    // --- answers bundle (eosc.sb.answers) vs per-question calls ---
+
+    private static final List<String> FIXTURE_COUNTRIES = List.of("GR", "DE", "FR", "IT", "ES");
+    private static final java.util.function.IntFunction<Set<String>> FIXTURE_PAUSED =
+        year -> year == 2022 ? Set.of("Question10", "Question58", "Question56") : Set.of();
+
+    /** Every survey route over 2021-2024, with every member, so most bundled questions and both external ones are read. */
+    private static List<IndicatorExecutionPlan> bundleRegressionPlans() {
+        var range = new ResolvedTimeRange(2021, 2024, MissingPeriodHandling.NULL_FILL);
+        var byCountry = new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION);
+        var byType = new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
+        var byArea = new ResolvedDimension(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
+        var allTypes = List.of(new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
+            List.<Object>copyOf(SurveyQuestionCodes.byInitiativeType().keySet())));
+        var policyTypes = List.of(new ResolvedFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN,
+            List.<Object>copyOf(eu.openaire.observatory.indicator.model.OpenScienceArea.initiativeTypes(
+                eu.openaire.observatory.indicator.model.OpenScienceArea.InitiativeKind.POLICY))));
+        var plans = new ArrayList<IndicatorExecutionPlan>();
+        plans.add(plan(financialInvestmentDefinition(), List.of(), List.of(), range, AggregationType.SUM));
+        plans.add(plan(financialInvestmentDefinition(), List.of(), List.of(byArea), range, AggregationType.SUM));
+        plans.add(plan(financialInvestmentDefinition(), List.of(), List.of(byCountry), range, AggregationType.SUM));
+        plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType), range, AggregationType.NONE));
+        plans.add(plan(euCountryCoverageDefinition(), allTypes, List.of(byType), range, AggregationType.NONE));
+        plans.add(plan(euCountryCoverageDefinition(), allTypes, List.of(byType, byCountry), range, AggregationType.NONE));
+        plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
+        plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType, byCountry), range, AggregationType.NONE));
+        plans.add(plan(countryPolicyStatusDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
+        plans.add(plan(monitoredAreasCountDefinition(), List.of(), List.of(), range, AggregationType.NONE));
+        plans.add(plan(policyAreasCountDefinition(), List.of(), List.of(byType), range, AggregationType.NONE));
+        for (IndicatorDefinition count : List.of(longTermPreservationCountDefinition(),
+                citizenScienceNewProjectsCountDefinition(), softwareOpenSourceSetsCountDefinition())) {
+            plans.add(plan(count, List.of(), List.of(), range, AggregationType.SUM));
+            plans.add(plan(count, List.of(), List.of(byCountry), range, AggregationType.SUM));
+        }
+        return plans;
+    }
+
+    @Test
+    void theAnswersBundleGivesTheSameResultsAsPerQuestionCalls() {
+        var perQuestionRequests = new ArrayList<String>();
+        var bundleRequests = new ArrayList<String>();
+        var perQuestion = fixtureHandler(false, false, perQuestionRequests);
+        var bundled = fixtureHandler(true, false, bundleRequests);
+
+        for (IndicatorExecutionPlan plan : bundleRegressionPlans()) {
+            var expected = perQuestion.execute(plan);
+            var actual = bundled.execute(plan);
+            String label = plan.definition().code() + " grouped by " + plan.groupByCodes();
+            assertThat(actual.dimensions()).as(label).isEqualTo(expected.dimensions());
+            assertThat(actual.data()).as(label).isEqualTo(expected.data());
+            assertThat(actual.exclusions()).as(label).isEqualTo(expected.exclusions());
+            assertThat(expected.data()).as(label).isNotEmpty();
+        }
+        assertThat(bundleRequests).hasSizeLessThan(perQuestionRequests.size() / 10)
+            .allSatisfy(request -> assertThat(request).containsAnyOf("eosc.sb.answers", "eosc.sb.Question1\"", "eosc.sb.Question73\""));
+    }
+
+    @Test
+    void aStatsToolWithoutTheAnswersBundleIsReadPerQuestion() {
+        var perQuestionRequests = new ArrayList<String>();
+        var fallbackRequests = new ArrayList<String>();
+        var perQuestion = fixtureHandler(false, false, perQuestionRequests);
+        var fallback = fixtureHandler(true, true, fallbackRequests);
+        var plan = bundleRegressionPlans().get(3);
+
+        assertThat(fallback.execute(plan)).usingRecursiveComparison().ignoringFields("execution").isEqualTo(perQuestion.execute(plan));
+        assertThat(fallbackRequests).first().asString().contains("eosc.sb.answers");
+        assertThat(fallbackRequests.subList(1, fallbackRequests.size())).isEqualTo(perQuestionRequests);
+    }
+
+    /**
+     * A stats-tool serving one fixed dataset both per question ({@code eosc.sb.<question>}, by
+     * stats-tool year) and as the answers bundle, or answering the bundle with 422. The 2024
+     * survey has no answers, Question101 is missing for 2022, and some answers are null or blank.
+     */
+    private SurveyStatsToolIndicatorQueryHandler fixtureHandler(boolean bundleEnabled, boolean bundleUnavailable,
+                                                                List<String> requests) {
+        ObjectMapper mapper = new ObjectMapper();
+        WebClient.Builder builder = WebClient.builder().exchangeFunction(request -> {
+            String rawJson = URLDecoder.decode(
+                request.url().getRawQuery().substring("json=".length()), StandardCharsets.UTF_8);
+            requests.add(rawJson);
+            try {
+                var query = mapper.readTree(rawJson).path("series").get(0).path("query");
+                String name = query.path("name").asText();
+                var rows = new ArrayList<List<String>>();
+                if (name.equals("eosc.sb.answers")) {
+                    if (bundleUnavailable) {
+                        return Mono.just(ClientResponse.create(HttpStatus.UNPROCESSABLE_ENTITY).body("").build());
+                    }
+                    for (var surveyId : query.path("namedParameters").path("surveyIds")) {
+                        int year = referenceYearOf(surveyId.asText());
+                        for (var code : query.path("namedParameters").path("questions")) {
+                            for (List<String> row : fixtureRows(year, code.asText())) {
+                                rows.add(java.util.Arrays.asList(surveyId.asText(), code.asText(), row.get(0), row.get(1)));
+                            }
+                        }
+                    }
+                } else {
+                    int year = query.path("namedParameters").path("year").asInt() - 1;
+                    rows.addAll(fixtureRows(year, name.substring("eosc.sb.".length())));
+                }
+                var root = mapper.createObjectNode();
+                var datasets = root.putArray("datasets");
+                if (!rows.isEmpty()) {
+                    var result = datasets.addObject().putObject("series").putArray("result");
+                    rows.forEach(row -> {
+                        var cells = result.addObject().putArray("row");
+                        row.forEach(cells::add);
+                    });
+                }
+                return Mono.just(ClientResponse.create(HttpStatus.OK)
+                    .header("Content-Type", MediaType.APPLICATION_JSON_VALUE).body(root.toString()).build());
+            } catch (Exception e) {
+                return Mono.error(e);
+            }
+        });
+        StatsToolProperties properties = new StatsToolProperties()
+            .setEndpoint("https://survey-stats.test/stats-api/")
+            .setSurveyProfile("eosc-obs");
+        return new SurveyStatsToolIndicatorQueryHandler(
+            new SurveyStatsToolQueryBuilder(new ObjectMapper(), properties),
+            new SurveyStatsToolClient(builder, properties),
+            new PausedSurveyQuestions(FIXTURE_PAUSED), 2021, 150, bundleEnabled);
+    }
+
+    private static int referenceYearOf(String surveyId) {
+        for (int year = 2021; year <= 2030; year++) {
+            var edition = SurveyEditions.forReferenceYear(year);
+            if (edition.isPresent() && edition.get().surveyId().equals(surveyId)) {
+                return year;
+            }
+        }
+        throw new IllegalArgumentException(surveyId);
+    }
+
+    /** {@code [country, value]} rows of one question in one reference year. */
+    private static List<List<String>> fixtureRows(int year, String code) {
+        if (year == 2024 || (year == 2022 && code.equals("Question101"))) {
+            return List.of();
+        }
+        boolean numeric = code.equals("Question1") || code.equals("Question73") || code.equals("Question89")
+            || code.equals("Question101") || SurveyQuestionCodes.investmentAreas().stream()
+                .map(SurveyQuestionCodes::forInvestmentArea).anyMatch(code::equals);
+        var rows = new ArrayList<List<String>>();
+        for (String country : FIXTURE_COUNTRIES) {
+            int h = Math.floorMod(year * 31 + code.hashCode() * 7 + country.hashCode(), 7);
+            if (country.equals("ES") && h == 5) {
+                continue;
+            }
+            String value = numeric
+                ? (h == 0 ? null : String.valueOf(h * 10 + 1))
+                : switch (h % 4) {
+                    case 0, 1 -> "Yes";
+                    case 2 -> "No";
+                    default -> h == 6 ? "" : null;
+                };
+            rows.add(java.util.Arrays.asList(country, value));
+        }
+        return rows;
+    }
+
     private SurveyStatsToolIndicatorQueryHandler handlerWithPausedQuestions(
             java.util.function.IntFunction<Set<String>> paused, String responseJson) {
         return handlerWithPausedQuestions(paused, request -> responseJson);

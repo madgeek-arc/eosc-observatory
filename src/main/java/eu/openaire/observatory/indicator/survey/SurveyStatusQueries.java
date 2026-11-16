@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Survey indicators built from per-country Yes/No initiative answers: raw statuses, coverage
@@ -59,7 +60,7 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
+        SurveyQuestionSource.Scope source = questions.open(years, initiativeQuestions(types));
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
             for (String type : types) {
@@ -102,7 +103,7 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
+        SurveyQuestionSource.Scope source = questions.open(years, initiativeQuestions(types));
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
             for (String type : types) {
@@ -171,7 +172,7 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, types.size() + 1, 1);
+        SurveyQuestionSource.Scope source = questions.open(years, Stream.concat(Stream.of(SurveyQuestionCodes.RESEARCHERS), initiativeQuestions(types).stream()).toList());
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
             if (source.isPaused(year, SurveyQuestionCodes.RESEARCHERS)) {
@@ -256,7 +257,7 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 2);
+        SurveyQuestionSource.Scope source = questions.open(years, initiativeQuestions(types).stream().flatMap(code -> Stream.of(code, SurveyQuestionCodes.mandatory(code))).toList());
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
             for (String type : types) {
@@ -318,7 +319,7 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, types.size(), 1);
+        SurveyQuestionSource.Scope source = questions.open(years, initiativeQuestions(types));
         if (plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION)) {
             for (int year : years) {
                 Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
@@ -368,5 +369,9 @@ final class SurveyStatusQueries {
             });
         }
         return IndicatorResults.of(plan, plan.resultDimensions(List.of(COUNTRY_DIMENSION)), data, exclusions);
+    }
+
+    private static List<String> initiativeQuestions(List<String> types) {
+        return types.stream().map(SurveyQuestionCodes::forInitiativeType).toList();
     }
 }
