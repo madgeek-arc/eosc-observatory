@@ -549,6 +549,17 @@ class IndicatorPresetCatalogTest {
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }
 
+    @Test
+    void catalogRejectsTwoPresetsWithTheSameId() {
+        IndicatorPreset first = presetWithViewQuery(null, null);
+        IndicatorPreset second = IndicatorPreset.builder("test-1", "Other", IndicatorGroup.NATIONAL_MONITORING)
+            .views(first.views()).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(2).build();
+
+        assertThatThrownBy(() -> new IndicatorPresetCatalog(definitionCatalog, List.of(first, second)))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Duplicate preset indicator id: test-1");
+    }
+
     private void assertCatalogRejects(IndicatorPreset preset, String messagePart) {
         assertThatThrownBy(() -> new IndicatorPresetCatalog(definitionCatalog, List.of(preset)))
             .isInstanceOf(IllegalStateException.class)

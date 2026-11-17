@@ -313,7 +313,9 @@ public class IndicatorPresetCatalog {
             }
             validateViews(preset, definition);
             validateValueLabels(preset, definition);
-            byId.put(preset.id(), preset.resolvedAgainst(definition, definitionCatalog::get));
+            if (byId.putIfAbsent(preset.id(), preset.resolvedAgainst(definition, definitionCatalog::get)) != null) {
+                throw new IllegalStateException("Duplicate preset indicator id: " + preset.id());
+            }
         }
         this.presetsById = Map.copyOf(byId);
         this.ordered = byId.values().stream().sorted(DISPLAY_ORDER).toList();
