@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -113,16 +114,19 @@ final class SurveyStatusQueries {
      * Researcher coverage by a {@code *_POLICY} question's Yes answers, shaped by the plan's
      * aggregation.
      *
-     * <p>{@link AggregationType#NONE}: one boolean per country, {@code null} when the country's
-     * researcher count (survey Question1, FTE) or Yes/No answer is missing.
+     * <p>{@link AggregationType#NONE}: one boolean per country, {@code null} when it gave no Yes/No
+     * answer. The researcher count is not read.
      *
-     * <p>{@link AggregationType#WEIGHTED_SHARE_TRUE}: the share of researchers in countries answering
-     * Yes. The denominator is every country with a researcher count that year, so a country with no
-     * policy answer still counts towards it. An optional country filter narrows both sides.
+     * <p>{@link AggregationType#WEIGHTED_SHARE_TRUE}: the share of researchers (survey Question1, FTE)
+     * in countries answering Yes. The denominator is every country with a researcher count that year,
+     * so a country with no policy answer still counts towards it. A country with a Yes/No answer but
+     * no researcher count is left out of both sides and listed as a {@code PARTIAL}
+     * {@link ExclusionReason#WEIGHT_MISSING} exclusion for the year. An optional country filter
+     * narrows both sides.
      *
      * <p>Grouping by initiativeType fans out one point per policy area.
      * A paused question emits no point and is listed in the exclusions instead: a paused Question1
-     * drops the whole year, a paused policy question drops that area for the year.
+     * drops the whole year of the share, a paused policy question drops that area for the year.
      */
     IndicatorResult researcherPolicyCoverage(IndicatorExecutionPlan plan) {
         CountrySelection countries = CountrySelection.from(plan);
@@ -133,14 +137,21 @@ final class SurveyStatusQueries {
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
         List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, Stream.concat(Stream.of(SurveyQuestionCodes.RESEARCHERS), initiativeQuestions(types).stream()).toList());
+        List<String> questionCodes = perCountry
+            ? initiativeQuestions(types)
+            : Stream.concat(Stream.of(SurveyQuestionCodes.RESEARCHERS), initiativeQuestions(types).stream()).toList();
+        SurveyQuestionSource.Scope source = questions.open(years, questionCodes);
         for (int year : years) {
             Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
-            if (source.isPaused(year, SurveyQuestionCodes.RESEARCHERS)) {
-                exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));
-                continue;
+            Map<String, Long> researchers = Map.of();
+            if (!perCountry) {
+                if (source.isPaused(year, SurveyQuestionCodes.RESEARCHERS)) {
+                    exclusions.add(IndicatorExclusion.omitted(year, ExclusionReason.QUESTION_PAUSED));
+                    continue;
+                }
+                researchers = source.answers(year, SurveyQuestionCodes.RESEARCHERS, plan.definition().code()).counts();
             }
-            Map<String, Long> researchers = source.answers(year, SurveyQuestionCodes.RESEARCHERS, plan.definition().code()).counts();
+            Set<String> withoutWeight = new TreeSet<>();
             for (String type : types) {
                 if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, SurveyQuestionCodes.forInitiativeType(type))) {
                     continue;
@@ -155,13 +166,21 @@ final class SurveyStatusQueries {
                     countries.narrow(statuses).forEach((country, status) -> {
                         Map<String, Object> dimensions = new LinkedHashMap<>(typeDimensions);
                         dimensions.put(COUNTRY_DIMENSION, country);
-                        data.add(new IndicatorDataPoint(dimensions, researchers.containsKey(country) ? toBoolean(status) : null));
+                        data.add(new IndicatorDataPoint(dimensions, toBoolean(status)));
                     });
                 } else {
+                    Map<String, Long> weights = researchers;
+                    countries.narrow(statuses).forEach((country, status) -> {
+                        if (toBoolean(status) != null && weights.get(country) == null) {
+                            withoutWeight.add(country);
+                        }
+                    });
                     data.add(new IndicatorDataPoint(
                         typeDimensions, researcherShare(countries.narrow(researchers), statuses)));
                 }
             }
+            withoutWeight.forEach(country -> exclusions.add(
+                IndicatorExclusion.partial(year, ExclusionReason.WEIGHT_MISSING, COUNTRY_DIMENSION, country)));
         }
         List<String> dimensionKeys = new ArrayList<>();
         if (byType) {

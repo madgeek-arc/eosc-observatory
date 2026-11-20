@@ -591,10 +591,11 @@ public class IndicatorDefinitionCatalog {
             RESEARCHER_POLICY_COVERAGE, "Coverage of Researchers by National Open Science Policies",
             "Whether each country's researchers (survey Question1, FTE) are covered by a Yes on the "
                 + "given policy initiativeType's question. Grouped by country: one boolean per country "
-                + "(null when it gave no Yes/No answer or has no researcher count). Not grouped by "
-                + "country (WEIGHTED_SHARE_TRUE, default): the percentage of researchers in countries "
-                + "with a Yes, out of the researchers of every country with a researcher count that "
-                + "year — a country with no answer counts as not Yes. An optional country filter "
+                + "(null when it gave no Yes/No answer). Not grouped by country (WEIGHTED_SHARE_TRUE, "
+                + "default): the percentage of researchers in countries with a Yes, out of the "
+                + "researchers of every country with a researcher count that year — a country with no "
+                + "answer counts as not Yes, and one with an answer but no researcher count is left out "
+                + "and listed as a WEIGHT_MISSING exclusion. An optional country filter "
                 + "narrows the countries considered. One point per initiativeType when grouped by it; "
                 + "a real multi-year trend when a timeSeries range is requested.",
             IndicatorValueType.BOOLEAN, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.SCALAR,

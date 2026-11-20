@@ -1372,6 +1372,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         // GR + FR = 200 of 500 researchers, unlike the unweighted 2 of 3 countries.
         assertThat(result.data()).hasSize(1);
         assertThat(result.data().get(0).value()).isEqualTo(40.0);
+        assertThat(result.exclusions()).isEmpty();
         assertThat(result.metadata().valueType()).isEqualTo(IndicatorValueType.DECIMAL);
         assertThat(result.metadata().unit()).isEqualTo(UnitType.PERCENT);
         assertThat(capturedRequests).hasSize(2);
@@ -1387,6 +1388,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
+        assertThat(result.exclusions()).containsExactly(
+            IndicatorExclusion.partial(2023, ExclusionReason.WEIGHT_MISSING, IndicatorCodes.COUNTRY_DIMENSION, "FR"));
     }
 
     @Test
@@ -1412,12 +1415,13 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
+        // FR has an answer but is not requested; XX is absent from the survey.
+        assertThat(result.exclusions()).isEmpty();
     }
 
     @Test
-    void researcherPolicyCoverageGroupedByCountryReturnsTrueFalseOrNull() {
+    void researcherPolicyCoverageGroupedByCountryReturnsTheAnswerWithoutReadingResearchers() {
         var handler = handlerReturningEachInTurn(List.of(
-            "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"100\"]},{\"row\":[\"DE\",\"300\"]},{\"row\":[\"IT\",\"200\"]}]}}]}",
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]},{\"row\":[\"IT\",null]}]}}]}"));
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -1430,8 +1434,23 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(4);
         assertThat(valueFor(result, "GR")).isEqualTo(true);
         assertThat(valueFor(result, "DE")).isEqualTo(false);
-        assertThat(valueFor(result, "FR")).isNull();
+        assertThat(valueFor(result, "FR")).isEqualTo(true);
         assertThat(valueFor(result, "IT")).isNull();
+        assertThat(result.exclusions()).isEmpty();
+        assertThat(capturedRequests).noneMatch(request -> request.contains("Question1\""));
+    }
+
+    @Test
+    void researcherPolicyCoverageGroupedByCountryIgnoresAPausedResearcherQuestion() {
+        var handler = handlerWithPausedQuestions(year -> Set.of("Question1"), POLICY_GR_YES_DE_NO_FR_YES);
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+
+        assertThat(result.data()).hasSize(3);
+        assertThat(valueFor(result, "GR")).isEqualTo(true);
+        assertThat(result.exclusions()).isEmpty();
     }
 
     @Test
