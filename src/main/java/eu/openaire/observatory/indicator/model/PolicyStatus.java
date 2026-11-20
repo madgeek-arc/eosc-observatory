@@ -9,5 +9,5 @@ public final class PolicyStatus {
     public static final String MANDATORY = "Mandatory policy";
     public static final String NON_MANDATORY = "Policy but not mandatory";
     public static final String NO_POLICY = "No policy";
-    public static final String AWAITING_DATA = "Awaiting data";
+    public static final String NO_DATA = "No data";
 }

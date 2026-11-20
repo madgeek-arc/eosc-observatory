@@ -43,7 +43,6 @@ import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_INI
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_POLICY_STATUS;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_COUNT;
-import static eu.openaire.observatory.indicator.model.IndicatorCodes.EU_COUNTRY_COVERAGE;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.FINANCIAL_INVESTMENT;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.GOLD_OA_DIMENSION;
@@ -109,6 +108,17 @@ public class IndicatorDefinitionCatalog {
      */
     private static final AggregationPolicy NO_AGGREGATION_POLICY =
         new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE);
+
+    /**
+     * Per-year aggregation for a boolean held per country: grouped by country each country keeps its
+     * value, otherwise the countries collapse into the share (default) or count of true values.
+     */
+    private static final AggregationPolicy BOOLEAN_BY_COUNTRY_AGGREGATION_POLICY = new AggregationPolicy(
+        AggregationType.SHARE_TRUE,
+        Set.of(AggregationType.NONE, AggregationType.SHARE_TRUE, AggregationType.COUNT_TRUE),
+        NullHandling.EXCLUDE,
+        COUNTRY_DIMENSION
+    );
 
     private final Map<String, IndicatorDefinition> definitionsByCode;
     private final Map<String, DimensionDefinition> dimensionsByCode;
@@ -196,7 +206,7 @@ public class IndicatorDefinitionCatalog {
         return List.of(
             publicationsCount(), publicationsAccessStatusShare(), datasetsCount(), softwareCount(),
             publicationsOaLicenseStatusCount(), datasetsAccessStatusShare(),
-            financialInvestment(), countryInitiativeStatus(), euCountryCoverage(), countryPolicyStatus(),
+            financialInvestment(), countryInitiativeStatus(), countryPolicyStatus(),
             monitoredAreasCount(), policyAreasCount(), researcherPolicyCoverage(),
             longTermPreservationCount(), citizenScienceNewProjectsCount(), softwareOpenSourceSetsCount(),
             countriesWithValidatedAnswers(), stakeholderParticipatingCountriesCount()
@@ -431,39 +441,32 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Legacy ids 73/74 — "National policy"/"National monitoring on OA Publication", collapsed
-     * behind a required initiativeType filter (EQ for a single area, IN for several — fixed enum,
-     * see InitiativeTypeDimensionMemberProvider). Per-country status, always one row per
-     * answering country; grouping by initiativeType additionally fans out one row per (country,
-     * initiativeType) pair — this is how the "National Monitoring/Policies of Open Science by
-     * Countries and Areas" country x area matrix (legacy ids 68/74) is served: a flat list of
-     * triples the caller pivots into a matrix table, no dedicated matrix RenderHint needed.
-     * Supports a real multi-year trend (a timeSeries request fetches one status per country per
-     * year, like euCountryCoverage()); without one, the optional surveyYear filter picks a single
-     * year — see SurveyStatsToolIndicatorQueryHandler.queryCountryInitiativeStatus.
+     * A national initiative's Yes/No answer per country, for the initiativeType(s) given by a
+     * required EQ/IN filter. Grouped by country, each country keeps its own boolean ({@code null}
+     * when it has no Yes/No answer) — the "National monitoring" maps, yes/no cells and the country x
+     * area matrix when also grouped by initiativeType. Not grouped by country, the countries are
+     * collapsed into the share (default) or count of Yes answers — "EU Countries with Policy on …"
+     * (legacy ids 68/70/71/72), and per area when grouped by initiativeType ("Trends in National Open
+     * Science Policies/Financial-Strategy by Areas", legacy ids 59/60/69/70).
      *
-     * <p>Three-valued (YES/NO/AWAITING_DATA), not boolean: the underlying survey question is a flat
-     * Yes/No radio field with no richer status, so a country that hasn't answered is reported as
-     * AWAITING_DATA rather than silently dropped — see
-     * SurveyStatsToolIndicatorQueryHandler.fetchInitiativeStatusByCountry. This does not stretch to
-     * a 4-state Mandatory/Policy-but-not-mandatory/No-policy/Awaiting-data model for "*_POLICY"
-     * members — see countryPolicyStatus() for that.
-     *
-     * <p>Also filterable/groupable by country, narrowing (or, since every row is already
-     * per-country, redundantly re-confirming) the rows returned; absent filter means every
-     * answering-or-pending country, as before.
+     * <p>The share's denominator is every respondent to the question that year (matching
+     * observatory-ui's calculation, non-EU respondents included), so a respondent with no answer
+     * counts as not Yes; a country filter narrows it to the requested countries present in the
+     * survey. A timeSeries range gives one point per year; without one, the optional surveyYear
+     * filter picks a single year.
      */
     private static IndicatorDefinition countryInitiativeStatus() {
         return definition(
             COUNTRY_INITIATIVE_STATUS, "Country Initiative Status",
-            "Per-country adoption status (YES, NO, or AWAITING_DATA for a country that hasn't "
-                + "answered yet) of a national initiative, for the given initiativeType(s) — one "
-                + "status per (country, initiativeType) pair when grouped by initiativeType, "
-                + "otherwise a single initiativeType is required. No aggregation — always one status "
-                + "per answering-or-pending country. Optionally filterable by country to narrow the "
-                + "rows returned.",
-            IndicatorValueType.TEXT, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.ENTITY_MAP,
-            NO_AGGREGATION_POLICY,
+            "Whether each country answered Yes to the national initiative question of the given "
+                + "initiativeType(s). Grouped by country: one boolean per country (null when it gave "
+                + "no Yes/No answer), per initiativeType when also grouped by it. Not grouped by "
+                + "country: the percentage (SHARE_TRUE, default) or number (COUNT_TRUE) of countries "
+                + "answering Yes, out of every respondent to the question that year — a respondent "
+                + "with no answer counts as not Yes. An optional country filter narrows the countries "
+                + "considered. A real multi-year trend when a timeSeries range is requested.",
+            IndicatorValueType.BOOLEAN, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.ENTITY_MAP,
+            BOOLEAN_BY_COUNTRY_AGGREGATION_POLICY,
             null,
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
             TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
@@ -471,48 +474,9 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Legacy ids 68/70/71/72 — "EU Countries with Policy/Immediate-OA-Policy/Financial-Strategy/
-     * Monitoring on OA Publication", collapsed behind a required initiativeType filter (EQ for a
-     * single area, IN for several). Two views over the same per-country fact as
-     * countryInitiativeStatus() — the handler shares one data-access call between them.
-     * Aggregates over every EU respondent by default, same as before; an optional country filter
-     * narrows both numerator and denominator to just the requested country/countries instead (e.g.
-     * "is Greece covered" reduces to 0% or 100%), rather than the always-EU-wide-only behavior this
-     * indicator originally had. Also groupable by country: fans out into one 0%/100% row per
-     * country (that country's own Yes/no-answer, as a percentage) instead of one blended EU-wide
-     * value — a genuinely different, useful shape, unlike the ENTITY_MAP indicators above where
-     * country is already the mandatory row dimension regardless of groupBy.
-     *
-     * <p>Supports a real multi-year trend (a timeSeries request fetches one point per year, like
-     * financialInvestment; the surveyYear filter is optional, not required) and fans out one point
-     * per initiativeType when grouped by it — combined, this is how "Trends in National Open Science
-     * Policies/Financial-Strategy by Areas" (legacy ids 59/60/69/70) is served: one %-per-year series
-     * per area, in a single query.
-     */
-    private static IndicatorDefinition euCountryCoverage() {
-        return definition(
-            EU_COUNTRY_COVERAGE, "EU Country Coverage",
-            "Percentage of respondents with a Yes on the given initiativeType's national initiative "
-                + "question, out of all respondents to that question that year (matches "
-                + "observatory-ui's own calculation exactly, including any non-EU respondents "
-                + "present in the survey). A country with no answer to this specific question still "
-                + "counts toward the denominator, just not as a Yes. An optional country filter "
-                + "narrows both numerator and denominator to just the requested country/countries "
-                + "instead of every EU respondent; grouping by country instead returns one 0%/100% "
-                + "row per country. One point per initiativeType when grouped by it; a real "
-                + "multi-year trend when a timeSeries range is requested.",
-            IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
-            NO_AGGREGATION_POLICY,
-            new RatioPolicy(ZeroDenominatorHandling.NULL),
-            Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
-        );
-    }
-
-    /**
-     * 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"Awaiting data") counterpart to
+     * 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"No data") counterpart to
      * countryInitiativeStatus(), for the "National Policy on X" rows (legacy ids 7/15/22/28/35/42/
-     * 44/50/57/72) that ask for a Mandatory/Policy-but-not-mandatory/No-policy/Awaiting-data
+     * 44/50/57/72) that ask for a Mandatory/Policy-but-not-mandatory/No-policy/No-data
      * breakdown — unlike the original assessment (a now-deleted planning doc found only flat Yes/No
      * policy questions), every "*_POLICY" initiativeType member does carry a nested "Is this policy
      * mandatory?" sub-question, live-verified against both the 2022 and 2023 survey years — see
@@ -530,14 +494,14 @@ public class IndicatorDefinitionCatalog {
      * per-country, redundantly re-confirming) the rows returned.
      *
      * <p>Supports a real multi-year trend (a timeSeries request fetches one status per country per
-     * year, like euCountryCoverage()); without one, the optional surveyYear filter picks a single
+     * year); without one, the optional surveyYear filter picks a single
      * year.
      */
     private static IndicatorDefinition countryPolicyStatus() {
         return definition(
             COUNTRY_POLICY_STATUS, "Country Policy Status",
             "Per-country policy status (\"Mandatory policy\", \"Policy but not mandatory\", \"No "
-                + "policy\", or \"Awaiting data\" for a country that hasn't answered yet) for the "
+                + "policy\", or \"No data\" for a country that hasn't answered) for the "
                 + "given \"*_POLICY\" initiativeType. Combines that policy's base Yes/No question "
                 + "with its nested \"is this policy mandatory?\" sub-question — a country with no "
                 + "policy is \"No policy\" outright (the mandatory sub-question is skip-logic'd for "
@@ -556,8 +520,8 @@ public class IndicatorDefinitionCatalog {
      * Legacy id 66 — "National Monitoring (number of monitored areas per country)": for one
      * country, how many of every "*_MONITORING_INITIATIVE" initiativeType member did it answer Yes
      * to, out of all 12 topic areas. No initiativeType filter — the subset is fixed by this
-     * indicator's own code, unlike countryInitiativeStatus()/euCountryCoverage(). Always one row
-     * per country, same as countryInitiativeStatus() — no aggregation. Also filterable/groupable by
+     * indicator's own code, unlike countryInitiativeStatus(). Always one row
+     * per country — no aggregation. Also filterable/groupable by
      * country, narrowing (or, since every row is already per-country, redundantly re-confirming)
      * the rows returned. Supports a real multi-year trend (a timeSeries request fetches one count
      * per country per year); without one, the optional surveyYear filter picks a single year.
@@ -767,7 +731,7 @@ public class IndicatorDefinitionCatalog {
 
     /**
      * Required EQ (single area) or IN (several) filter, also GROUP-usable — used by initiativeType
-     * on countryInitiativeStatus()/euCountryCoverage(): EQ picks one area for the original
+     * on countryInitiativeStatus(): EQ picks one area for the original
      * single-area shape, IN + a groupBy fans out one point per area (the country x area matrix /
      * trend-by-area rows).
      */

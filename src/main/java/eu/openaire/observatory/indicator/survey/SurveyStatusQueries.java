@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.survey;
 
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.OpenScienceArea;
 import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.handler.RatioPercentage;
@@ -21,13 +22,11 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Survey indicators built from per-country Yes/No initiative answers: raw statuses, coverage
- * percentages and counts of areas answered Yes.
+ * Survey indicators built from per-country Yes/No initiative answers: each country's answer, the
+ * share or count of countries answering Yes, and counts of areas answered Yes.
  *
- * <p>oa.country_initiative_status and oa.eu_country_coverage are two renderings of the same
- * per-initiativeType dataset: one the raw per-country status, one a percentage. The coverage
- * denominator is that year's raw respondent count, including countries that gave no answer, not a
- * fixed EU-membership population, so despite its name it isn't filtered to EU countries.
+ * <p>The share's denominator is that year's raw respondent count, including countries that gave no
+ * answer, not a fixed EU-membership population.
  */
 final class SurveyStatusQueries {
 
@@ -41,21 +40,25 @@ final class SurveyStatusQueries {
     }
 
     /**
-     * One row per (country, initiativeType) that answered. Country grouping is always present,
-     * inherent to this indicator's meaning; initiativeType additionally fans out into its own
-     * dimension when the plan groups by it (e.g. the "National Monitoring/Policies of Open Science by
-     * Countries and Areas" country x area matrix — a flat list of (country, initiativeType, status)
-     * triples the caller pivots into a matrix, needing no dedicated matrix RenderHint). Otherwise
-     * initiativeType must resolve to exactly one value (the original single-type snapshot shape).
+     * A national initiative's Yes/No answers, per initiativeType and year, shaped by the plan's
+     * aggregation.
      *
-     * <p>Supports a real multi-year trend (one point per year, like {@link #euCountryCoverage}):
-     * a timeSeries range fetches one status per country per year; otherwise the single year comes
-     * from the surveyYear filter.
+     * <p>{@link AggregationType#NONE}: one boolean per country, {@code null} for a requested country
+     * absent from the survey or one with no Yes/No answer.
+     *
+     * <p>{@link AggregationType#SHARE_TRUE} / {@link AggregationType#COUNT_TRUE}: one percentage or
+     * count of Yes answers. Without a country filter the share's denominator is every respondent to
+     * the question, so a respondent with no answer counts as not Yes; with one it is the requested
+     * countries present in the survey, answered or not.
+     *
+     * <p>initiativeType fans out into its own dimension when the plan groups by it. A timeSeries
+     * range gives one point per year; otherwise the single year comes from the surveyYear filter.
      */
     IndicatorResult countryInitiativeStatus(IndicatorExecutionPlan plan) {
         CountrySelection countries = CountrySelection.from(plan);
         List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
         boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
+        boolean perCountry = plan.aggregation() == AggregationType.NONE;
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -68,90 +71,42 @@ final class SurveyStatusQueries {
                     continue;
                 }
                 SurveyQuestionSource.Answers fetch = source.answers(year, SurveyQuestionCodes.forInitiativeType(type), plan.definition().code());
-                countries.narrow(fetch.statuses(), InitiativeStatus.AWAITING_DATA).forEach((country, status) -> {
-                    Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
-                    dimensions.put(COUNTRY_DIMENSION, country);
-                    if (byType) {
-                        dimensions.put(INITIATIVE_TYPE_DIMENSION, type);
-                    }
-                    data.add(new IndicatorDataPoint(dimensions, status));
-                });
-            }
-        }
-        List<String> dimensionKeys = byType
-            ? List.of(COUNTRY_DIMENSION, INITIATIVE_TYPE_DIMENSION) : List.of(COUNTRY_DIMENSION);
-        return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
-    }
-
-    /**
-     * Denominator is that year's raw survey respondent count for this question (matching
-     * observatory-ui's own calculatePercentage exactly) — a country with no answer still counts
-     * toward the denominator, it's just not counted as adopting. An optional country filter narrows
-     * both numerator and denominator to just the requested country/countries (respondents outside
-     * the filter, if any); grouping by country instead returns one 0%/100% row per (scoped) country.
-     * Supports a real multi-year trend (one point per year) and — like
-     * {@link #countryInitiativeStatus} — fans out into one point per initiativeType when the plan groups
-     * by it (e.g. "Trends in National Open Science Policies by Areas": one %-per-year series per
-     * policy area, in a single query).
-     */
-    IndicatorResult euCountryCoverage(IndicatorExecutionPlan plan) {
-        CountrySelection countries = CountrySelection.from(plan);
-        List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
-        boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
-        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
-
-        List<IndicatorDataPoint> data = new ArrayList<>();
-        List<IndicatorExclusion> exclusions = new ArrayList<>();
-        List<Integer> years = SurveyPeriods.years(plan);
-        SurveyQuestionSource.Scope source = questions.open(years, initiativeQuestions(types));
-        for (int year : years) {
-            Map<String, Object> periodDimensions = SurveyPeriods.dimensions(plan, year);
-            for (String type : types) {
-                if (source.excludeIfPaused(exclusions, year, INITIATIVE_TYPE_DIMENSION, type, SurveyQuestionCodes.forInitiativeType(type))) {
-                    continue;
+                Map<String, Object> typeDimensions = new LinkedHashMap<>(periodDimensions);
+                if (byType) {
+                    typeDimensions.put(INITIATIVE_TYPE_DIMENSION, type);
                 }
-                SurveyQuestionSource.Answers fetch = source.answers(year, SurveyQuestionCodes.forInitiativeType(type), plan.definition().code());
-
-                if (byCountry) {
-                    // Per-country rows always include every requested country, but one with no
-                    // usable answer (absent from the survey response, or InitiativeStatus.AWAITING_DATA)
-                    // reports as null rather than a computed percentage — only an explicit Yes/No
-                    // answer does; a country that explicitly answered No is a real 0%.
+                if (perCountry) {
                     countries.narrow(fetch.statuses()).forEach((country, status) -> {
-                        Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
+                        Map<String, Object> dimensions = new LinkedHashMap<>(typeDimensions);
                         dimensions.put(COUNTRY_DIMENSION, country);
-                        if (byType) {
-                            dimensions.put(INITIATIVE_TYPE_DIMENSION, type);
-                        }
-                        Object value = status == null || InitiativeStatus.AWAITING_DATA.equals(status)
-                            ? null
-                            : RatioPercentage.of(InitiativeStatus.YES.equals(status) ? 1 : 0, 1);
-                        data.add(new IndicatorDataPoint(dimensions, value));
+                        data.add(new IndicatorDataPoint(dimensions, toBoolean(status)));
                     });
                 } else {
-                    // A selected country with no answer is left out of both the numerator and the
-                    // denominator rather than counted as a non-adopter.
                     List<String> selected = countries.selected(fetch.statuses());
-                    long adopted = selected.stream().filter(InitiativeStatus.YES::equals).count();
-                    long total = countries.isEmpty() ? fetch.respondents() : selected.size();
-                    Object value = RatioPercentage.of(adopted, total);
-
-                    Map<String, Object> dimensions = new LinkedHashMap<>(periodDimensions);
-                    if (byType) {
-                        dimensions.put(INITIATIVE_TYPE_DIMENSION, type);
-                    }
-                    data.add(new IndicatorDataPoint(dimensions, value));
+                    long yes = selected.stream().filter(InitiativeStatus.YES::equals).count();
+                    Object value = plan.aggregation() == AggregationType.COUNT_TRUE
+                        ? Long.valueOf(yes)
+                        : RatioPercentage.of(yes, countries.isEmpty() ? fetch.respondents() : selected.size());
+                    data.add(new IndicatorDataPoint(typeDimensions, value));
                 }
             }
         }
         List<String> dimensionKeys = new ArrayList<>();
+        if (perCountry) {
+            dimensionKeys.add(COUNTRY_DIMENSION);
+        }
         if (byType) {
             dimensionKeys.add(INITIATIVE_TYPE_DIMENSION);
         }
-        if (byCountry) {
-            dimensionKeys.add(COUNTRY_DIMENSION);
-        }
         return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);
+    }
+
+    /** {@code true}/{@code false} for a Yes/No answer, {@code null} for no answer or a country absent from the survey. */
+    private static Boolean toBoolean(String status) {
+        if (InitiativeStatus.YES.equals(status)) {
+            return Boolean.TRUE;
+        }
+        return InitiativeStatus.NO.equals(status) ? Boolean.FALSE : null;
     }
 
     /**
@@ -236,13 +191,13 @@ final class SurveyStatusQueries {
     }
 
     /**
-     * 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"Awaiting data") counterpart
+     * 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"No data") counterpart
      * to {@link #countryInitiativeStatus}, for the "<AREA>_POLICY" initiativeType members — combines two
      * survey answers per country: the base Yes/No policy question, and (only asked when the base
      * answer was Yes) a nested Yes/No "is this policy mandatory?" question at questionCode + ".1"
      * (see {@link SurveyQuestionCodes#mandatory}). A country that answered No to the base question is
      * "No policy" outright — the mandatory sub-question is skip-logic'd for them in the survey
-     * itself, so a missing answer there does not mean "Awaiting data".
+     * itself, so a missing answer there does not mean "No data".
      *
      * <p>Country grouping is always present, inherent to this indicator's meaning; initiativeType
      * additionally fans out into its own dimension when the plan groups by it (an IN filter + a
@@ -267,17 +222,17 @@ final class SurveyStatusQueries {
                 }
                 String indicatorCode = plan.definition().code();
                 Map<String, String> baseByCountry = countries.narrow(
-                    source.answers(year, questionCode, indicatorCode).statuses(), InitiativeStatus.AWAITING_DATA);
+                    source.answers(year, questionCode, indicatorCode).statuses(), InitiativeStatus.NO_DATA);
                 Map<String, String> mandatoryByCountry = source.answers(year, SurveyQuestionCodes.mandatory(questionCode), indicatorCode).statuses();
 
                 baseByCountry.forEach((country, baseStatus) -> {
                     String status = switch (baseStatus) {
                         case InitiativeStatus.NO -> PolicyStatus.NO_POLICY;
-                        case InitiativeStatus.AWAITING_DATA -> PolicyStatus.AWAITING_DATA;
-                        case InitiativeStatus.YES -> switch (mandatoryByCountry.getOrDefault(country, InitiativeStatus.AWAITING_DATA)) {
+                        case InitiativeStatus.NO_DATA -> PolicyStatus.NO_DATA;
+                        case InitiativeStatus.YES -> switch (mandatoryByCountry.getOrDefault(country, InitiativeStatus.NO_DATA)) {
                             case InitiativeStatus.YES -> PolicyStatus.MANDATORY;
                             case InitiativeStatus.NO -> PolicyStatus.NON_MANDATORY;
-                            default -> PolicyStatus.AWAITING_DATA;
+                            default -> PolicyStatus.NO_DATA;
                         };
                         default -> throw new IllegalStateException("Unexpected base policy status: " + baseStatus);
                     };

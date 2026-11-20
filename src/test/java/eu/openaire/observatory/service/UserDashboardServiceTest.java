@@ -102,7 +102,7 @@ class UserDashboardServiceTest {
         trendDefinition = new IndicatorPreset(
                 TREND_WIDGET_ID, "Trend Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
                 List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.LINE_CHART)
-                        .resolvedAgainst(trendIndicator)),
+                        .resolvedAgainst(trendIndicator, trendIndicator.aggregationPolicy().defaultAggregation())),
                 null, "indicator.trend", Map.of(), PresetValueLabels.NONE, 10);
 
         nonTrendDefinition = new IndicatorPreset(

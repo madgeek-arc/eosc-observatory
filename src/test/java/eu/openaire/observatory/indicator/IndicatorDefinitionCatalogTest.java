@@ -1,11 +1,15 @@
 package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.IndicatorValueType;
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.RenderHint;
+import eu.openaire.observatory.indicator.model.ResultShape;
+import eu.openaire.observatory.indicator.model.UnitType;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import java.util.List;
@@ -22,12 +26,12 @@ class IndicatorDefinitionCatalogTest {
     private final IndicatorDefinitionCatalog catalog = new IndicatorDefinitionCatalog();
 
     @Test
-    void containsAllEighteenRealDefinitions() {
-        assertThat(catalog.getAll()).hasSize(18);
+    void containsAllSeventeenRealDefinitions() {
+        assertThat(catalog.getAll()).hasSize(17);
         assertThat(catalog.getAll()).extracting("code").containsExactlyInAnyOrder(
             IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE, IndicatorCodes.DATASETS_COUNT,
             IndicatorCodes.SOFTWARE_COUNT, IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT, IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE,
-            IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.EU_COUNTRY_COVERAGE,
+            IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.COUNTRY_INITIATIVE_STATUS,
             IndicatorCodes.COUNTRY_POLICY_STATUS, IndicatorCodes.MONITORED_AREAS_COUNT, IndicatorCodes.POLICY_AREAS_COUNT,
             IndicatorCodes.RESEARCHER_POLICY_COVERAGE,
             IndicatorCodes.LONG_TERM_PRESERVATION_COUNT, IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT,
@@ -38,16 +42,46 @@ class IndicatorDefinitionCatalogTest {
 
     @Test
     void nonNumericAndNonTimeSeriesIndicatorsHaveNoSeriesAggregations() {
-        for (String code : List.of(IndicatorCodes.COUNTRY_POLICY_STATUS, IndicatorCodes.COUNTRY_INITIATIVE_STATUS,
+        for (String code : List.of(IndicatorCodes.COUNTRY_POLICY_STATUS,
                 IndicatorCodes.COUNTRIES_WITH_VALIDATED_ANSWERS, IndicatorCodes.STAKEHOLDER_PARTICIPATING_COUNTRIES_COUNT)) {
             assertThat(catalog.get(code).seriesAggregations()).as(code).isEmpty();
+        }
+        assertThat(catalog.get(IndicatorCodes.COUNTRY_INITIATIVE_STATUS).seriesAggregations(AggregationType.NONE)).isEmpty();
+    }
+
+    @Test
+    void countryInitiativeStatusIsABooleanPerCountryAndAPercentageAcrossCountries() {
+        var definition = catalog.get(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
+
+        assertThat(definition.resultShape(AggregationType.NONE))
+            .isEqualTo(new ResultShape(IndicatorValueType.BOOLEAN, UnitType.NONE, IndicatorFormat.YES_NO));
+        assertThat(definition.resultShape(AggregationType.SHARE_TRUE))
+            .isEqualTo(new ResultShape(IndicatorValueType.DECIMAL, UnitType.PERCENT, IndicatorFormat.PERCENTAGE));
+        assertThat(definition.resultShape(AggregationType.COUNT_TRUE))
+            .isEqualTo(new ResultShape(IndicatorValueType.INTEGER, UnitType.COUNT, IndicatorFormat.NUMBER));
+        assertThat(definition.defaultAggregation(List.of(IndicatorCodes.COUNTRY_DIMENSION))).isEqualTo(AggregationType.NONE);
+        assertThat(definition.defaultAggregation(List.of(IndicatorCodes.INITIATIVE_TYPE_DIMENSION))).isEqualTo(AggregationType.SHARE_TRUE);
+        assertThat(definition.seriesAggregations(AggregationType.SHARE_TRUE)).containsExactly(
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
+            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
+            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+    }
+
+    @Test
+    void onlyBooleansCollapsedAcrossADimensionAllowTheBooleanAggregations() {
+        for (var definition : catalog.getAll()) {
+            var allowed = definition.aggregationPolicy().allowedAggregations();
+            boolean booleanAggregations = allowed.contains(AggregationType.SHARE_TRUE) || allowed.contains(AggregationType.COUNT_TRUE);
+            boolean collapsedBoolean = definition.valueType() == IndicatorValueType.BOOLEAN
+                && definition.aggregationPolicy().collapsedDimension() != null;
+            assertThat(booleanAggregations).as(definition.code()).isEqualTo(collapsedBoolean);
         }
     }
 
     @Test
     void percentagesHaveNoSumAndNoRelativeChange() {
         for (var definition : catalog.getAll()) {
-            if (definition.format() == IndicatorFormat.PERCENTAGE) {
+            if (definition.resultShape(definition.aggregationPolicy().defaultAggregation()).format() == IndicatorFormat.PERCENTAGE) {
                 assertThat(definition.seriesAggregations()).as(definition.code())
                     .contains(SeriesAggregationType.AVG, SeriesAggregationType.CHANGE)
                     .doesNotContain(SeriesAggregationType.SUM, SeriesAggregationType.RELATIVE_CHANGE, SeriesAggregationType.CAGR);
@@ -162,28 +196,6 @@ class IndicatorDefinitionCatalogTest {
             .extracting("requiredFilter")
             .containsExactly(false);
         assertThat(catalog.get(IndicatorCodes.COUNTRY_INITIATIVE_STATUS).timePolicy().supported()).isTrue();
-    }
-
-    @Test
-    void euCountryCoverageRequiresInitiativeTypeFilterWithOptionalSurveyYearFilter() {
-        var definition = catalog.get(IndicatorCodes.EU_COUNTRY_COVERAGE);
-        assertThat(definition.dimensionBindings()).extracting("dimensionCode")
-            .containsExactlyInAnyOrder(
-                IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.SURVEY_YEAR_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION
-            );
-        assertThat(definition.dimensionBindings())
-            .filteredOn(binding -> binding.dimensionCode().equals(IndicatorCodes.INITIATIVE_TYPE_DIMENSION))
-            .extracting("requiredFilter")
-            .containsExactly(true);
-        assertThat(definition.dimensionBindings())
-            .filteredOn(binding -> binding.dimensionCode().equals(IndicatorCodes.INITIATIVE_TYPE_DIMENSION))
-            .extracting("usages")
-            .containsExactly(Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP));
-        assertThat(definition.dimensionBindings())
-            .filteredOn(binding -> binding.dimensionCode().equals(IndicatorCodes.SURVEY_YEAR_DIMENSION))
-            .extracting("requiredFilter")
-            .containsExactly(false);
-        assertThat(definition.timePolicy().supported()).isTrue();
     }
 
     @Test
@@ -369,11 +381,11 @@ class IndicatorDefinitionCatalogTest {
     }
 
     @Test
-    void sixteenDefinitionsSupportTimeSeries() {
+    void fifteenDefinitionsSupportTimeSeries() {
         Set<String> timeSeriesCapable = Set.of(
             IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE, IndicatorCodes.DATASETS_COUNT,
             IndicatorCodes.SOFTWARE_COUNT, IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT, IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE,
-            IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.EU_COUNTRY_COVERAGE, IndicatorCodes.LONG_TERM_PRESERVATION_COUNT,
+            IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.LONG_TERM_PRESERVATION_COUNT,
             IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT, IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT,
             IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.COUNTRY_POLICY_STATUS,
             IndicatorCodes.MONITORED_AREAS_COUNT, IndicatorCodes.POLICY_AREAS_COUNT,
@@ -382,7 +394,7 @@ class IndicatorDefinitionCatalogTest {
 
         assertThat(catalog.getAll())
             .filteredOn(definition -> timeSeriesCapable.contains(definition.code()))
-            .hasSize(16)
+            .hasSize(15)
             .allMatch(definition -> definition.timePolicy().supported());
 
         assertThat(catalog.getAll())

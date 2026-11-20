@@ -134,9 +134,8 @@ class IndicatorPresetSerializationTest {
     void presetValueLabelsSerializeOnlyWhenTheyArePresent() {
         JsonNode oa8 = objectMapper.valueToTree(catalog.get("oa-8"));
         assertThat(oa8.has("labels")).as("the PresetValueLabels wrapper never leaks to the wire").isFalse();
-        assertThat(oa8.get("valueLabels").get("YES").asText()).isEqualTo("Has national monitoring");
-        assertThat(oa8.get("valueLabels").get("NO").asText()).isEqualTo("Does not have national monitoring");
-        assertThat(oa8.get("valueLabels").get("AWAITING_DATA").asText()).isEqualTo("N/A");
+        assertThat(oa8.get("valueLabels").get("true").asText()).isEqualTo("Has national monitoring");
+        assertThat(oa8.get("valueLabels").get("false").asText()).isEqualTo("Does not have national monitoring");
         assertThat(oa8.get("missingValueLabel").asText()).isEqualTo("N/A");
 
         JsonNode oa1 = objectMapper.valueToTree(catalog.get("oa-1"));

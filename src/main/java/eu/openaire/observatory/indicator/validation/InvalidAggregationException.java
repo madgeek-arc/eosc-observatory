@@ -9,4 +9,8 @@ public class InvalidAggregationException extends IndicatorValidationException {
     public InvalidAggregationException(String code, AggregationType aggregation) {
         super("Aggregation " + aggregation + " not allowed for indicator " + code);
     }
+
+    public InvalidAggregationException(String code, AggregationType aggregation, String reason) {
+        super("Aggregation " + aggregation + " not allowed for indicator " + code + ": " + reason);
+    }
 }

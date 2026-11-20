@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.survey;
 
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.handler.IndicatorResults;
 import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
@@ -17,7 +18,7 @@ import java.util.Set;
 
 /**
  * Benchmark-only, in-process (no external HTTP call) equivalent of {@link SurveyStatsToolIndicatorQueryHandler}'s
- * {@code oa.country_initiative_status}/{@code oa.eu_country_coverage} logic, reading the same
+ * {@code oa.country_initiative_status} logic (per-country booleans, or the share of Yes answers), reading the same
  * {@code survey_answer} data straight from this app's own registry via {@link SurveyService}
  * instead of a remote survey-stats-tool named query. Lives in test sources, so it is never a
  * Spring bean and serves no live traffic.
@@ -51,15 +52,16 @@ public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHand
 
     @Override
     public Set<String> supportedIndicatorKeys() {
-        return Set.of(IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.EU_COUNTRY_COVERAGE);
+        return Set.of(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
     }
 
     @Override
     public IndicatorResult execute(IndicatorExecutionPlan plan) {
         String providerIndicatorKey = plan.definition().executionBinding().providerIndicatorKey();
         return switch (providerIndicatorKey) {
-            case IndicatorCodes.COUNTRY_INITIATIVE_STATUS -> queryCountryInitiativeStatus(plan);
-            case IndicatorCodes.EU_COUNTRY_COVERAGE -> queryEuCountryCoverage(plan);
+            case IndicatorCodes.COUNTRY_INITIATIVE_STATUS -> plan.aggregation() == AggregationType.NONE
+                ? queryCountryInitiativeStatus(plan)
+                : queryYesShare(plan);
             default -> throw new IllegalStateException(
                 "LocalSurveyStatsIndicatorQueryHandler has no logic for providerIndicatorKey: " + providerIndicatorKey);
         };
@@ -69,11 +71,14 @@ public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHand
         String questionCode = questionCodeForInitiativeType(plan.requiredFilterValue(INITIATIVE_TYPE_DIMENSION));
         InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(resolveYear(plan), questionCode);
 
-        List<IndicatorDataPoint> data = byCountryDataPoints(fetch.byCountry());
+        Map<String, Boolean> answerByCountry = new LinkedHashMap<>();
+        fetch.byCountry().forEach((country, status) -> answerByCountry.put(country,
+            InitiativeStatus.YES.equals(status) ? Boolean.TRUE : InitiativeStatus.NO.equals(status) ? Boolean.FALSE : null));
+        List<IndicatorDataPoint> data = byCountryDataPoints(answerByCountry);
         return IndicatorResults.of(plan, plan.resultDimensions(List.of(COUNTRY_DIMENSION)), data);
     }
 
-    private IndicatorResult queryEuCountryCoverage(IndicatorExecutionPlan plan) {
+    private IndicatorResult queryYesShare(IndicatorExecutionPlan plan) {
         String questionCode = questionCodeForInitiativeType(plan.requiredFilterValue(INITIATIVE_TYPE_DIMENSION));
         InitiativeStatusFetch fetch = fetchInitiativeStatusByCountry(resolveYear(plan), questionCode);
 
@@ -86,7 +91,7 @@ public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHand
 
     /**
      * Fetches the raw per-country Yes/No/no-answer rows locally, once; shared by both query
-     * methods. Non-respondent countries are reported as AWAITING_DATA rather than dropped, matching
+     * methods. Non-respondent countries are reported as NO_DATA rather than dropped, matching
      * SurveyStatsToolIndicatorQueryHandler's own 3-state behavior.
      */
     private InitiativeStatusFetch fetchInitiativeStatusByCountry(int year, String questionCode) {
@@ -98,7 +103,7 @@ public class LocalSurveyStatsIndicatorQueryHandler implements IndicatorQueryHand
         for (List<String> row : rows) {
             String country = row.get(0);
             String rawValue = row.size() > 1 ? row.get(1) : null;
-            byCountry.put(country, isNoAnswer(rawValue) ? InitiativeStatus.AWAITING_DATA : switch (rawValue) {
+            byCountry.put(country, isNoAnswer(rawValue) ? InitiativeStatus.NO_DATA : switch (rawValue) {
                 case "Yes" -> InitiativeStatus.YES;
                 case "No" -> InitiativeStatus.NO;
                 default -> throw new SurveyStatsToolQueryException(

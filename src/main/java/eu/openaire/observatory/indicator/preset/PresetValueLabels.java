@@ -4,9 +4,9 @@ import java.util.Map;
 
 /**
  * The display strings a preset's query results carry, so the UI can use the values straight as
- * chart legend labels. {@code values} maps a raw data-point value to its label (a status code like
- * {@code "AWAITING_DATA"} to {@code "N/A"}); {@code missingValue} is the label a gap-filled
- * {@code null} year renders as. Applied to the {@code POST /indicators/presets/{id}/query} response
+ * chart legend labels. {@code values} maps a raw data-point value, as text, to its label (a boolean
+ * by {@code "true"}/{@code "false"}, a category by its own value); {@code missingValue} is the label
+ * a {@code null} value renders as. Applied to the {@code POST /indicators/presets/{id}/query} response
  * by {@link PresetValueLabeler}; the generic {@code POST /indicators/query} endpoint is untouched.
  *
  * <p>Authored via {@link IndicatorPreset#withValueLabels(PresetValueLabels)}; {@link #NONE} for

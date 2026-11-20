@@ -55,7 +55,7 @@ public record IndicatorPreset(
     String label,
     IndicatorGroup group,
     List<PresetView> views, // renderings that make sense for this preset; UI picks by the actor's filter state
-    IndicatorFormat format, // resolved from the linked IndicatorDefinition by IndicatorPresetCatalog
+    IndicatorFormat format, // the ALL_COUNTRIES/SINGLE_YEAR view's, resolved by IndicatorPresetCatalog
     String indicatorCode, // must resolve in IndicatorDefinitionCatalog
     Map<String, List<String>> presetFilters, // dimensionCode -> values; empty when none needed
     @JsonIgnore PresetValueLabels labels, // legend labels for this preset's raw values; serialized flat, see valueLabels()/missingValueLabel()
@@ -80,19 +80,35 @@ public record IndicatorPreset(
     }
 
     /**
-     * A copy with {@code format} filled from {@code definition} (the preset's own indicator) and every
-     * view resolved against the indicator it queries, looked up through {@code definitions}. Called
-     * once, at catalog construction.
+     * A copy with every view resolved against the indicator it queries (looked up through
+     * {@code definitions}) and the aggregation its cell runs, and {@code format} taken from the
+     * ALL_COUNTRIES/SINGLE_YEAR view that runs the preset's own query, falling back to
+     * {@code definition}'s (the preset's own indicator) when there is none. Called once, at catalog
+     * construction.
      */
     public IndicatorPreset resolvedAgainst(
             IndicatorDefinition definition, Function<String, IndicatorDefinition> definitions) {
         List<PresetView> resolvedViews = views.stream()
-            .map(view -> view.resolvedAgainst(view.viewQuery() != null
-                ? definitions.apply(view.viewQuery().indicatorCode())
-                : definition))
+            .map(view -> {
+                IndicatorDefinition queried = view.viewQuery() != null
+                    ? definitions.apply(view.viewQuery().indicatorCode())
+                    : definition;
+                List<String> groupBy = view.viewQuery() != null
+                    ? view.viewQuery().groupBy()
+                    : groupByFor(queried, view,
+                        view.countryScope() != null ? view.countryScope() : CountryScope.ALL_COUNTRIES);
+                return view.resolvedAgainst(queried, queried.defaultAggregation(groupBy));
+            })
             .toList();
+        IndicatorFormat resolvedFormat = resolvedViews.stream()
+            .filter(view -> view.viewQuery() == null
+                && view.countryScope() != CountryScope.SELECTED_COUNTRIES
+                && view.timeScope() != TimeScope.TIME_RANGE)
+            .map(PresetView::format)
+            .findFirst()
+            .orElse(definition.format());
         return new IndicatorPreset(
-            id, label, group, resolvedViews, definition.format(),
+            id, label, group, resolvedViews, resolvedFormat,
             indicatorCode, presetFilters, labels, order);
     }
 
@@ -253,7 +269,7 @@ public record IndicatorPreset(
                 List.of(), null, resolvedSeriesAggregations), viewQuery.indicatorCode(), viewQuery.presetFilters());
         }
         return toIndicatorQuery(new IndicatorQuery(
-            indicatorCode, null, filters, groupByFor(indicator, matched, countries), timeSeries, null,
+            indicatorCode, null, filters, groupByFor(indicator, matched, countryScopeOf(countries)), timeSeries, null,
             List.of(), null, resolvedSeriesAggregations));
     }
 
@@ -279,9 +295,11 @@ public record IndicatorPreset(
         return matched != null && matched.viewQuery() != null ? matched.viewQuery().indicatorCode() : indicatorCode;
     }
 
-    private List<String> groupByFor(IndicatorDefinition indicator, PresetView matched, List<String> countries) {
-        CountryScope countryScope = (countries == null || countries.isEmpty())
-            ? CountryScope.ALL_COUNTRIES : CountryScope.SELECTED_COUNTRIES;
+    private static CountryScope countryScopeOf(List<String> countries) {
+        return countries == null || countries.isEmpty() ? CountryScope.ALL_COUNTRIES : CountryScope.SELECTED_COUNTRIES;
+    }
+
+    private static List<String> groupByFor(IndicatorDefinition indicator, PresetView matched, CountryScope countryScope) {
         if (matched == null) {
             return List.of();
         }

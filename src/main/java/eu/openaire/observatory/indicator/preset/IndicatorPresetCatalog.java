@@ -7,7 +7,6 @@ import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
-import eu.openaire.observatory.indicator.model.InitiativeStatus;
 import eu.openaire.observatory.indicator.model.PresetView;
 import eu.openaire.observatory.indicator.model.RenderStyle;
 import eu.openaire.observatory.indicator.model.RenderStyleOption;
@@ -31,7 +30,6 @@ import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_INI
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_POLICY_STATUS;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_COUNT;
-import static eu.openaire.observatory.indicator.model.IndicatorCodes.EU_COUNTRY_COVERAGE;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.FINANCIAL_INVESTMENT;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.INVESTMENT_AREA_DIMENSION;
@@ -102,19 +100,18 @@ public class IndicatorPresetCatalog {
         new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.YES_NO),
         new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.YES_NO_TIMELINE));
 
-    /** The display label a gap-filled (null) year, or a country that hasn't answered yet, renders as. */
+    /** The display label a gap-filled (null) year, or a country with no answer, renders as. */
     private static final String NOT_AVAILABLE = "N/A";
 
     /**
      * Legend labels for the per-topic "National Monitoring on &lt;topic&gt;" presets
-     * ({@code oa.country_initiative_status}): the raw {@link InitiativeStatus} values render as
-     * {@code "Has national monitoring"}/{@code "Does not have national monitoring"}/{@value #NOT_AVAILABLE}.
-     * Values it does not list pass through unchanged.
+     * ({@code oa.country_initiative_status} grouped by country): {@code true}/{@code false} render as
+     * {@code "Has national monitoring"}/{@code "Does not have national monitoring"}; a country with
+     * no answer is {@code null}, labelled by the preset's missing-value label.
      */
     private static final Map<String, String> MONITORING_STATUS_LABELS = Map.of(
-        InitiativeStatus.YES, "Has national monitoring",
-        InitiativeStatus.NO, "Does not have national monitoring",
-        InitiativeStatus.AWAITING_DATA, NOT_AVAILABLE);
+        Boolean.TRUE.toString(), "Has national monitoring",
+        Boolean.FALSE.toString(), "Does not have national monitoring");
 
     /**
      * Full-width "distribution of &lt;category&gt; by output/document type" views, shared by the
@@ -186,11 +183,11 @@ public class IndicatorPresetCatalog {
     /**
      * "Number of monitored/policy areas per country" views ({@code nm-2}, {@code osp-3}). The
      * EU/single-year {@link RenderStyle#COUNT_BY_AREA_WITH_AVERAGE} cell runs its own
-     * {@link ViewQuery} over {@code oa.country_initiative_status}, returning the
-     * {@code YES}/{@code NO}/{@code AWAITING_DATA} status of every country for each of {@code areaTypes}
-     * (the preset's {@code initiativeType} members); the other cells stay per-country counts.
+     * {@link ViewQuery} over {@code oa.country_initiative_status}, returning every country's
+     * {@code true}/{@code false}/{@code null} answer for each of {@code areaTypes} (the preset's
+     * {@code initiativeType} members); the other cells stay per-country counts.
      *
-     * <p>That cell's payload is a status matrix, not counts, and its values are text although the
+     * <p>That cell's payload is a yes/no matrix, not counts, and its values are booleans although the
      * preset's own indicator is numeric (so the preset-level {@code format} does not describe it).
      * Both the per-area counts (Yes per column) and the per-country counts (Yes per row, e.g. for
      * threshold statistics) are derived from it by the caller.
@@ -458,18 +455,18 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("oa-1", "OA Publication in Europe (OA vs Closed)", OPEN_ACCESS_PUBLICATIONS)
                 .views(MAGNITUDE_VIEWS).indicatorCode(PUBLICATIONS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
             IndicatorPreset.builder("oa-2", "EU Countries with Policy on OA Publication", OPEN_ACCESS_PUBLICATIONS)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OA_PUBLICATION_POLICY")).order(20).build(),
             IndicatorPreset.builder("oa-3", "Financial investments in OA Publication", OPEN_ACCESS_PUBLICATIONS)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("OA_PUBLICATION")).order(30).build(),
             IndicatorPreset.builder("oa-4", "EU countries with Policy on Immediate OA Publications", OPEN_ACCESS_PUBLICATIONS)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("IMMEDIATE_OA_POLICY")).order(40).build(),
             IndicatorPreset.builder("oa-5", "EU Countries with Financial Strategy on OA Publication", OPEN_ACCESS_PUBLICATIONS)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OA_PUBLICATION_FINANCIAL_STRATEGY")).order(50).build(),
             IndicatorPreset.builder("oa-6", "EU Countries with National OA Publication Monitoring Initiatives", OPEN_ACCESS_PUBLICATIONS)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OA_PUBLICATION_MONITORING_INITIATIVE")).order(60).build(),
             nationalPolicyPreset("oa-7", "National Policy on Open Access Publications", OPEN_ACCESS_PUBLICATIONS,
                 "OA_PUBLICATION_POLICY").order(70).build(),
@@ -483,15 +480,15 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("od-1", "Open Data in Europe (Open vs Closed)", OPEN_DATA)
                 .views(MAGNITUDE_VIEWS).indicatorCode(DATASETS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
             IndicatorPreset.builder("od-2", "EU Countries with Policy on Open Data", OPEN_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OPEN_DATA_POLICY")).order(20).build(),
             IndicatorPreset.builder("od-3", "Financial investments in Open Data", OPEN_DATA)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("OPEN_DATA")).order(30).build(),
             IndicatorPreset.builder("od-4", "EU Countries with Financial Strategy on Open Data", OPEN_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OPEN_DATA_FINANCIAL_STRATEGY")).order(40).build(),
             IndicatorPreset.builder("od-5", "EU Countries with National Open Data Monitoring Initiatives", OPEN_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OPEN_DATA_MONITORING_INITIATIVE")).order(50).build(),
             nationalPolicyPreset("od-6", "National Policy on Open Data", OPEN_DATA, "OPEN_DATA_POLICY").order(60).build(),
             nationalMonitoringPreset("od-7", "National Monitoring on Open Data", OPEN_DATA,
@@ -502,15 +499,15 @@ public class IndicatorPresetCatalog {
 
             // ---- FAIR Data (inventory rows 19-24) -----------------------------------------------------
             IndicatorPreset.builder("fair-1", "EU Countries with Policy on FAIR Data", FAIR_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("FAIR_DATA_POLICY")).order(10).build(),
             IndicatorPreset.builder("fair-2", "Financial investments in FAIR Data", FAIR_DATA)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("FAIR_DATA")).order(20).build(),
             IndicatorPreset.builder("fair-3", "EU Countries with Financial Strategy on FAIR Data", FAIR_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("FAIR_DATA_FINANCIAL_STRATEGY")).order(30).build(),
             IndicatorPreset.builder("fair-4", "EU Countries with National FAIR Data Monitoring Initiatives", FAIR_DATA)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("FAIR_DATA_MONITORING_INITIATIVE")).order(40).build(),
             nationalPolicyPreset("fair-5", "National Policy on FAIR Data", FAIR_DATA, "FAIR_DATA_POLICY").order(50).build(),
             nationalMonitoringPreset("fair-6", "National Monitoring on FAIR Data", FAIR_DATA,
@@ -518,15 +515,15 @@ public class IndicatorPresetCatalog {
 
             // ---- Data Management (inventory rows 25-30) ---------------------------------------------
             IndicatorPreset.builder("dm-1", "EU Countries with Policy on Data Management", DATA_MANAGEMENT)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("DATA_MANAGEMENT_POLICY")).order(10).build(),
             IndicatorPreset.builder("dm-2", "Financial investments in Data Management", DATA_MANAGEMENT)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("DATA_MANAGEMENT")).order(20).build(),
             IndicatorPreset.builder("dm-3", "EU Countries with Financial Strategy on Data Management", DATA_MANAGEMENT)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("DATA_MANAGEMENT_FINANCIAL_STRATEGY")).order(30).build(),
             IndicatorPreset.builder("dm-4", "EU Countries with National Data Management Monitoring Initiatives", DATA_MANAGEMENT)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("DATA_MANAGEMENT_MONITORING_INITIATIVE")).order(40).build(),
             nationalPolicyPreset("dm-5", "National Policy on Data Management", DATA_MANAGEMENT, "DATA_MANAGEMENT_POLICY").order(50).build(),
             nationalMonitoringPreset("dm-6", "National Monitoring on Data Management", DATA_MANAGEMENT,
@@ -536,15 +533,15 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("cs-1", "New Citizen Science projects in EU Countries", CITIZEN_SCIENCE)
                 .views(OUTPUT_COUNT_VIEWS_MAP_FULL_WIDTH).indicatorCode(CITIZEN_SCIENCE_NEW_PROJECTS_COUNT).order(10).build(),
             IndicatorPreset.builder("cs-2", "EU Countries with Policy on Citizen Science", CITIZEN_SCIENCE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("CITIZEN_SCIENCE_POLICY")).order(20).build(),
             IndicatorPreset.builder("cs-3", "Financial investments in Citizen Science", CITIZEN_SCIENCE)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("CITIZEN_SCIENCE")).order(30).build(),
             IndicatorPreset.builder("cs-4", "EU Countries with Financial Strategy on Citizen Science", CITIZEN_SCIENCE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("CITIZEN_SCIENCE_FINANCIAL_STRATEGY")).order(40).build(),
             IndicatorPreset.builder("cs-5", "EU Countries with Citizen Science Monitoring Initiatives", CITIZEN_SCIENCE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("CITIZEN_SCIENCE_MONITORING_INITIATIVE")).order(50).build(),
             nationalPolicyPreset("cs-6", "National Policy on Citizen Science", CITIZEN_SCIENCE, "CITIZEN_SCIENCE_POLICY").order(60).build(),
             nationalMonitoringPreset("cs-7", "National Monitoring on Citizen Science", CITIZEN_SCIENCE,
@@ -555,15 +552,15 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("repo-1", "Repositories offering long-term preservation in EU Countries", REPOSITORIES)
                 .views(MAGNITUDE_VIEWS).indicatorCode(LONG_TERM_PRESERVATION_COUNT).order(10).build(),
             IndicatorPreset.builder("repo-2", "EU Countries with Policy on Connecting Repositories to EOSC", REPOSITORIES)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("REPOSITORIES_CONNECT_POLICY")).order(20).build(),
             IndicatorPreset.builder("repo-3", "Financial investments in connecting repositories to EOSC", REPOSITORIES)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("REPOSITORIES_CONNECT")).order(30).build(),
             IndicatorPreset.builder("repo-4", "EU Countries with Financial Strategy on Connecting Repositories to EOSC", REPOSITORIES)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("REPOSITORIES_CONNECT_FINANCIAL_STRATEGY")).order(40).build(),
             IndicatorPreset.builder("repo-5", "EU Countries with Monitoring Initiatives on Connecting Repositories to EOSC", REPOSITORIES)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("REPOSITORIES_CONNECT_MONITORING_INITIATIVE")).order(50).build(),
             nationalPolicyPreset("repo-6", "National Policy on Connecting Repositories to EOSC", REPOSITORIES,
                 "REPOSITORIES_CONNECT_POLICY").order(60).build(),
@@ -576,15 +573,15 @@ public class IndicatorPresetCatalog {
 
             // ---- Open Science Training (inventory rows 47-52) ----------------------------------------
             IndicatorPreset.builder("train-1", "EU Countries with Policy on skills/training for Open Science", OPEN_SCIENCE_TRAINING)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("TRAINING_POLICY")).order(10).build(),
             IndicatorPreset.builder("train-2", "Financial investments in skills/training for Open Science", OPEN_SCIENCE_TRAINING)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("TRAINING")).order(20).build(),
             IndicatorPreset.builder("train-3", "EU Countries with Financial Strategy on skills/training in Open Science", OPEN_SCIENCE_TRAINING)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("TRAINING_FINANCIAL_STRATEGY")).order(30).build(),
             IndicatorPreset.builder("train-4", "EU Countries with Monitoring Initiatives on skills/training in Open Science", OPEN_SCIENCE_TRAINING)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("TRAINING_MONITORING_INITIATIVE")).order(40).build(),
             nationalPolicyPreset("train-5", "National Policy on Skills/Training in Open Science", OPEN_SCIENCE_TRAINING,
                 "TRAINING_POLICY").order(50).build(),
@@ -595,15 +592,15 @@ public class IndicatorPresetCatalog {
             IndicatorPreset.builder("sw-1", "Open Software sets published in EU Countries", OPEN_SOFTWARE)
                 .views(OUTPUT_COUNT_VIEWS_MAP_FULL_WIDTH).indicatorCode(SOFTWARE_OPEN_SOURCE_SETS_COUNT).order(10).build(),
             IndicatorPreset.builder("sw-2", "EU Countries with Policy on Open Software", OPEN_SOFTWARE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("SOFTWARE_POLICY")).order(20).build(),
             IndicatorPreset.builder("sw-3", "Financial investments in Open Software", OPEN_SOFTWARE)
                 .views(MAGNITUDE_VIEWS).indicatorCode(FINANCIAL_INVESTMENT).presetFilters(investmentArea("SOFTWARE")).order(30).build(),
             IndicatorPreset.builder("sw-4", "EU Countries with Financial Strategy on Open Software", OPEN_SOFTWARE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("SOFTWARE_FINANCIAL_STRATEGY")).order(40).build(),
             IndicatorPreset.builder("sw-5", "EU Countries with Monitoring Initiatives on Open Software", OPEN_SOFTWARE)
-                .views(EU_COVERAGE_VIEWS).indicatorCode(EU_COUNTRY_COVERAGE)
+                .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("SOFTWARE_MONITORING_INITIATIVE")).order(50).build(),
             nationalPolicyPreset("sw-6", "National Policy on Open Source Software", OPEN_SOFTWARE, "SOFTWARE_POLICY").order(60).build(),
             nationalMonitoringPreset("sw-7", "National Monitoring on Open Source Software", OPEN_SOFTWARE,
@@ -617,7 +614,7 @@ public class IndicatorPresetCatalog {
                 .views(investmentByAreaViews()).indicatorCode(FINANCIAL_INVESTMENT).fullWidth().order(20).build(),
 
             // ---- Open Science Trends (inventory rows 60-63) ----------------------------------------
-            // The "… by Areas" rows are eu_country_coverage pinned to every topic's *_POLICY /
+            // The "… by Areas" rows are country_initiative_status pinned to every topic's *_POLICY /
             // *_FINANCIAL_STRATEGY member (an IN filter); the initiativeType selector on each view
             // makes the preset-query endpoint group by initiativeType, so one series comes back per area.
             // The SELECTED_COUNTRIES/TIME_RANGE cell offers 3 renderings of the same
@@ -625,10 +622,10 @@ public class IndicatorPresetCatalog {
             // IndicatorPreset.groupByFor, which derives groupBy from the cell/selector alone.
             IndicatorPreset.builder("ost-1", "Trends in National Open Science Policies by Areas", OPEN_SCIENCE_TRENDS)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
-                .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(10).build(),
+                .indicatorCode(COUNTRY_INITIATIVE_STATUS).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(10).build(),
             IndicatorPreset.builder("ost-2", "Trends in Financial Strategy on EOSC and Open Science by Areas", OPEN_SCIENCE_TRENDS)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
-                .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(FINANCIAL_STRATEGY_AREA_TYPES)).fullWidth().order(20).build(),
+                .indicatorCode(COUNTRY_INITIATIVE_STATUS).presetFilters(initiativeTypes(FINANCIAL_STRATEGY_AREA_TYPES)).fullWidth().order(20).build(),
             // ost-3/ost-4 back on publications.count / datasets.count (the *_access_status_share
             // indicators can't fan out per access type — accessStatus is a required filter-only
             // binding there). Every view carries a selector: oaLicenseStatus for publications (OA
@@ -641,26 +638,22 @@ public class IndicatorPresetCatalog {
             // ---- National Monitoring (inventory rows 66-69, merged into 2 presets) ---------------
             IndicatorPreset.builder("nm-1", "National Monitoring of Open Science by Areas", NATIONAL_MONITORING)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES_WITHOUT_COVERAGE_TREND))
-                .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(MONITORING_AREA_TYPES)).fullWidth().order(10).build(),
+                .indicatorCode(COUNTRY_INITIATIVE_STATUS).presetFilters(initiativeTypes(MONITORING_AREA_TYPES)).fullWidth().order(10).build(),
             IndicatorPreset.builder("nm-2", "National Monitoring (number of monitored areas per country)", NATIONAL_MONITORING)
                 .views(areaCountViews(MONITORING_AREA_TYPES)).indicatorCode(MONITORED_AREAS_COUNT).order(20).build(),
 
             // ---- Open Science Policies (inventory rows 70-75) ----------------------------------------
             IndicatorPreset.builder("osp-1", "National Open Science Policies by Areas", OPEN_SCIENCE_POLICIES)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
-                .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(10).build(),
+                .indicatorCode(COUNTRY_INITIATIVE_STATUS).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(10).build(),
             IndicatorPreset.builder("osp-2", "Financial Strategy on EOSC and Open Science by Areas", OPEN_SCIENCE_POLICIES)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
-                .indicatorCode(EU_COUNTRY_COVERAGE).presetFilters(initiativeTypes(FINANCIAL_STRATEGY_AREA_TYPES)).fullWidth().order(20).build(),
+                .indicatorCode(COUNTRY_INITIATIVE_STATUS).presetFilters(initiativeTypes(FINANCIAL_STRATEGY_AREA_TYPES)).fullWidth().order(20).build(),
             IndicatorPreset.builder("osp-3", "National Policies (number of policy areas per country)", OPEN_SCIENCE_POLICIES)
                 .views(areaCountViews(POLICY_AREA_TYPES)).indicatorCode(POLICY_AREAS_COUNT).order(30).build(),
             IndicatorPreset.builder("osp-5", "Coverage of Researchers by National Open Science Policies in Europe", OPEN_SCIENCE_POLICIES)
                 .views(withTimeRangeSwitcher(areaTrendViews(openScienceAreaSelector()), AREA_TREND_TIME_RANGE_STYLES))
                 .indicatorCode(RESEARCHER_POLICY_COVERAGE).presetFilters(initiativeTypes(POLICY_AREA_TYPES)).fullWidth().order(50).build()
-//            IndicatorPreset.builder("osp-6", "National Open Science Policies by Countries and Areas", OPEN_SCIENCE_POLICIES)
-//                .views(areaTrendViews(openScienceAreaSelector()))
-//                .indicatorCode(COUNTRY_POLICY_STATUS).presetFilters(initiativeTypes(POLICY_AREA_TYPES))
-//                .valueLabels(PresetValueLabels.forMissing(NOT_AVAILABLE)).fullWidth().order(60).build()
         );
     }
 
@@ -683,9 +676,9 @@ public class IndicatorPresetCatalog {
     /**
      * "National Monitoring on &lt;topic&gt;" preset: national-status views over
      * {@code oa.country_initiative_status}, pinned to the {@code *_MONITORING_INITIATIVE}
-     * {@code initiativeType} member {@code monitoringType}. Its raw
-     * {@code YES}/{@code NO}/{@code AWAITING_DATA} values (and the gap-filled {@code null}) map to
-     * the {@link #MONITORING_STATUS_LABELS} legend labels. Returns a {@link IndicatorPreset.Builder}
+     * {@code initiativeType} member {@code monitoringType}. Its {@code true}/{@code false} values map
+     * to the {@link #MONITORING_STATUS_LABELS} legend labels and {@code null} (no answer, or a
+     * gap-filled year) to {@value #NOT_AVAILABLE}. Returns a {@link IndicatorPreset.Builder}
      * rather than a finished preset — the caller still chains {@code .order(...).build()}.
      */
     private static IndicatorPreset.Builder nationalMonitoringPreset(

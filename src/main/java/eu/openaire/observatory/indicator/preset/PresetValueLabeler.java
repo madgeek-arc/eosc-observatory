@@ -36,6 +36,9 @@ public class PresetValueLabeler {
             relabeled = labels.missingValue(); // may itself be null — then the point is unchanged
         } else if (value instanceof String raw) {
             relabeled = labels.values().getOrDefault(raw, raw);
+        } else if (value instanceof Boolean flag) {
+            String label = labels.values().get(flag.toString());
+            relabeled = label != null ? label : flag;
         } else {
             relabeled = value; // numbers and the like are never legend categories
         }

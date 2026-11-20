@@ -1,5 +1,8 @@
 package eu.openaire.observatory.indicator.api;
 
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.IndicatorFixtures;
 import eu.openaire.observatory.indicator.model.AggregationPolicy;
 import eu.openaire.observatory.indicator.model.AggregationType;
@@ -25,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class IndicatorCatalogItemTest {
 
@@ -74,6 +78,27 @@ class IndicatorCatalogItemTest {
 
         assertThat(item.renderHint()).isEqualTo("ENTITY_MAP");
         assertThat(item.format()).isEqualTo("yes-no");
+    }
+
+    @Test
+    void aBooleanPerCountryIndicatorListsTheShapeOfEachAggregation() {
+        var definition = new IndicatorDefinitionCatalog().get(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
+
+        var item = IndicatorCatalogItem.from(definition, code -> IndicatorFixtures.countryDimension());
+
+        assertThat(item.defaultAggregation()).isEqualTo(AggregationType.SHARE_TRUE);
+        assertThat(item.format()).isEqualTo("percentage");
+        assertThat(item.allowedSeriesAggregations()).contains(SeriesAggregationType.MEDIAN);
+        assertThat(item.aggregations())
+            .extracting(IndicatorAggregationCapability::aggregation, IndicatorAggregationCapability::format)
+            .containsExactly(
+                tuple(AggregationType.SHARE_TRUE, "percentage"),
+                tuple(AggregationType.COUNT_TRUE, "number"),
+                tuple(AggregationType.NONE, "yes-no"));
+        assertThat(item.aggregations())
+            .filteredOn(capability -> capability.aggregation() == AggregationType.NONE)
+            .singleElement()
+            .satisfies(capability -> assertThat(capability.allowedSeriesAggregations()).isEmpty());
     }
 
     private static IndicatorDefinition mapIndicator(String code) {

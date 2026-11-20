@@ -33,10 +33,11 @@ import java.util.List;
  * {@code selector}. A {@code null} viewQuery is omitted from the wire.
  *
  * <p>{@code format} and {@code allowedSeriesAggregations} describe the payload this cell's query
- * returns. They are left unset in view templates and resolved against the indicator the cell
- * queries by {@link #resolvedAgainst}: {@code format} is that indicator's, and
- * {@code allowedSeriesAggregations} its {@link IndicatorDefinition#seriesAggregations()} — none for
- * a {@link TimeScope#SINGLE_YEAR} cell, which has no series to summarize.
+ * returns. They are left unset in view templates and resolved by {@link #resolvedAgainst} from the
+ * indicator the cell queries and the aggregation the cell runs: {@code format} is that
+ * aggregation's {@link IndicatorDefinition#resultShape result format}, and
+ * {@code allowedSeriesAggregations} its {@link IndicatorDefinition#seriesAggregations(AggregationType)}
+ * — none for a {@link TimeScope#SINGLE_YEAR} cell, which has no series to summarize.
  */
 public record PresetView(
     CountryScope countryScope,
@@ -91,17 +92,18 @@ public record PresetView(
     }
 
     /**
-     * A copy describing the payload of {@code queried}, the indicator this cell queries: its format,
-     * its series aggregations (none for a single-year cell), and each render style's display format.
+     * A copy describing the payload of {@code queried}, the indicator this cell queries, aggregated by
+     * {@code aggregation}: its result format, its series aggregations (none for a single-year cell),
+     * and each render style's display format.
      */
-    public PresetView resolvedAgainst(IndicatorDefinition queried) {
+    public PresetView resolvedAgainst(IndicatorDefinition queried, AggregationType aggregation) {
         List<SeriesAggregationType> seriesAggregations = timeScope == TimeScope.SINGLE_YEAR
-            ? List.of() : queried.seriesAggregations();
+            ? List.of() : queried.seriesAggregations(aggregation);
         List<RenderStyleOption> resolvedStyles = renderStyles.stream()
             .map(RenderStyleOption::withDerivedDisplayFormat)
             .toList();
         return new PresetView(countryScope, timeScope, resolvedStyles, selector, fullWidth, viewQuery,
-            queried.format(), seriesAggregations);
+            queried.resultShape(aggregation).format(), seriesAggregations);
     }
 
     /** The default style — the first entry of {@link #renderStyles()}, drawn before the actor picks a switcher tab. */

@@ -43,17 +43,44 @@ class IndicatorPresetCatalogTest {
         new PresetQueryService(new CatalogIndicatorDefinitionLookup(definitionCatalog), null, null, null);
 
     @Test
-    void everyViewDescribesThePayloadOfTheIndicatorItQueries() {
+    void everyViewDescribesThePayloadOfTheQueryItsCellRuns() {
         for (IndicatorPreset preset : catalog.getAll()) {
             for (PresetView view : preset.views()) {
-                String queried = view.viewQuery() != null ? view.viewQuery().indicatorCode() : preset.indicatorCode();
-                var definition = definitionCatalog.get(queried);
+                List<String> countries = view.countryScope() == CountryScope.SELECTED_COUNTRIES ? List.of("GR") : List.of();
+                int yearFrom = view.timeScope() == TimeScope.TIME_RANGE ? 2021 : 2023;
+                IndicatorQuery query = queries.toIndicatorQuery(preset, countries, yearFrom, 2023, List.of());
+                var definition = definitionCatalog.get(query.indicatorCode());
+                var aggregation = definition.defaultAggregation(query.groupBy());
                 String cell = preset.id() + " " + view.countryScope() + "/" + view.timeScope();
-                assertThat(view.format()).as(cell).isEqualTo(definition.format());
+                assertThat(view.format()).as(cell).isEqualTo(definition.resultShape(aggregation).format());
                 assertThat(view.allowedSeriesAggregations()).as(cell).isEqualTo(
-                    view.timeScope() == TimeScope.SINGLE_YEAR ? List.of() : definition.seriesAggregations());
+                    view.timeScope() == TimeScope.SINGLE_YEAR ? List.of() : definition.seriesAggregations(aggregation));
             }
         }
+    }
+
+    @Test
+    void coveragePresetsArePercentagesAcrossCountriesAndYesNoPerCountry() {
+        IndicatorPreset oa2 = catalog.get("oa-2");
+        List<SeriesAggregationType> shareSeries = List.of(
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
+            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
+            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+
+        assertThat(oa2.indicatorCode()).isEqualTo(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
+        assertThat(oa2.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(oa2.viewFor(List.of(), 2023, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.PERCENTAGE, List.of());
+        assertThat(oa2.viewFor(List.of(), 2021, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.PERCENTAGE, shareSeries);
+        assertThat(oa2.viewFor(List.of("GR"), 2023, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.YES_NO, List.of());
+        assertThat(oa2.viewFor(List.of("GR"), 2021, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.YES_NO, List.of());
     }
 
     @Test
@@ -169,12 +196,15 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void resolvesFormatFromEachPresetsDefinition() {
+    void resolvesFormatFromTheAllCountriesSingleYearViewOrElseTheDefinition() {
         for (IndicatorPreset preset : catalog.getAll()) {
-            IndicatorDefinition definition = definitionCatalog.get(preset.indicatorCode());
+            PresetView euYear = preset.viewFor(List.of(), 2023, 2023);
+            IndicatorFormat expected = euYear != null && euYear.viewQuery() == null
+                ? euYear.format()
+                : definitionCatalog.get(preset.indicatorCode()).format();
             assertThat(preset.format())
                 .as("format of preset indicator '" + preset.id() + "'")
-                .isEqualTo(definition.format());
+                .isEqualTo(expected);
         }
     }
 
@@ -431,9 +461,8 @@ class IndicatorPresetCatalogTest {
         for (String id : List.of("oa-8", "od-7", "fair-6", "dm-6", "cs-7", "repo-7", "repo-9", "train-6", "sw-7")) {
             IndicatorPreset preset = catalog.get(id);
             assertThat(preset.valueLabels()).as(id).containsOnly(
-                entry("YES", "Has national monitoring"),
-                entry("NO", "Does not have national monitoring"),
-                entry("AWAITING_DATA", "N/A"));
+                entry("true", "Has national monitoring"),
+                entry("false", "Does not have national monitoring"));
             assertThat(preset.missingValueLabel()).as(id).isEqualTo("N/A");
         }
     }

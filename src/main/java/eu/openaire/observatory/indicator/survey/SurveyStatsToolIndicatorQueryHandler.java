@@ -47,7 +47,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
         this.routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
             Map.entry(IndicatorCodes.FINANCIAL_INVESTMENT, numeric::financialInvestment),
             Map.entry(IndicatorCodes.COUNTRY_INITIATIVE_STATUS, status::countryInitiativeStatus),
-            Map.entry(IndicatorCodes.EU_COUNTRY_COVERAGE, status::euCountryCoverage),
             Map.entry(IndicatorCodes.RESEARCHER_POLICY_COVERAGE, status::researcherPolicyCoverage),
             Map.entry(IndicatorCodes.COUNTRY_POLICY_STATUS, status::countryPolicyStatus),
             Map.entry(IndicatorCodes.MONITORED_AREAS_COUNT, plan -> status.areasCount(plan, OpenScienceArea.InitiativeKind.MONITORING_INITIATIVE)),

@@ -8,6 +8,7 @@ import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorDimensionBinding;
 import eu.openaire.observatory.indicator.model.IndicatorSemanticType;
+import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.plan.QuerySecurityScope;
@@ -63,8 +64,6 @@ public class IndicatorQueryValidator {
 
         QuerySecurityScope securityScope = authorization.authorize(actor, definition, query);
 
-        AggregationType aggregation = resolveAggregation(definition, query);
-
         validateFilterShapes(query.filters());
         List<ResolvedFilter> filters = query.filters().stream()
             .map(filter -> resolveFilter(definition, filter))
@@ -80,12 +79,15 @@ public class IndicatorQueryValidator {
         requireGroupByForMultiValuedFilters(definition, filters, query.groupBy());
         rejectExclusiveDimensions(definition, filters, query.groupBy());
 
+        AggregationType aggregation = resolveAggregation(definition, query);
+
         ResolvedTimeRange timeRange = resolveTimeRange(definition, query);
+        rejectZeroFillOfNonNumericValues(definition, aggregation, query);
         requireTimeScope(definition, query, timeRange);
         ComparisonMode comparisonMode = resolveComparisonMode(definition, query, timeRange);
 
         int limit = query.limit() != null ? query.limit() : DEFAULT_LIMIT;
-        List<SeriesAggregationType> seriesAggregations = resolveSeriesAggregations(definition, query, timeRange);
+        List<SeriesAggregationType> seriesAggregations = resolveSeriesAggregations(definition, aggregation, query, timeRange);
 
         return new IndicatorExecutionPlan(
             definition, aggregation, filters, groupBy, timeRange, comparisonMode, securityScope, limit,
@@ -93,28 +95,57 @@ public class IndicatorQueryValidator {
         );
     }
 
+    /**
+     * The requested aggregation, or the definition's default for the query's groupBy. With a
+     * collapsed dimension, a query grouped by it must keep each member's value (NONE) and any other
+     * query must aggregate the members (not NONE).
+     */
     private AggregationType resolveAggregation(IndicatorDefinition definition, IndicatorQuery query) {
         AggregationType aggregation = query.aggregation() != null
             ? query.aggregation()
-            : definition.aggregationPolicy().defaultAggregation();
+            : definition.defaultAggregation(query.groupBy());
 
         if (definition.semanticType() != IndicatorSemanticType.RATIO
                 && !definition.aggregationPolicy().allowedAggregations().contains(aggregation)) {
             throw new InvalidAggregationException(definition.code(), aggregation);
         }
 
+        String collapsed = definition.aggregationPolicy().collapsedDimension();
+        if (collapsed != null) {
+            boolean grouped = query.groupBy().contains(collapsed);
+            if (grouped && aggregation != AggregationType.NONE) {
+                throw new InvalidAggregationException(definition.code(), aggregation,
+                    "a query grouped by " + collapsed + " has nothing to aggregate");
+            }
+            if (!grouped && aggregation == AggregationType.NONE) {
+                throw new InvalidAggregationException(definition.code(), aggregation,
+                    "a query not grouped by " + collapsed + " must aggregate across it");
+            }
+        }
+
         return aggregation;
+    }
+
+    /** A requested ZERO_FILL would put a number into a series of non-numeric values. */
+    private void rejectZeroFillOfNonNumericValues(
+            IndicatorDefinition definition, AggregationType aggregation, IndicatorQuery query) {
+        if (query.timeSeries() != null && query.timeSeries().missingPeriods() == MissingPeriodHandling.ZERO_FILL
+                && !definition.resultShape(aggregation).numeric()) {
+            throw new InvalidTimeRangeException(definition.code(),
+                MissingPeriodHandling.ZERO_FILL + " is only allowed for numeric values");
+        }
     }
 
     /**
      * Summary aggregation(s) across the whole time series — a different axis from the primary
      * {@code aggregation} (which collapses per-dimension values within a single period), so they are
-     * checked against {@link IndicatorDefinition#seriesAggregations()}, not the aggregation policy.
-     * A query without a time range has no series to summarize.
+     * checked against {@link IndicatorDefinition#seriesAggregations(AggregationType)} for the
+     * resolved aggregation, not the aggregation policy. A query without a time range has no series
+     * to summarize.
      */
-    private List<SeriesAggregationType> resolveSeriesAggregations(
-            IndicatorDefinition definition, IndicatorQuery query, ResolvedTimeRange timeRange) {
-        List<SeriesAggregationType> allowed = definition.seriesAggregations();
+    private List<SeriesAggregationType> resolveSeriesAggregations(IndicatorDefinition definition,
+            AggregationType aggregation, IndicatorQuery query, ResolvedTimeRange timeRange) {
+        List<SeriesAggregationType> allowed = definition.seriesAggregations(aggregation);
         for (SeriesAggregationType type : query.seriesAggregations()) {
             if (timeRange == null) {
                 throw new InvalidSeriesAggregationException(definition.code(), type, "the query is not a time series");

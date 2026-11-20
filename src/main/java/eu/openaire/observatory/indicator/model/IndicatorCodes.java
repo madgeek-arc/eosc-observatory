@@ -30,8 +30,7 @@ public final class IndicatorCodes {
     // investment area, not only open access.
     public static final String FINANCIAL_INVESTMENT = "oa.financial_investment";
     public static final String COUNTRY_INITIATIVE_STATUS = "oa.country_initiative_status";
-    public static final String EU_COUNTRY_COVERAGE = "oa.eu_country_coverage";
-    // 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"Awaiting data") counterpart
+    // 4-state ("Mandatory policy"/"Policy but not mandatory"/"No policy"/"No data") counterpart
     // to COUNTRY_INITIATIVE_STATUS, valid only for "*_POLICY" initiativeType members.
     public static final String COUNTRY_POLICY_STATUS = "oa.country_policy_status";
     // Cross-topic composites summing Yes-answers across every "*_MONITORING_INITIATIVE"/"*_POLICY"

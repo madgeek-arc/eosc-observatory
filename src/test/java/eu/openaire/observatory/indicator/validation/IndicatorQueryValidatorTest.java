@@ -184,6 +184,8 @@ class IndicatorQueryValidatorTest {
         Mockito.when(definition.dimensionBindings()).thenReturn(Set.of(binding));
         Mockito.when(definition.binding("country")).thenReturn(Optional.of(binding));
         Mockito.when(definition.aggregationPolicy()).thenReturn(countIndicator.aggregationPolicy());
+        Mockito.when(definition.defaultAggregation(Mockito.anyList()))
+            .thenReturn(countIndicator.aggregationPolicy().defaultAggregation());
         var dimension = Mockito.mock(DimensionDefinition.class);
         Mockito.when(dimension.supportedOperators()).thenReturn(Set.of(FilterOperator.values()));
         var compiler = new IndicatorQueryValidator(code -> definition, code -> dimension,

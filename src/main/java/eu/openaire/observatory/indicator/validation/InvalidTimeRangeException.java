@@ -9,4 +9,8 @@ public class InvalidTimeRangeException extends IndicatorValidationException {
         super("Invalid time range: from=" + from + ", to=" + to
             + " (must satisfy 2015 <= from <= to <= " + currentYear + ")");
     }
+
+    public InvalidTimeRangeException(String code, String reason) {
+        super("Invalid time series for indicator " + code + ": " + reason);
+    }
 }

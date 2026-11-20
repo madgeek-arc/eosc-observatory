@@ -129,11 +129,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
+            assertThat(dp.value()).isEqualTo(true);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("DE");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.NO);
+            assertThat(dp.value()).isEqualTo(false);
         });
     }
 
@@ -151,7 +151,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void countryInitiativeStatusReportsNoAnswerCountriesAsAwaitingData() {
+    void countryInitiativeStatusReportsNoAnswerCountriesAsNull() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":["
                 + "{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"IT\",null]},{\"row\":[\"MT\",\"null\"]},{\"row\":[\"PT\",\"\"]}"
@@ -164,22 +164,22 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data())
             .filteredOn(dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION).equals("GR"))
             .extracting("value")
-            .containsExactly(InitiativeStatus.YES);
+            .containsExactly(true);
         assertThat(result.data())
             .filteredOn(dp -> List.of("IT", "MT", "PT").contains(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)))
             .extracting("value")
-            .containsOnly(InitiativeStatus.AWAITING_DATA);
+            .containsOnly((Object) null);
     }
 
     @Test
-    void euCountryCoverageComputesPercentageOverRespondingCountries() {
+    void yesShareComputesPercentageOverRespondingCountries() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":["
                 + "{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]}"
                 + "]}}]}");
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
 
         // GR=true, FR=true, DE=false -> 2/3 respondents = 66.7%, matching observatory-ui's own
         // calculatePercentage(count / result.length), not a fixed EU-membership population.
@@ -204,7 +204,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void countryInitiativeStatusIncludesARequestedCountryWithNoDataAsAwaitingData() {
+    void countryInitiativeStatusIncludesARequestedCountryWithNoDataAsNull() {
         var handler = handlerReturning("{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
         var filters = List.of(
             INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023,
@@ -216,11 +216,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
+            assertThat(dp.value()).isEqualTo(true);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("XX");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.AWAITING_DATA);
+            assertThat(dp.value()).isNull();
         });
     }
 
@@ -308,7 +308,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void countryPolicyStatusIncludesARequestedCountryWithNoDataAsAwaitingData() {
+    void countryPolicyStatusIncludesARequestedCountryWithNoDataAsNoData() {
         var handler = handlerReturningEachInTurn(List.of(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}",
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}"
@@ -323,7 +323,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(2);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("XX");
-            assertThat(dp.value()).isEqualTo(PolicyStatus.AWAITING_DATA);
+            assertThat(dp.value()).isEqualTo(PolicyStatus.NO_DATA);
         });
     }
 
@@ -359,7 +359,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void euCountryCoverageNarrowsPercentageToRequestedCountries() {
+    void yesShareNarrowsToRequestedCountries() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]}]}}]}");
         var filters = List.of(
@@ -367,7 +367,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE"))
         );
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
 
         // Scoped to GR (Yes) + DE (No) only: 1/2 = 50.0%, not 2/3 over all three respondents.
         assertThat(result.data()).hasSize(1);
@@ -375,22 +375,22 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void euCountryCoverageGroupedByCountryReturnsOnePercentRowPerCountry() {
+    void countryInitiativeStatusGroupedByCountryReturnsOneBooleanPerCountry() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]}]}}]}");
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, groupBy, null, AggregationType.NONE));
 
         assertThat(result.dimensions()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
         assertThat(result.data()).hasSize(2);
-        assertThat(valueFor(result, "GR")).isEqualTo(100.0);
-        assertThat(valueFor(result, "DE")).isEqualTo(0.0);
+        assertThat(valueFor(result, "GR")).isEqualTo(true);
+        assertThat(valueFor(result, "DE")).isEqualTo(false);
     }
 
     @Test
-    void euCountryCoverageGroupedByCountryIncludesARequestedCountryWithNoDataAsNull() {
+    void countryInitiativeStatusGroupedByCountryIncludesARequestedCountryWithNoDataAsNull() {
         var handler = handlerReturning("{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
         var filters = List.of(
             INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023,
@@ -398,40 +398,71 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         );
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, groupBy, null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(2);
-        assertThat(valueFor(result, "GR")).isEqualTo(100.0);
+        assertThat(valueFor(result, "GR")).isEqualTo(true);
         assertThat(valueFor(result, "XX")).isNull();
     }
 
     @Test
-    void euCountryCoverageGroupedByCountryReportsAwaitingDataAsNull() {
+    void countryInitiativeStatusGroupedByCountryReportsNoAnswerAsNull() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"FR\",null]}]}}]}");
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, groupBy, null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(2);
-        assertThat(valueFor(result, "GR")).isEqualTo(100.0);
+        assertThat(valueFor(result, "GR")).isEqualTo(true);
         assertThat(valueFor(result, "FR")).isNull();
     }
 
     @Test
-    void euCountryCoverageDenominatorIncludesNoAnswerRows() {
+    void yesShareDenominatorIncludesNoAnswerRows() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":["
                 + "{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"Yes\"]},{\"row\":[\"FR\",null]},{\"row\":[\"IT\",\"No\"]}"
                 + "]}}]}");
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
 
         // FR's no-answer row still counts toward the denominator (matches result.length in legacy),
         // it just isn't counted as a Yes: 2/4 = 50.0%, not 2/3.
         assertThat(result.data().get(0).value()).isEqualTo(50.0);
+    }
+
+    @Test
+    void yesCountCountsTheCountriesAnsweringYes() {
+        var handler = handlerReturning(
+            "{\"datasets\":[{\"series\":{\"result\":["
+                + "{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"Yes\"]},{\"row\":[\"FR\",null]},{\"row\":[\"IT\",\"No\"]}"
+                + "]}}]}");
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.COUNT_TRUE));
+
+        assertThat(result.dimensions()).isEmpty();
+        assertThat(result.data()).singleElement().satisfies(dp -> assertThat(dp.value()).isEqualTo(2L));
+        assertThat(result.metadata().valueType()).isEqualTo(IndicatorValueType.INTEGER);
+        assertThat(result.metadata().unit()).isEqualTo(UnitType.COUNT);
+    }
+
+    @Test
+    void yesShareMetadataDescribesAPercentageAndPerCountryMetadataABoolean() {
+        var handler = handlerReturning("{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
+        var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
+        var byCountry = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+
+        var share = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
+        var perCountry = handler.execute(plan(countryInitiativeStatusDefinition(), filters, byCountry, null, AggregationType.NONE));
+
+        assertThat(share.metadata().valueType()).isEqualTo(IndicatorValueType.DECIMAL);
+        assertThat(share.metadata().unit()).isEqualTo(UnitType.PERCENT);
+        assertThat(perCountry.metadata().valueType()).isEqualTo(IndicatorValueType.BOOLEAN);
+        assertThat(perCountry.metadata().unit()).isEqualTo(UnitType.NONE);
     }
 
     @Test
@@ -773,14 +804,14 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void euCountryCoverageByInitiativeTypeOmitsThePausedArea() {
+    void yesShareByInitiativeTypeOmitsThePausedArea() {
         var handler = handlerWithPausedQuestions(year -> Set.of("Question26"),
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]}]}}]}");
         var filters = List.of(SURVEY_YEAR_2023, new ResolvedFilter(
             IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("SERVICES_POLICY", "OPEN_DATA_POLICY")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, groupBy, null, AggregationType.SHARE_TRUE));
 
         assertThat(result.data()).singleElement()
             .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
@@ -797,7 +828,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var filters = List.of(SURVEY_YEAR_2023, servicesPolicy);
         var expected = IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED, IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "SERVICES_POLICY");
 
-        var coverage = handler.execute(plan(euCountryCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var coverage = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
         var status = handler.execute(plan(countryPolicyStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(capturedRequests).isEmpty();
@@ -837,8 +868,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         plans.add(plan(financialInvestmentDefinition(), List.of(), List.of(byArea), range, AggregationType.SUM));
         plans.add(plan(financialInvestmentDefinition(), List.of(), List.of(byCountry), range, AggregationType.SUM));
         plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType), range, AggregationType.NONE));
-        plans.add(plan(euCountryCoverageDefinition(), allTypes, List.of(byType), range, AggregationType.NONE));
-        plans.add(plan(euCountryCoverageDefinition(), allTypes, List.of(byType, byCountry), range, AggregationType.NONE));
+        plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType), range, AggregationType.SHARE_TRUE));
+        plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType, byCountry), range, AggregationType.NONE));
         plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
         plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType, byCountry), range, AggregationType.NONE));
         plans.add(plan(countryPolicyStatusDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
@@ -1076,27 +1107,15 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     private static IndicatorDefinition countryInitiativeStatusDefinition() {
         return new IndicatorDefinition(
             UUID.randomUUID(), IndicatorCodes.COUNTRY_INITIATIVE_STATUS, "Country Initiative Status", "desc",
-            IndicatorValueType.TEXT, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.ENTITY_MAP,
-            new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE),
+            IndicatorValueType.BOOLEAN, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.ENTITY_MAP,
+            new AggregationPolicy(AggregationType.SHARE_TRUE,
+                Set.of(AggregationType.NONE, AggregationType.SHARE_TRUE, AggregationType.COUNT_TRUE),
+                NullHandling.EXCLUDE, IndicatorCodes.COUNTRY_DIMENSION),
             null,
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
             TemporalNature.STOCK,
             new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.COUNTRY_INITIATIVE_STATUS),
-            IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
-        );
-    }
-
-    private static IndicatorDefinition euCountryCoverageDefinition() {
-        return new IndicatorDefinition(
-            UUID.randomUUID(), IndicatorCodes.EU_COUNTRY_COVERAGE, "EU Country Coverage", "desc",
-            IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
-            new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE),
-            new RatioPolicy(ZeroDenominatorHandling.NULL),
-            Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
-            trendTimePolicy(),
-            TemporalNature.STOCK,
-            new IndicatorExecutionBinding(SurveyStatsToolIndicatorQueryHandler.HANDLER_KEY, IndicatorCodes.EU_COUNTRY_COVERAGE),
             IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
         );
     }
@@ -1317,12 +1336,12 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("GR");
             assertThat(dp.dimensions().get(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)).isEqualTo("OPEN_DATA_POLICY");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
+            assertThat(dp.value()).isEqualTo(true);
         });
     }
 
     @Test
-    void euCountryCoverageGroupedByInitiativeTypeAndTrendedReturnsOnePercentPerYearPerType() {
+    void yesShareGroupedByInitiativeTypeAndTrendedReturnsOnePercentPerYearPerType() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]}]}}]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.INITIATIVE_TYPE_DIMENSION));
@@ -1330,7 +1349,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")));
         var timeRange = new ResolvedTimeRange(2022, 2023, MissingPeriodHandling.NULL_FILL);
 
-        var result = handler.execute(plan(euCountryCoverageDefinition(), filters, groupBy, timeRange, AggregationType.NONE));
+        var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, groupBy, timeRange, AggregationType.SHARE_TRUE));
 
         assertThat(capturedRequests).hasSize(4);
         assertThat(result.dimensions()).containsExactlyInAnyOrder("period", IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
@@ -1496,7 +1515,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void countryPolicyStatusCombinesBaseAndMandatoryAnswers() {
-        // GR: Yes+Yes -> MANDATORY. DE: Yes+No -> NON_MANDATORY. FR: No (mandatory not asked) -> NO_POLICY. IT: no answer -> AWAITING_DATA.
+        // GR: Yes+Yes -> MANDATORY. DE: Yes+No -> NON_MANDATORY. FR: No (mandatory not asked) -> NO_POLICY. IT: no answer -> NO_DATA.
         var handler = handlerReturningEachInTurn(List.of(
             "{\"datasets\":[{\"series\":{\"result\":["
                 + "{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"Yes\"]},{\"row\":[\"FR\",\"No\"]},{\"row\":[\"IT\",null]}"
@@ -1516,7 +1535,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(valueFor(result, "GR")).isEqualTo(PolicyStatus.MANDATORY);
         assertThat(valueFor(result, "DE")).isEqualTo(PolicyStatus.NON_MANDATORY);
         assertThat(valueFor(result, "FR")).isEqualTo(PolicyStatus.NO_POLICY);
-        assertThat(valueFor(result, "IT")).isEqualTo(PolicyStatus.AWAITING_DATA);
+        assertThat(valueFor(result, "IT")).isEqualTo(PolicyStatus.NO_DATA);
     }
 
     @Test
@@ -1682,11 +1701,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data()).hasSize(4);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions()).containsEntry(IndicatorCodes.COUNTRY_DIMENSION, "GR").containsEntry("period", "2022");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.NO);
+            assertThat(dp.value()).isEqualTo(false);
         });
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions()).containsEntry(IndicatorCodes.COUNTRY_DIMENSION, "GR").containsEntry("period", "2023");
-            assertThat(dp.value()).isEqualTo(InitiativeStatus.YES);
+            assertThat(dp.value()).isEqualTo(true);
         });
     }
 
@@ -1760,7 +1779,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(1);
-        assertThat(result.data().get(0).value()).isEqualTo(InitiativeStatus.YES);
+        assertThat(result.data().get(0).value()).isEqualTo(true);
     }
 
     @Test
@@ -1836,7 +1855,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void initiativeStatusTreatsAnUnexpectedValueAsAwaitingData() {
+    void initiativeStatusTreatsAnUnexpectedValueAsNoData() {
         var handler = handlerReturning(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Maybe\"]}]}}]}");
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
@@ -1844,7 +1863,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.NONE));
 
         assertThat(result.data()).hasSize(1);
-        assertThat(result.data().get(0).value()).isEqualTo(InitiativeStatus.AWAITING_DATA);
+        assertThat(result.data().get(0).value()).isNull();
     }
 
     @Test

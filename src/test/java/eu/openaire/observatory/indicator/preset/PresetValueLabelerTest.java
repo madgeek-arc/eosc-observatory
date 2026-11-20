@@ -38,18 +38,28 @@ class PresetValueLabelerTest {
     private final Map<String, String> monitoringLabels = Map.of(
         "YES", "Has national monitoring",
         "NO", "Does not have national monitoring",
-        "AWAITING_DATA", "N/A");
+        "NO_DATA", "N/A");
 
     @Test
     void relabelsRawStringValuesThroughTheValueLabelMap() {
         IndicatorResult relabeled = labeler.relabel(
             presetWithLabels(monitoringLabels, "N/A"),
-            resultOf(point("GR", "YES"), point("IT", "NO"), point("FR", "AWAITING_DATA")));
+            resultOf(point("GR", "YES"), point("IT", "NO"), point("FR", "NO_DATA")));
 
         assertThat(relabeled.data()).extracting(IndicatorDataPoint::value)
             .containsExactly("Has national monitoring", "Does not have national monitoring", "N/A");
         assertThat(relabeled.data()).extracting(p -> p.dimensions().get("country"))
             .containsExactly("GR", "IT", "FR");
+    }
+
+    @Test
+    void relabelsBooleanValuesByTheirTextForm() {
+        IndicatorResult relabeled = labeler.relabel(
+            presetWithLabels(Map.of("true", "Has national monitoring", "false", "Does not have national monitoring"), "N/A"),
+            resultOf(point("GR", true), point("IT", false), point("FR", null)));
+
+        assertThat(relabeled.data()).extracting(IndicatorDataPoint::value)
+            .containsExactly("Has national monitoring", "Does not have national monitoring", "N/A");
     }
 
     @Test

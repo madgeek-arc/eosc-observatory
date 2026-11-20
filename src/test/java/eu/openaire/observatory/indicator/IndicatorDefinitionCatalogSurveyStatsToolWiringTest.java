@@ -1,8 +1,11 @@
 package eu.openaire.observatory.indicator;
 
 import eu.openaire.observatory.indicator.dimension.DimensionMemberProviderRegistry;
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
@@ -10,7 +13,10 @@ import eu.openaire.observatory.indicator.survey.SurveyStatsToolIndicatorQueryHan
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
+import eu.openaire.observatory.indicator.validation.InvalidAggregationException;
 import eu.openaire.observatory.indicator.validation.InvalidFilterShapeException;
+import eu.openaire.observatory.indicator.validation.InvalidSeriesAggregationException;
+import eu.openaire.observatory.indicator.validation.InvalidTimeRangeException;
 import eu.openaire.observatory.indicator.validation.MissingRequiredFilterException;
 import eu.openaire.observatory.indicator.validation.MissingTimeScopeException;
 import org.junit.jupiter.api.Test;
@@ -56,18 +62,8 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     }
 
     @Test
-    void euCountryCoverageRequiresTheInitiativeTypeFilter() {
-        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
-            .withFilters(SURVEY_YEAR_2023)
-            .build();
-
-        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
-            .isInstanceOf(MissingRequiredFilterException.class);
-    }
-
-    @Test
-    void euCountryCoverageAcceptsAnOptionalCountryFilter() {
-        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
+    void yesShareAcceptsAnOptionalCountryFilter() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(
                 new IndicatorFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")),
                 new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")),
@@ -78,11 +74,12 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
         var plan = validator.compile(query, ALLOW_ALL);
 
         assertThat(plan.filters()).extracting("dimensionCode").contains(IndicatorCodes.COUNTRY_DIMENSION);
+        assertThat(plan.aggregation()).isEqualTo(AggregationType.SHARE_TRUE);
     }
 
     @Test
-    void euCountryCoverageAcceptsAnOptionalCountryGroupBy() {
-        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
+    void countryInitiativeStatusGroupedByCountryKeepsEachCountrysAnswer() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_MONITORING_INITIATIVE")), SURVEY_YEAR_2023)
             .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
             .build();
@@ -90,6 +87,66 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
         var plan = validator.compile(query, ALLOW_ALL);
 
         assertThat(plan.groupBy()).extracting("dimensionCode").containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
+        assertThat(plan.aggregation()).isEqualTo(AggregationType.NONE);
+    }
+
+    @Test
+    void countryInitiativeStatusGroupedByCountryRejectsAnAggregationAcrossCountries() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withAggregation(AggregationType.SHARE_TRUE)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")), SURVEY_YEAR_2023)
+            .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidAggregationException.class);
+    }
+
+    @Test
+    void countryInitiativeStatusNotGroupedByCountryMustAggregateAcrossCountries() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withAggregation(AggregationType.NONE)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")), SURVEY_YEAR_2023)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidAggregationException.class);
+    }
+
+    @Test
+    void countryInitiativeStatusPerCountrySeriesAllowsNoSeriesAggregation() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
+            .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
+            .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.MEDIAN)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidSeriesAggregationException.class);
+    }
+
+    @Test
+    void yesShareSeriesAllowsMedian() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
+            .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.MEDIAN)
+            .build();
+
+        assertThat(validator.compile(query, ALLOW_ALL).seriesAggregations()).containsExactly(SeriesAggregationType.MEDIAN);
+    }
+
+    @Test
+    void countryInitiativeStatusPerCountrySeriesRejectsZeroFill() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
+            .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
+            .withTimeSeries(new TimeSeriesRequest(2022, 2023, MissingPeriodHandling.ZERO_FILL))
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidTimeRangeException.class);
     }
 
     @Test
@@ -180,8 +237,8 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     }
 
     @Test
-    void euCountryCoverageSurveyYearFilterIsOptionalAndTimeSeriesIsAccepted() {
-        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.EU_COUNTRY_COVERAGE)
+    void yesShareSurveyYearFilterIsOptionalAndTimeSeriesIsAccepted() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
             .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
             .build();
@@ -255,7 +312,7 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     @Test
     void allSurveyIndicatorsRouteToTheSurveyStatsToolHandler() {
         for (String code : List.of(
-                IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.COUNTRY_INITIATIVE_STATUS, IndicatorCodes.EU_COUNTRY_COVERAGE,
+                IndicatorCodes.FINANCIAL_INVESTMENT, IndicatorCodes.COUNTRY_INITIATIVE_STATUS,
                 IndicatorCodes.COUNTRY_POLICY_STATUS, IndicatorCodes.MONITORED_AREAS_COUNT, IndicatorCodes.POLICY_AREAS_COUNT,
                 IndicatorCodes.LONG_TERM_PRESERVATION_COUNT, IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT,
                 IndicatorCodes.SOFTWARE_OPEN_SOURCE_SETS_COUNT)) {

@@ -1,6 +1,9 @@
 package eu.openaire.observatory.indicator.model;
 
-/** The values an {@code oa.country_initiative_status} data point can carry. */
+/**
+ * A country's answer to a national-initiative survey question, read from the raw survey value.
+ * {@link #NO_DATA} covers a missing answer and any value other than Yes/No.
+ */
 public final class InitiativeStatus {
 
     private InitiativeStatus() {
@@ -8,5 +11,5 @@ public final class InitiativeStatus {
 
     public static final String YES = "YES";
     public static final String NO = "NO";
-    public static final String AWAITING_DATA = "AWAITING_DATA";
+    public static final String NO_DATA = "NO_DATA";
 }

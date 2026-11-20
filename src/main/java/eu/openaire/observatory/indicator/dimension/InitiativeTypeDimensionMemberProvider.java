@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Fixed member list for the "initiativeType" dimension used by the collapsed
- * oa.eu_country_coverage / oa.country_initiative_status / oa.country_policy_status indicators (all
+ * oa.country_initiative_status / oa.country_policy_status indicators (all
  * backed by the survey stats tool) — there's no backing storage for this vocabulary. It is the grid
  * of every {@link OpenScienceArea} by every {@link OpenScienceArea.InitiativeKind}, plus
  * {@link OpenScienceArea#IMMEDIATE_OA_POLICY}. Each member maps to one Yes/No survey question, and

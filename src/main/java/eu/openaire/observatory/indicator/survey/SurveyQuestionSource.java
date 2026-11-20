@@ -284,15 +284,15 @@ final class SurveyQuestionSource {
         }
 
         /**
-         * Every listed country as Yes, No or Awaiting data. A missing answer and an unexpected value
-         * (e.g. numeric data where Yes/No is expected) both read as Awaiting data.
+         * Every listed country as Yes, No or No data. A missing answer and an unexpected value
+         * (e.g. numeric data where Yes/No is expected) both read as No data.
          */
         Map<String, String> statuses() {
             Map<String, String> byCountry = new LinkedHashMap<>();
-            rawByCountry.forEach((country, raw) -> byCountry.put(country, isNoAnswer(raw) ? InitiativeStatus.AWAITING_DATA : switch (raw) {
+            rawByCountry.forEach((country, raw) -> byCountry.put(country, isNoAnswer(raw) ? InitiativeStatus.NO_DATA : switch (raw) {
                 case "Yes" -> InitiativeStatus.YES;
                 case "No" -> InitiativeStatus.NO;
-                default -> InitiativeStatus.AWAITING_DATA;
+                default -> InitiativeStatus.NO_DATA;
             }));
             return byCountry;
         }

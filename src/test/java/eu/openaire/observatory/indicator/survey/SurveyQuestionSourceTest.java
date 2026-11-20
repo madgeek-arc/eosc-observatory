@@ -212,7 +212,7 @@ class SurveyQuestionSourceTest {
 
         assertThat(answers.respondents()).isEqualTo(3);
         assertThat(answers.statuses()).containsEntry("GR", InitiativeStatus.YES)
-            .containsEntry("DE", InitiativeStatus.AWAITING_DATA).containsEntry("FR", InitiativeStatus.AWAITING_DATA);
+            .containsEntry("DE", InitiativeStatus.NO_DATA).containsEntry("FR", InitiativeStatus.NO_DATA);
     }
 
     private SurveyQuestionSource source(boolean bundleEnabled, int maxUpstreamCalls, PausedSurveyQuestions paused,
