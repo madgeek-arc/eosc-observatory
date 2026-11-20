@@ -120,6 +120,18 @@ public class IndicatorDefinitionCatalog {
         COUNTRY_DIMENSION
     );
 
+    /**
+     * Per-year aggregation for a boolean held per country and weighted by its researcher count:
+     * grouped by country each country keeps its value, otherwise the countries collapse into the
+     * researcher-weighted share of true values.
+     */
+    private static final AggregationPolicy RESEARCHER_WEIGHTED_BY_COUNTRY_AGGREGATION_POLICY = new AggregationPolicy(
+        AggregationType.WEIGHTED_SHARE_TRUE,
+        Set.of(AggregationType.NONE, AggregationType.WEIGHTED_SHARE_TRUE),
+        NullHandling.EXCLUDE,
+        COUNTRY_DIMENSION
+    );
+
     private final Map<String, IndicatorDefinition> definitionsByCode;
     private final Map<String, DimensionDefinition> dimensionsByCode;
 
@@ -567,24 +579,27 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Inventory row "Coverage of Researchers by National Open Science Policies in Europe": the share
-     * of researchers (survey Question1, FTE) in countries answering Yes to a {@code *_POLICY}
-     * initiativeType's question, out of every country with a researcher count that year. Only the
-     * policy members of initiativeType are accepted. Supports a real multi-year trend and fans out
-     * one point per initiativeType when grouped by it.
+     * Inventory row "Coverage of Researchers by National Open Science Policies in Europe": whether a
+     * country's researchers (survey Question1, FTE) are covered by a Yes to a {@code *_POLICY}
+     * initiativeType's question. Grouped by country, one boolean per country; otherwise the
+     * researcher-weighted share of those booleans, out of every country with a researcher count that
+     * year. Only the policy members of initiativeType are accepted. Supports a real multi-year trend
+     * and fans out one point per initiativeType when grouped by it.
      */
     private static IndicatorDefinition researcherPolicyCoverage() {
         return definition(
             RESEARCHER_POLICY_COVERAGE, "Coverage of Researchers by National Open Science Policies",
-            "Percentage of researchers (survey Question1, FTE) in countries with a Yes on the given "
-                + "policy initiativeType's question, out of the researchers of every country with a "
-                + "researcher count that year. An optional country filter narrows both numerator and "
-                + "denominator; grouping by country instead returns one 0%/100% row per country. One "
-                + "point per initiativeType when grouped by it; a real multi-year trend when a "
-                + "timeSeries range is requested.",
-            IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
-            NO_AGGREGATION_POLICY,
-            new RatioPolicy(ZeroDenominatorHandling.NULL),
+            "Whether each country's researchers (survey Question1, FTE) are covered by a Yes on the "
+                + "given policy initiativeType's question. Grouped by country: one boolean per country "
+                + "(null when it gave no Yes/No answer or has no researcher count). Not grouped by "
+                + "country (WEIGHTED_SHARE_TRUE, default): the percentage of researchers in countries "
+                + "with a Yes, out of the researchers of every country with a researcher count that "
+                + "year — a country with no answer counts as not Yes. An optional country filter "
+                + "narrows the countries considered. One point per initiativeType when grouped by it; "
+                + "a real multi-year trend when a timeSeries range is requested.",
+            IndicatorValueType.BOOLEAN, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.SCALAR,
+            RESEARCHER_WEIGHTED_BY_COUNTRY_AGGREGATION_POLICY,
+            null,
             Set.of(policyInitiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
             TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
         );

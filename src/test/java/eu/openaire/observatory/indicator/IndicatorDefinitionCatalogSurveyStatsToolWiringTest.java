@@ -127,6 +127,45 @@ class IndicatorDefinitionCatalogSurveyStatsToolWiringTest {
     }
 
     @Test
+    void researcherPolicyCoverageDefaultsToBooleansPerCountryAndAWeightedShareOtherwise() {
+        var perCountry = IndicatorQueryBuilder.forIndicator(IndicatorCodes.RESEARCHER_POLICY_COVERAGE)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")), SURVEY_YEAR_2023)
+            .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
+            .build();
+        var acrossCountries = IndicatorQueryBuilder.forIndicator(IndicatorCodes.RESEARCHER_POLICY_COVERAGE)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")), SURVEY_YEAR_2023)
+            .build();
+
+        assertThat(validator.compile(perCountry, ALLOW_ALL).aggregation()).isEqualTo(AggregationType.NONE);
+        assertThat(validator.compile(acrossCountries, ALLOW_ALL).aggregation()).isEqualTo(AggregationType.WEIGHTED_SHARE_TRUE);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"NONE", "SHARE_TRUE", "COUNT_TRUE", "MEDIAN"})
+    void researcherPolicyCoverageAcrossCountriesRejectsAnyButTheWeightedShare(String aggregation) {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.RESEARCHER_POLICY_COVERAGE)
+            .withAggregation(AggregationType.valueOf(aggregation))
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")), SURVEY_YEAR_2023)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidAggregationException.class);
+    }
+
+    @Test
+    void researcherPolicyCoveragePerCountrySeriesAllowsNoSeriesAggregation() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.RESEARCHER_POLICY_COVERAGE)
+            .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))
+            .withGroupBy(IndicatorCodes.COUNTRY_DIMENSION)
+            .withTimeSeries(new TimeSeriesRequest(2022, 2023, null))
+            .withSeriesAggregations(SeriesAggregationType.AVG)
+            .build();
+
+        assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+            .isInstanceOf(InvalidSeriesAggregationException.class);
+    }
+
+    @Test
     void yesShareSeriesAllowsMedian() {
         var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.COUNTRY_INITIATIVE_STATUS)
             .withFilters(new IndicatorFilter(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.EQ, List.of("OA_PUBLICATION_POLICY")))

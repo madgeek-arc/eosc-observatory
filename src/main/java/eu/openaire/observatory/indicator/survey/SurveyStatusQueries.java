@@ -110,11 +110,17 @@ final class SurveyStatusQueries {
     }
 
     /**
-     * Share of researchers (survey Question1, FTE) in countries answering Yes to a {@code *_POLICY}
-     * question. The denominator is every country with a numeric researcher count that year, so a
-     * country with no policy answer still counts towards it. An optional country filter narrows both
-     * sides. Grouping by country returns 100, 0, or {@code null} when the country's researcher count
-     * or Yes/No answer is missing. Grouping by initiativeType fans out one point per policy area.
+     * Researcher coverage by a {@code *_POLICY} question's Yes answers, shaped by the plan's
+     * aggregation.
+     *
+     * <p>{@link AggregationType#NONE}: one boolean per country, {@code null} when the country's
+     * researcher count (survey Question1, FTE) or Yes/No answer is missing.
+     *
+     * <p>{@link AggregationType#WEIGHTED_SHARE_TRUE}: the share of researchers in countries answering
+     * Yes. The denominator is every country with a researcher count that year, so a country with no
+     * policy answer still counts towards it. An optional country filter narrows both sides.
+     *
+     * <p>Grouping by initiativeType fans out one point per policy area.
      * A paused question emits no point and is listed in the exclusions instead: a paused Question1
      * drops the whole year, a paused policy question drops that area for the year.
      */
@@ -122,7 +128,7 @@ final class SurveyStatusQueries {
         CountrySelection countries = CountrySelection.from(plan);
         List<String> types = plan.filterValues(INITIATIVE_TYPE_DIMENSION);
         boolean byType = plan.groupByCodes().contains(INITIATIVE_TYPE_DIMENSION);
-        boolean byCountry = plan.groupByCodes().contains(COUNTRY_DIMENSION);
+        boolean perCountry = plan.aggregation() == AggregationType.NONE;
 
         List<IndicatorDataPoint> data = new ArrayList<>();
         List<IndicatorExclusion> exclusions = new ArrayList<>();
@@ -145,15 +151,11 @@ final class SurveyStatusQueries {
                 if (byType) {
                     typeDimensions.put(INITIATIVE_TYPE_DIMENSION, type);
                 }
-                if (byCountry) {
+                if (perCountry) {
                     countries.narrow(statuses).forEach((country, status) -> {
                         Map<String, Object> dimensions = new LinkedHashMap<>(typeDimensions);
                         dimensions.put(COUNTRY_DIMENSION, country);
-                        boolean answered = InitiativeStatus.YES.equals(status) || InitiativeStatus.NO.equals(status);
-                        Object value = answered && researchers.containsKey(country)
-                            ? RatioPercentage.of(InitiativeStatus.YES.equals(status) ? 1 : 0, 1)
-                            : null;
-                        data.add(new IndicatorDataPoint(dimensions, value));
+                        data.add(new IndicatorDataPoint(dimensions, researchers.containsKey(country) ? toBoolean(status) : null));
                     });
                 } else {
                     data.add(new IndicatorDataPoint(
@@ -165,7 +167,7 @@ final class SurveyStatusQueries {
         if (byType) {
             dimensionKeys.add(INITIATIVE_TYPE_DIMENSION);
         }
-        if (byCountry) {
+        if (perCountry) {
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
         return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data, exclusions);

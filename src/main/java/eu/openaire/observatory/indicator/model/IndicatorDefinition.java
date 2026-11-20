@@ -51,7 +51,8 @@ public record IndicatorDefinition(
 
     /**
      * Value type, unit and format of what a query aggregated by {@code aggregation} returns: a share
-     * or count of true values for {@link AggregationType#SHARE_TRUE}/{@link AggregationType#COUNT_TRUE},
+     * or count of true values for {@link AggregationType#SHARE_TRUE}/{@link AggregationType#WEIGHTED_SHARE_TRUE}/
+     * {@link AggregationType#COUNT_TRUE},
      * this indicator's own otherwise (including a {@code null} aggregation).
      */
     public ResultShape resultShape(AggregationType aggregation) {
@@ -59,7 +60,7 @@ public record IndicatorDefinition(
             return new ResultShape(valueType, unit, format);
         }
         return switch (aggregation) {
-            case SHARE_TRUE -> new ResultShape(IndicatorValueType.DECIMAL, UnitType.PERCENT, IndicatorFormat.PERCENTAGE);
+            case SHARE_TRUE, WEIGHTED_SHARE_TRUE -> new ResultShape(IndicatorValueType.DECIMAL, UnitType.PERCENT, IndicatorFormat.PERCENTAGE);
             case COUNT_TRUE -> new ResultShape(IndicatorValueType.INTEGER, UnitType.COUNT, IndicatorFormat.NUMBER);
             default -> new ResultShape(valueType, unit, format);
         };

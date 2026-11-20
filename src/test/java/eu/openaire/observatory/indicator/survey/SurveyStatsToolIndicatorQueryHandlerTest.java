@@ -27,12 +27,10 @@ import eu.openaire.observatory.indicator.model.IndicatorStatus;
 import eu.openaire.observatory.indicator.model.IndicatorValueType;
 import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.NullHandling;
-import eu.openaire.observatory.indicator.model.RatioPolicy;
 import eu.openaire.observatory.indicator.model.RenderHint;
 import eu.openaire.observatory.indicator.model.TimePolicy;
 import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
-import eu.openaire.observatory.indicator.model.ZeroDenominatorHandling;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQueryBuilder;
 import eu.openaire.observatory.indicator.result.ExclusionReason;
@@ -870,7 +868,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType), range, AggregationType.NONE));
         plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType), range, AggregationType.SHARE_TRUE));
         plans.add(plan(countryInitiativeStatusDefinition(), allTypes, List.of(byType, byCountry), range, AggregationType.NONE));
-        plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
+        plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType), range, AggregationType.WEIGHTED_SHARE_TRUE));
         plans.add(plan(researcherPolicyCoverageDefinition(), policyTypes, List.of(byType, byCountry), range, AggregationType.NONE));
         plans.add(plan(countryPolicyStatusDefinition(), policyTypes, List.of(byType), range, AggregationType.NONE));
         plans.add(plan(monitoredAreasCountDefinition(), List.of(), List.of(), range, AggregationType.NONE));
@@ -1123,9 +1121,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
     private static IndicatorDefinition researcherPolicyCoverageDefinition() {
         return new IndicatorDefinition(
             UUID.randomUUID(), IndicatorCodes.RESEARCHER_POLICY_COVERAGE, "Coverage of Researchers", "desc",
-            IndicatorValueType.DECIMAL, IndicatorSemanticType.RATIO, UnitType.PERCENT, IndicatorFormat.PERCENTAGE, RenderHint.SCALAR,
-            new AggregationPolicy(AggregationType.NONE, Set.of(AggregationType.NONE), NullHandling.EXCLUDE),
-            new RatioPolicy(ZeroDenominatorHandling.NULL),
+            IndicatorValueType.BOOLEAN, IndicatorSemanticType.ATTRIBUTE, UnitType.NONE, IndicatorFormat.YES_NO, RenderHint.SCALAR,
+            new AggregationPolicy(AggregationType.WEIGHTED_SHARE_TRUE,
+                Set.of(AggregationType.NONE, AggregationType.WEIGHTED_SHARE_TRUE),
+                NullHandling.EXCLUDE, IndicatorCodes.COUNTRY_DIMENSION),
+            null,
             Set.of(initiativeTypeFilterGroupBinding(), optionalSurveyYearBinding()),
             trendTimePolicy(),
             TemporalNature.STOCK,
@@ -1367,11 +1367,13 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var handler = handlerReturningEachInTurn(List.of(RESEARCHERS_GR_DE_FR, POLICY_GR_YES_DE_NO_FR_YES));
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         // GR + FR = 200 of 500 researchers, unlike the unweighted 2 of 3 countries.
         assertThat(result.data()).hasSize(1);
         assertThat(result.data().get(0).value()).isEqualTo(40.0);
+        assertThat(result.metadata().valueType()).isEqualTo(IndicatorValueType.DECIMAL);
+        assertThat(result.metadata().unit()).isEqualTo(UnitType.PERCENT);
         assertThat(capturedRequests).hasSize(2);
     }
 
@@ -1382,7 +1384,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             POLICY_GR_YES_DE_NO_FR_YES));
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
     }
@@ -1394,7 +1396,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",null]}]}}]}"));
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data().get(0).value()).isEqualTo(20.0);
     }
@@ -1407,13 +1409,13 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE", "XX"))
         );
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
     }
 
     @Test
-    void researcherPolicyCoverageGroupedByCountryReturns100Or0OrNull() {
+    void researcherPolicyCoverageGroupedByCountryReturnsTrueFalseOrNull() {
         var handler = handlerReturningEachInTurn(List.of(
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"100\"]},{\"row\":[\"DE\",\"300\"]},{\"row\":[\"IT\",\"200\"]}]}}]}",
             "{\"datasets\":[{\"series\":{\"result\":[{\"row\":[\"GR\",\"Yes\"]},{\"row\":[\"DE\",\"No\"]},{\"row\":[\"FR\",\"Yes\"]},{\"row\":[\"IT\",null]}]}}]}"));
@@ -1423,9 +1425,11 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
 
         assertThat(result.dimensions()).containsExactly(IndicatorCodes.COUNTRY_DIMENSION);
+        assertThat(result.metadata().valueType()).isEqualTo(IndicatorValueType.BOOLEAN);
+        assertThat(result.metadata().unit()).isEqualTo(UnitType.NONE);
         assertThat(result.data()).hasSize(4);
-        assertThat(valueFor(result, "GR")).isEqualTo(100.0);
-        assertThat(valueFor(result, "DE")).isEqualTo(0.0);
+        assertThat(valueFor(result, "GR")).isEqualTo(true);
+        assertThat(valueFor(result, "DE")).isEqualTo(false);
         assertThat(valueFor(result, "FR")).isNull();
         assertThat(valueFor(result, "IT")).isNull();
     }
@@ -1440,7 +1444,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
             IndicatorCodes.INITIATIVE_TYPE_DIMENSION, FilterOperator.IN, List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")));
         var timeRange = new ResolvedTimeRange(2022, 2023, MissingPeriodHandling.NULL_FILL);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(capturedRequests).hasSize(6);
         assertThat(result.dimensions()).containsExactlyInAnyOrder("period", IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
@@ -1453,7 +1457,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var handler = handlerWithPausedQuestions(year -> Set.of("Question1"), POLICY_GR_YES_DE_NO_FR_YES);
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data()).isEmpty();
         assertThat(result.exclusions()).containsExactly(IndicatorExclusion.omitted(2023, ExclusionReason.QUESTION_PAUSED));
@@ -1465,7 +1469,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var handler = handlerWithPausedQuestions(year -> Set.of("Question6"), RESEARCHERS_GR_DE_FR);
         var filters = List.of(INITIATIVE_TYPE_OA_PUBLICATION_POLICY, SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, List.of(), null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data()).isEmpty();
         assertThat(result.exclusions()).containsExactly(
@@ -1481,7 +1485,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
                 List.of("OA_PUBLICATION_POLICY", "OPEN_DATA_POLICY")),
             SURVEY_YEAR_2023);
 
-        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.NONE));
+        var result = handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, null, AggregationType.WEIGHTED_SHARE_TRUE));
 
         assertThat(result.data()).singleElement()
             .satisfies(dp -> assertThat(dp.dimensions()).containsEntry(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, "OPEN_DATA_POLICY"));
@@ -1500,7 +1504,7 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         var timeRange = new ResolvedTimeRange(2022, 2023, MissingPeriodHandling.NULL_FILL);
 
         var result = new TimeSeriesNormalizer(new DimensionMemberProviderRegistry(List.of())).normalize(
-            handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.NONE)),
+            handler.execute(plan(researcherPolicyCoverageDefinition(), filters, groupBy, timeRange, AggregationType.WEIGHTED_SHARE_TRUE)),
             timeRange, filters);
 
         // 2022: Question1 + both areas; 2023: Question1 + the unpaused area only.

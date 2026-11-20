@@ -10,9 +10,9 @@ package eu.openaire.observatory.indicator.model;
  * {@link IndicatorSemanticType#RATIO} and handled entirely by that indicator's own execution
  * binding — see {@link RatioPolicy}.
  *
- * <p>{@link #SHARE_TRUE} and {@link #COUNT_TRUE} collapse boolean values (one per member of the
- * policy's {@link AggregationPolicy#collapsedDimension()}) rather than numbers; the numeric members
- * collapse numbers.
+ * <p>{@link #SHARE_TRUE}, {@link #WEIGHTED_SHARE_TRUE} and {@link #COUNT_TRUE} collapse boolean
+ * values (one per member of the policy's {@link AggregationPolicy#collapsedDimension()}) rather
+ * than numbers; the numeric members collapse numbers.
  */
 public enum AggregationType {
     SUM,
@@ -24,7 +24,18 @@ public enum AggregationType {
     LAST,
     /** Percentage of the collapsed members whose value is true; a member with no value counts as not true. */
     SHARE_TRUE,
+    /**
+     * Percentage of the collapsed members' weight held by members whose value is true. The indicator
+     * defines each member's weight; a member with no value counts as not true, and a member without a
+     * weight is left out of both sides.
+     */
+    WEIGHTED_SHARE_TRUE,
     /** Number of the collapsed members whose value is true. */
     COUNT_TRUE,
-    NONE
+    NONE;
+
+    /** Whether this aggregation collapses boolean values rather than numbers. */
+    public boolean collapsesBooleans() {
+        return this == SHARE_TRUE || this == WEIGHTED_SHARE_TRUE || this == COUNT_TRUE;
+    }
 }

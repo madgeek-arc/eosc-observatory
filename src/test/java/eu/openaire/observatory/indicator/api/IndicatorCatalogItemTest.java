@@ -101,6 +101,26 @@ class IndicatorCatalogItemTest {
             .satisfies(capability -> assertThat(capability.allowedSeriesAggregations()).isEmpty());
     }
 
+    @Test
+    void researcherPolicyCoverageListsTheWeightedShareAndThePerCountryBoolean() {
+        var definition = new IndicatorDefinitionCatalog().get(IndicatorCodes.RESEARCHER_POLICY_COVERAGE);
+
+        var item = IndicatorCatalogItem.from(definition, code -> IndicatorFixtures.countryDimension());
+
+        assertThat(item.defaultAggregation()).isEqualTo(AggregationType.WEIGHTED_SHARE_TRUE);
+        assertThat(item.format()).isEqualTo("percentage");
+        assertThat(item.allowedSeriesAggregations()).contains(SeriesAggregationType.MEDIAN);
+        assertThat(item.aggregations())
+            .extracting(IndicatorAggregationCapability::aggregation, IndicatorAggregationCapability::format)
+            .containsExactly(
+                tuple(AggregationType.WEIGHTED_SHARE_TRUE, "percentage"),
+                tuple(AggregationType.NONE, "yes-no"));
+        assertThat(item.aggregations())
+            .filteredOn(capability -> capability.aggregation() == AggregationType.NONE)
+            .singleElement()
+            .satisfies(capability -> assertThat(capability.allowedSeriesAggregations()).isEmpty());
+    }
+
     private static IndicatorDefinition mapIndicator(String code) {
         return new IndicatorDefinition(
             UUID.randomUUID(), code, "National OA Initiative Status", "desc",

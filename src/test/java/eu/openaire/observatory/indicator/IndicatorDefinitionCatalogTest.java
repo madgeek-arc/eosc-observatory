@@ -68,10 +68,31 @@ class IndicatorDefinitionCatalogTest {
     }
 
     @Test
+    void researcherPolicyCoverageIsABooleanPerCountryAndAWeightedPercentageAcrossCountries() {
+        var definition = catalog.get(IndicatorCodes.RESEARCHER_POLICY_COVERAGE);
+
+        assertThat(definition.aggregationPolicy().allowedAggregations())
+            .containsExactlyInAnyOrder(AggregationType.NONE, AggregationType.WEIGHTED_SHARE_TRUE);
+        assertThat(definition.resultShape(AggregationType.NONE))
+            .isEqualTo(new ResultShape(IndicatorValueType.BOOLEAN, UnitType.NONE, IndicatorFormat.YES_NO));
+        assertThat(definition.resultShape(AggregationType.WEIGHTED_SHARE_TRUE))
+            .isEqualTo(new ResultShape(IndicatorValueType.DECIMAL, UnitType.PERCENT, IndicatorFormat.PERCENTAGE));
+        assertThat(definition.defaultAggregation(List.of(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION)))
+            .isEqualTo(AggregationType.NONE);
+        assertThat(definition.defaultAggregation(List.of(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)))
+            .isEqualTo(AggregationType.WEIGHTED_SHARE_TRUE);
+        assertThat(definition.seriesAggregations(AggregationType.NONE)).isEmpty();
+        assertThat(definition.seriesAggregations(AggregationType.WEIGHTED_SHARE_TRUE)).containsExactly(
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
+            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
+            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+    }
+
+    @Test
     void onlyBooleansCollapsedAcrossADimensionAllowTheBooleanAggregations() {
         for (var definition : catalog.getAll()) {
             var allowed = definition.aggregationPolicy().allowedAggregations();
-            boolean booleanAggregations = allowed.contains(AggregationType.SHARE_TRUE) || allowed.contains(AggregationType.COUNT_TRUE);
+            boolean booleanAggregations = allowed.stream().anyMatch(AggregationType::collapsesBooleans);
             boolean collapsedBoolean = definition.valueType() == IndicatorValueType.BOOLEAN
                 && definition.aggregationPolicy().collapsedDimension() != null;
             assertThat(booleanAggregations).as(definition.code()).isEqualTo(collapsedBoolean);

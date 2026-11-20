@@ -741,6 +741,29 @@ class IndicatorPresetCatalogTest {
             .containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
     }
 
+    @Test
+    void researcherCoveragePresetIsAPercentageAcrossCountriesAndYesNoPerCountry() {
+        IndicatorPreset osp5 = catalog.get("osp-5");
+        List<SeriesAggregationType> shareSeries = List.of(
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
+            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
+            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+
+        assertThat(osp5.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(osp5.viewFor(List.of(), 2023, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.PERCENTAGE, List.of());
+        assertThat(osp5.viewFor(List.of(), 2021, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.PERCENTAGE, shareSeries);
+        assertThat(osp5.viewFor(List.of("GR"), 2023, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.YES_NO, List.of());
+        assertThat(osp5.viewFor(List.of("GR"), 2021, 2023))
+            .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
+            .containsExactly(IndicatorFormat.YES_NO, List.of());
+    }
+
     private List<String> idsInGroup(IndicatorGroup group) {
         return catalog.getAll().stream()
             .filter(preset -> preset.group() == group)
