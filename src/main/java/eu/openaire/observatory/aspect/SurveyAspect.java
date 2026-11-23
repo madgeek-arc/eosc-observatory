@@ -162,9 +162,11 @@ public class SurveyAspect {
 
     private void notifyReopenedIfNeeded(Model existing, Model model, String id) {
         if (existing.isActive() || !model.isActive()) return;
-        SurveySettings settings = surveyNotificationSettingsService.getByType(model.getType());
-        if (settings != null && !settings.isNotifyOnReopened()) return;
         try {
+            boolean notify = surveyNotificationSettingsService.findByType(model.getType())
+                    .map(SurveySettings::isNotifyOnReopened)
+                    .orElse(true);
+            if (!notify) return;
             emailSurveyService.notifyReopened(id);
         } catch (Exception e) {
             logger.warn("Failed to send survey reopened email [surveyId={}]", id, e);
@@ -179,10 +181,11 @@ public class SurveyAspect {
                                 .atZone(java.time.ZoneId.systemDefault()).toLocalDate());
         if (!deadlineChanged || model.getSubmissionCloseAt() == null || !surveyHasStarted) return;
 
-        SurveySettings settings = surveyNotificationSettingsService.getByType(model.getType());
-        if (settings != null && !settings.isNotifyOnDeadlineChange()) return;
-
         try {
+            boolean notify = surveyNotificationSettingsService.findByType(model.getType())
+                    .map(SurveySettings::isNotifyOnDeadlineChange)
+                    .orElse(true);
+            if (!notify) return;
             emailSurveyService.notifyDeadlineChange(id, model.getSubmissionCloseAt());
         } catch (Exception e) {
             logger.warn("Failed to send deadline change email [surveyId={}]", id, e);

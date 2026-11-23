@@ -277,7 +277,7 @@ public class EmailSurveyService {
             List<Model> surveys = surveyService.getByType(filter, null).getResults();
             for (Model model : surveys) {
                 try {
-                    SurveySettings settings = surveyNotificationSettingsService.getByType(model.getType());
+                    SurveySettings settings = surveyNotificationSettingsService.findByType(model.getType()).orElse(null);
 
                     if (model.getSubmissionStartAt() != null) {
                         LocalDate startDate = toLocalDate(model.getSubmissionStartAt());

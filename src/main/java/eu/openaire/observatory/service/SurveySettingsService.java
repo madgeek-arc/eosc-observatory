@@ -19,9 +19,22 @@ package eu.openaire.observatory.service;
 import eu.openaire.observatory.domain.SurveySettings;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 
+import java.util.Optional;
+
 public interface SurveySettingsService extends CrudService<SurveySettings> {
 
+    /**
+     * @throws ResourceNotFoundException when no settings exist for the survey type
+     */
     SurveySettings getByType(String surveyType);
+
+    /**
+     * Finds the settings of a survey type.
+     *
+     * @param surveyType the survey type
+     * @return the settings, or empty when none exist for the survey type
+     */
+    Optional<SurveySettings> findByType(String surveyType);
 
     SurveySettings upsert(SurveySettings settings);
 
