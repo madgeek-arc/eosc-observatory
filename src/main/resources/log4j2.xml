@@ -9,14 +9,14 @@
     </Properties>
     <Appenders>
         <Console name="Console" target="SYSTEM_OUT">
-            <PatternLayout
+            <PatternLayout disableAnsi="true"
                     pattern="${LOG_PATTERN}"/>
         </Console>
 
 
         <RollingFile name="RollingFile" fileName="${baseDir}/${app}.log"
                      filePattern="${baseDir}/$${date:yyyy-MM}/${app}-%d{yyyy-MM-dd_HH:mm:ss}.log.gz">
-            <PatternLayout
+            <PatternLayout disableAnsi="true"
                     pattern="${LOG_PATTERN}"/>
             <Policies>
                 <OnStartupTriggeringPolicy/>
@@ -25,8 +25,12 @@
             </Policies>
             <DefaultRolloverStrategy>
                 <Delete basePath="${baseDir}" maxDepth="2">
-                    <IfFileName glob="*/${app}-*.log.gz"/>
-                    <IfLastModified age="180d"/>
+                    <IfFileName glob="*/${app}-*.log.gz">
+                        <IfAny>
+                            <IfLastModified age="180d"/>
+                            <IfAccumulatedFileSize exceeds="2 GB"/>
+                        </IfAny>
+                    </IfFileName>
                 </Delete>
             </DefaultRolloverStrategy>
         </RollingFile>

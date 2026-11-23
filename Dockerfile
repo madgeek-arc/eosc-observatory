@@ -47,7 +47,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # Prevent runtime downloads
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-RUN groupadd -r observatory && useradd -r -g observatory observatory \
+RUN groupadd -r -g 10001 observatory \
+    && useradd -r --no-log-init -u 10001 -g observatory observatory \
+    && mkdir -p /app/logs \
     && chown -R observatory:observatory /app /ms-playwright
 
 USER observatory
