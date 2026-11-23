@@ -189,8 +189,9 @@ public class SurveyServiceImpl implements SurveyService {
             Editor editor = new Editor();
             editor.setUser(user.getId());
             editor.setRole(getUserRole(authentication, sara.getSurveyAnswer().getStakeholderId()));
-            sara.applyRevision(revision, editor);
-            cacheService.save(sara.getSurveyAnswer().getId(), sara);
+            if (sara.applyRevision(revision, editor)) {
+                cacheService.save(sara.getSurveyAnswer().getId(), sara);
+            }
         }
     }
 

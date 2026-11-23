@@ -22,15 +22,39 @@ import com.jayway.jsonpath.Option;
 import com.jayway.jsonpath.ReadContext;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
+import org.json.simple.JSONValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 public class JSONObjectUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(JSONObjectUtils.class);
+
+    /**
+     * Returns a deep copy of the given JSON object, or null if it is null.
+     *
+     * @param obj the JSON object to copy
+     * @return the copy
+     */
+    public static JSONObject deepCopy(JSONObject obj) {
+        return obj == null ? null : (JSONObject) JSONValue.parse(obj.toJSONString());
+    }
+
+    /**
+     * Whether two JSON objects hold the same content. Both are normalised through their JSON text,
+     * so key order and the Java types used for equal numbers do not matter.
+     *
+     * @param a a JSON object, or null
+     * @param b a JSON object, or null
+     * @return true if both are null or hold the same content
+     */
+    public static boolean sameContent(JSONObject a, JSONObject b) {
+        return Objects.equals(deepCopy(a), deepCopy(b));
+    }
 
     /**
      * <p>Generates the path to the required field in the provided JSON Object.

@@ -128,12 +128,33 @@ class SurveyAnswerCrudServiceTest {
         when(cacheService.fetchKeys("sa-*")).thenReturn(Set.of("sa-1", "sa-2"));
         when(cacheService.fetch("sa-1")).thenReturn(stale);
         when(cacheService.fetch("sa-2")).thenThrow(new RuntimeException("broken"));
+        staleAnswer.getAnswer().put("question", "edited");
+        doReturn(createSurveyAnswer("survey-1", "stakeholder-1", "sa-1")).when(service).getPersisted("sa-1");
         doReturn(staleAnswer).when(service).update("sa-1", staleAnswer);
 
         service.autoSaveCache();
 
         verify(service).update("sa-1", staleAnswer);
         verify(cacheService).fetch("sa-2");
+    }
+
+    @Test
+    void autoSaveCacheDiscardsStaleEntryWhoseAnswerIsUnchanged() throws ResourceNotFoundException {
+        SurveyAnswer draft = createSurveyAnswer("survey-1", "stakeholder-1", "sa-1");
+        draft.getAnswer().put("question", "same");
+        SurveyAnswerRevisionsAggregation stale = new SurveyAnswerRevisionsAggregation(draft);
+        stale.getCreated().setTime(System.currentTimeMillis() - 700_000L);
+        SurveyAnswer persisted = createSurveyAnswer("survey-1", "stakeholder-1", "sa-1");
+        persisted.getAnswer().put("question", "same");
+
+        when(cacheService.fetchKeys("sa-*")).thenReturn(Set.of("sa-1"));
+        when(cacheService.fetch("sa-1")).thenReturn(stale);
+        doReturn(persisted).when(service).getPersisted("sa-1");
+
+        service.autoSaveCache();
+
+        verify(service, never()).update(anyString(), any(SurveyAnswer.class));
+        verify(cacheService).remove("sa-1");
     }
 
     @Test
@@ -146,6 +167,7 @@ class SurveyAnswerCrudServiceTest {
             return Set.of(RedisCacheService.PREFIX + "sa-1");
         });
         when(cacheService.fetch(RedisCacheService.PREFIX + "sa-1")).thenReturn(latest);
+        doReturn(createSurveyAnswer("survey-1", "stakeholder-1", "sa-1")).when(service).getPersisted("sa-1");
         doAnswer(i -> {
             assertEquals("edit during cleanup", latest.getSurveyAnswer().getAnswer().get("pending"));
             return latest.getSurveyAnswer();

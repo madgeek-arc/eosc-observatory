@@ -50,8 +50,19 @@ public class SurveyAnswerRevisionsAggregation implements Serializable {
         this.revisions = new ArrayList<>();
     }
 
-    public void applyRevision(Revision revision, Editor editor) {
+    /**
+     * Applies a revision to the answer. A revision that leaves the answer unchanged (e.g. setting a field
+     * to its current value, or deleting or moving a missing field) is not recorded: the revision, its
+     * editor and the history entry are only kept when the answer content actually changes.
+     *
+     * @param revision the revision to apply
+     * @param editor   the user applying it
+     * @return whether the answer changed
+     */
+    public boolean applyRevision(Revision revision, Editor editor) {
         JSONObject ans = this.getSurveyAnswer().getAnswer();
+        // JsonPath mutates the answer in place, so the comparison needs a detached copy.
+        JSONObject before = JSONObjectUtils.deepCopy(ans);
 
         switch (revision.getAction().getType()) {
             case ADD -> ans = JSONObjectUtils.add(revision.getField(), revision.getValue(), ans);
@@ -83,9 +94,14 @@ public class SurveyAnswerRevisionsAggregation implements Serializable {
         }
 
         this.getSurveyAnswer().setAnswer(ans);
+        if (JSONObjectUtils.sameContent(before, ans)) {
+            logger.debug("Revision on field '{}' left the answer unchanged; not recording it.", revision.getField());
+            return false;
+        }
         this.getRevisions().add(revision);
         this.addEditor(editor);
         this.updateHistory();
+        return true;
     }
 
     private void updateHistory() {
