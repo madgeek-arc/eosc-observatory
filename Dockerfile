@@ -18,7 +18,6 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-ins
     libdbus-1-3 \
     libatk1.0-0 \
     libatk-bridge2.0-0 \
-    libgio2.0-cil \
     libexpat1 \
     libatspi2.0-0 \
     libx11-6 \
