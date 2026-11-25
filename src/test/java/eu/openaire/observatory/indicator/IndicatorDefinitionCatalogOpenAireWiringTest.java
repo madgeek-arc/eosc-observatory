@@ -341,4 +341,36 @@ class IndicatorDefinitionCatalogOpenAireWiringTest {
                 .hasMessage("accessStatus and oaLicenseStatus cannot be combined for indicator publications.count");
         }
     }
+
+    static Stream<Arguments> twoBreakdowns() {
+        return Stream.of(
+            Arguments.of(IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION),
+            Arguments.of(IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION),
+            Arguments.of(IndicatorCodes.PUBLICATIONS_COUNT, IndicatorCodes.CLASSIFICATION_DIMENSION, IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION),
+            Arguments.of(IndicatorCodes.DATASETS_COUNT, IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION),
+            Arguments.of(IndicatorCodes.SOFTWARE_COUNT, IndicatorCodes.COUNTRY_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION));
+    }
+
+    @ParameterizedTest
+    @MethodSource("twoBreakdowns")
+    void aCountGroupedByTwoBreakdownsIsRejected(String indicatorCode, String first, String second) {
+        for (List<String> groupBy : List.of(List.of(first, second), List.of(second, first))) {
+            var query = IndicatorQueryBuilder.forIndicator(indicatorCode).withGroupBy(groupBy.toArray(String[]::new)).build();
+
+            assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL))
+                .isInstanceOf(IndicatorValidationException.class)
+                .hasMessageContaining(first).hasMessageContaining(second);
+        }
+    }
+
+    @Test
+    void aBreakdownCombinesWithAFilterOnAnotherAndWithAStatusGrouping() {
+        var query = IndicatorQueryBuilder.forIndicator(IndicatorCodes.PUBLICATIONS_COUNT)
+            .withFilters(new IndicatorFilter(IndicatorCodes.CLASSIFICATION_DIMENSION, FilterOperator.IN, List.of("Article", "Book")))
+            .withGroupBy(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION)
+            .build();
+
+        assertThat(validator.compile(query, ALLOW_ALL).groupByCodes())
+            .containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
+    }
 }

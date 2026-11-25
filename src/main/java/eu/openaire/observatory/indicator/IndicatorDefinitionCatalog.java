@@ -234,6 +234,7 @@ public class IndicatorDefinitionCatalog {
      * and grouping (unlike country, which has separate filter/group fields). Also filter-only
      * (no groupBy) by goldOA and greenOA — two independent YES/NO flags (e.g. both goldOA=YES and
      * greenOA=YES together for "gold and green"), typically combined with a fieldOfScience groupBy.
+     * At most one of country, classification and fieldOfScience can be grouped by.
      */
     private static IndicatorDefinition publicationsCount() {
         return definition(
@@ -256,8 +257,8 @@ public class IndicatorDefinitionCatalog {
                     OA_LICENSE_STATUS_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
                     Set.of(FilterOperator.EQ, FilterOperator.IN), false, true
                 ),
-                countryBinding(),
-                filterableGroupableBinding(CLASSIFICATION_DIMENSION),
+                countryBinding().withGroupExclusiveWith(CLASSIFICATION_DIMENSION, FIELD_OF_SCIENCE_DIMENSION),
+                filterableGroupableBinding(CLASSIFICATION_DIMENSION).withGroupExclusiveWith(FIELD_OF_SCIENCE_DIMENSION),
                 filterableGroupableBinding(FIELD_OF_SCIENCE_DIMENSION),
                 filterOnlyBinding(GOLD_OA_DIMENSION),
                 filterOnlyBinding(GREEN_OA_DIMENSION)
@@ -277,9 +278,7 @@ public class IndicatorDefinitionCatalog {
      * narrowed server-side to Article/Book/Conference object/Part of book or chapter of book, not
      * client-controlled). Also filterable/groupable by country (one or more countries OR'd together;
      * absent means every country of the configured geographic scope) — confirmed live:
-     * the europe_monitor profile accepts a genuine second simultaneous select-group field
-     * (classification + country), returning {@code [count, classification, country]} rows, not just
-     * the single-group {@code [count, classification]} shape used elsewhere.
+     * the europe_monitor profile accepts classification and country as simultaneous breakdowns.
      */
     private static IndicatorDefinition publicationsOaLicenseStatusCount() {
         return definition(
@@ -307,10 +306,8 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Dataset-entity counterpart to publicationsCount() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=dataset
-     * instead of entity=publication. Also filterable/groupable by classification (e.g. "Dataset",
-     * "Collection") — fieldOfScience is publication-only, not evidenced for datasets in the legacy UI.
+     * Dataset counts in the configured geographic scope, filterable/groupable by accessStatus, country
+     * and classification (e.g. "Dataset", "Collection"); at most one of the last two can be grouped by.
      */
     private static IndicatorDefinition datasetsCount() {
         return definition(
@@ -327,7 +324,7 @@ public class IndicatorDefinitionCatalog {
                     ACCESS_STATUS_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
                     Set.of(FilterOperator.EQ), false
                 ),
-                countryBinding(),
+                countryBinding().withGroupExclusiveWith(CLASSIFICATION_DIMENSION),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
             COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
@@ -335,10 +332,8 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Software-entity counterpart to publicationsCount()/datasetsCount() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=software.
-     * Also filterable/groupable by classification (e.g. "Software") — fieldOfScience is
-     * publication-only, not evidenced for software.
+     * Software counts in the configured geographic scope, filterable/groupable by accessStatus, country
+     * and classification (e.g. "Software"); at most one of the last two can be grouped by.
      */
     private static IndicatorDefinition softwareCount() {
         return definition(
@@ -355,7 +350,7 @@ public class IndicatorDefinitionCatalog {
                     ACCESS_STATUS_DIMENSION, Set.of(DimensionUsage.FILTER, DimensionUsage.GROUP),
                     Set.of(FilterOperator.EQ), false
                 ),
-                countryBinding(),
+                countryBinding().withGroupExclusiveWith(CLASSIFICATION_DIMENSION),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
             COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
@@ -393,9 +388,8 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Open Data page counterpart to publicationsAccessStatusShare() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=dataset
-     * instead of entity=publication. Satisfies "Open Data in Europe (Open vs Closed)".
+     * The share of datasets with the required accessStatus, in the configured geographic scope;
+     * country filters and groups it. Satisfies "Open Data in Europe (Open vs Closed)".
      */
     private static IndicatorDefinition datasetsAccessStatusShare() {
         return definition(

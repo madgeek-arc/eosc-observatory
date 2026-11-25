@@ -17,6 +17,9 @@ import java.util.Set;
  *
  * <p>{@code exclusiveWith}: dimensions a query may not use (as a filter or a groupBy) together with
  * this one.
+ *
+ * <p>{@code groupExclusiveWith}: dimensions a query may not group by together with this one. Filtering
+ * by either is unaffected.
  */
 public record IndicatorDimensionBinding(
     String dimensionCode,
@@ -25,7 +28,8 @@ public record IndicatorDimensionBinding(
     boolean requiredFilter,
     boolean groupByRequiredForMultipleValues,
     List<String> allowedMembers,
-    Set<String> exclusiveWith
+    Set<String> exclusiveWith,
+    Set<String> groupExclusiveWith
 ) {
     public IndicatorDimensionBinding(
             String dimensionCode, Set<DimensionUsage> usages, Set<FilterOperator> allowedOperators, boolean requiredFilter) {
@@ -35,7 +39,7 @@ public record IndicatorDimensionBinding(
     public IndicatorDimensionBinding(
             String dimensionCode, Set<DimensionUsage> usages, Set<FilterOperator> allowedOperators, boolean requiredFilter,
             boolean groupByRequiredForMultipleValues) {
-        this(dimensionCode, usages, allowedOperators, requiredFilter, groupByRequiredForMultipleValues, List.of(), Set.of());
+        this(dimensionCode, usages, allowedOperators, requiredFilter, groupByRequiredForMultipleValues, List.of(), Set.of(), Set.of());
     }
 
     public IndicatorDimensionBinding {
@@ -43,6 +47,7 @@ public record IndicatorDimensionBinding(
         allowedOperators = Set.copyOf(allowedOperators);
         allowedMembers = List.copyOf(allowedMembers);
         exclusiveWith = Set.copyOf(exclusiveWith);
+        groupExclusiveWith = Set.copyOf(groupExclusiveWith);
     }
 
     /** Whether a filter on this dimension may name {@code memberCode} for this indicator. */
@@ -52,11 +57,16 @@ public record IndicatorDimensionBinding(
 
     public IndicatorDimensionBinding withAllowedMembers(List<String> members) {
         return new IndicatorDimensionBinding(dimensionCode, usages, allowedOperators, requiredFilter,
-            groupByRequiredForMultipleValues, members, exclusiveWith);
+            groupByRequiredForMultipleValues, members, exclusiveWith, groupExclusiveWith);
     }
 
     public IndicatorDimensionBinding withExclusiveWith(String... dimensionCodes) {
         return new IndicatorDimensionBinding(dimensionCode, usages, allowedOperators, requiredFilter,
-            groupByRequiredForMultipleValues, allowedMembers, Set.of(dimensionCodes));
+            groupByRequiredForMultipleValues, allowedMembers, Set.of(dimensionCodes), groupExclusiveWith);
+    }
+
+    public IndicatorDimensionBinding withGroupExclusiveWith(String... dimensionCodes) {
+        return new IndicatorDimensionBinding(dimensionCode, usages, allowedOperators, requiredFilter,
+            groupByRequiredForMultipleValues, allowedMembers, exclusiveWith, Set.of(dimensionCodes));
     }
 }

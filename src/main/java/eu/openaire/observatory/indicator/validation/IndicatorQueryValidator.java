@@ -78,6 +78,7 @@ public class IndicatorQueryValidator {
 
         requireGroupByForMultiValuedFilters(definition, filters, query.groupBy());
         rejectExclusiveDimensions(definition, filters, query.groupBy());
+        rejectExclusiveGroupings(definition, query.groupBy());
 
         AggregationType aggregation = resolveAggregation(definition, query);
 
@@ -280,6 +281,21 @@ public class IndicatorQueryValidator {
                 if (used.contains(other)) {
                     throw new IndicatorValidationException(
                         binding.dimensionCode() + " and " + other + " cannot be combined for indicator " + definition.code());
+                }
+            }
+        }
+    }
+
+    /** Rejects a query that groups by two dimensions a binding declares exclusive as groupings. */
+    private void rejectExclusiveGroupings(IndicatorDefinition definition, List<String> groupBy) {
+        for (IndicatorDimensionBinding binding : definition.dimensionBindings()) {
+            if (!groupBy.contains(binding.dimensionCode())) {
+                continue;
+            }
+            for (String other : binding.groupExclusiveWith()) {
+                if (groupBy.contains(other)) {
+                    throw new IndicatorValidationException("grouping by both " + binding.dimensionCode() + " and " + other
+                        + " is not supported for indicator " + definition.code());
                 }
             }
         }
