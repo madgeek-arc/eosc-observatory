@@ -12,7 +12,7 @@ public record GeographicScope(String continent, List<String> countryCodes) {
     public static final String EUROPE = "Europe";
 
     public GeographicScope {
-        countryCodes = countryCodes == null ? List.of() : List.copyOf(countryCodes);
+        countryCodes = List.copyOf(countryCodes);
         if (continent == null && countryCodes.isEmpty()) {
             throw new IllegalArgumentException("A geographic scope needs a continent or at least one country");
         }

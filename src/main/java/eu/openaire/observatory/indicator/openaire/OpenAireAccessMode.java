@@ -4,11 +4,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Maps the catalog's "accessStatus" dimension member codes to OpenAIRE stats-tool's
- * own literal "result.access mode" values (confirmed against observatory-ui's explore-queries.ts,
- * which is the only place these literals are otherwise recorded).
- */
+/** The accessStatus dimension's members and the OpenAIRE "result.access mode" value of each. */
 public enum OpenAireAccessMode {
 
     OA("Open Access"),

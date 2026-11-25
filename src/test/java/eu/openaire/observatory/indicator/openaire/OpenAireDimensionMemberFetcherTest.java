@@ -4,9 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.openaire.observatory.indicator.dimension.DimensionMember;
 import eu.openaire.observatory.indicator.dimension.DimensionMembers;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
-import eu.openaire.observatory.indicator.openaire.OpenAireDimensionMemberFetcher;
-import eu.openaire.observatory.indicator.openaire.OpenAireQueryBuilder;
-import eu.openaire.observatory.indicator.openaire.OpenAireStatsToolClient;
 import eu.openaire.observatory.service.CacheService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -26,11 +23,9 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Same live-request-mocking pattern as OpenAireStatsToolIndicatorQueryHandlerTest — a fake
- * WebClient ExchangeFunction stands in for the real OpenAIRE stats-tool call.
- */
+/** A fake WebClient ExchangeFunction stands in for the OpenAIRE stats-tool. */
 class OpenAireDimensionMemberFetcherTest {
 
     private final List<String> capturedRequests = new ArrayList<>();
@@ -38,7 +33,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void firstSearchFetchesLiveAndPopulatesTheCache() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"],[\"66287\",\"2023\",\"Book\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"@Y\",\"Article\"],[\"66287\",\"@Y\",\"Book\"]]]}");
 
         DimensionMembers members = fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
@@ -51,7 +46,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void secondSearchWithTheSameKeyReusesTheCacheWithoutARepeatCall() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"@Y\",\"Article\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
@@ -61,7 +56,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void cachesTheFetchedValueWithADailyTtl() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"@Y\",\"Article\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
@@ -70,7 +65,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void queriesTheGivenGroupDimensionAndResultTypeForTheMostRecentCompleteYear() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"648\",\"2023\",\"Dataset\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"648\",\"@Y\",\"Dataset\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_DATASET);
 
@@ -80,13 +75,24 @@ class OpenAireDimensionMemberFetcherTest {
         assertThat(request).contains("\"values\":[\"" + (Year.now().getValue() - 1) + "\"]");
     }
 
+    @Test
+    void aRowOfAnotherYearIsRejectedAndNotCached() {
+        var fetcher = fetcherReturning("{\"data\":[[[\"648\",\"1999\",\"Dataset\"]]]}");
+
+        assertThatThrownBy(() -> fetcher.fetchCached(
+                "key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_DATASET))
+            .isInstanceOf(OpenAireQueryException.class);
+        assertThat(cache.store).isEmpty();
+    }
+
+    /** {@code @Y} in the response stands for the most recent complete year. */
     private OpenAireDimensionMemberFetcher fetcherReturning(String responseJson) {
         WebClient.Builder builder = WebClient.builder().exchangeFunction(request -> {
             String rawJson = request.url().getRawQuery().substring("json=".length());
             capturedRequests.add(URLDecoder.decode(rawJson, StandardCharsets.UTF_8));
             ClientResponse response = ClientResponse.create(HttpStatus.OK)
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                .body(responseJson)
+                .body(responseJson.replace("@Y", String.valueOf(Year.now().getValue() - 1)))
                 .build();
             return Mono.just(response);
         });

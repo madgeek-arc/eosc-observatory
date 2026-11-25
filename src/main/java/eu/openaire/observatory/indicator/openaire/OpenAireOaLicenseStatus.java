@@ -5,12 +5,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The "oaLicenseStatus" dimension's 5 members, backing publications.oa_license_status_count (the
- * europe_monitor-profiled indicator behind observatory-ui's distributionOfOAPublications). Reuses
- * {@link OpenAireAccessMode}'s literals rather than duplicating them — "Open Access" splits into two
- * license-flag-narrowed statuses here, "Embargo"/"Restricted"/"Closed Access" pass through unchanged
- * (confirmed live: result.access mode plus, for the with/without-license split only, an extra
- * result.indi_result_oa_with_license.oa_with_license / ...oa_without_license = "1" filter).
+ * The oaLicenseStatus dimension's 5 members: an access mode each, with "Open Access" split in two by a
+ * licence flag.
  */
 public enum OpenAireOaLicenseStatus {
 

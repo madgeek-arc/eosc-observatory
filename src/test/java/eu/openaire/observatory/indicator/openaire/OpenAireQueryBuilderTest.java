@@ -10,22 +10,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pure, network-free: asserts the DSL shape built for OpenAIRE's stats-tool "raw?json=" endpoint
- * matches the field names/values confirmed against observatory-ui's OAPublicationVSClosed query
- * (access-mode filtering) and coutry-pages.queries.ts (the result.organization.country.code country filter).
+ * Pure, network-free: asserts the DSL shape built for OpenAIRE's stats-tool "raw?json=" endpoint.
  *
- * <p>Every condition a sub-query carries is folded into one {@code op:"AND"} {@code groupFilters}
- * block ({@link OpenAireQueryBuilder#foldAndBlocks}); several values of one field are a single
- * {@code in} leaf. The helpers below look leaves up <em>across all blocks</em>.
+ * <p>Every condition a sub-query carries is a leaf of one {@code op:"AND"} block; several values of
+ * one field are a single {@code in} leaf.
  */
 class OpenAireQueryBuilderTest {
 
@@ -36,7 +30,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountSubQueryWithSingleAccessModeFilter() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.CLOSED), EUROPE);
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.CLOSED), EUROPE);
 
         JsonNode query = subQuery.path("query");
         assertThat(query.path("entity").asText()).isEqualTo("result");
@@ -45,9 +39,7 @@ class OpenAireQueryBuilderTest {
         assertThat(query.path("select").get(0).path("aggregate").asText()).isEqualTo("count");
 
         List<JsonNode> filters = toList(query.path("filters"));
-        // Single access mode is an AND condition, so it folds in with type/continent/year.
         assertThat(filters).hasSize(1);
-        assertThat(opForField(filters, "result.access mode")).isEqualTo("AND");
         assertThat(leafValues(filters, "result.access mode")).containsExactly("Closed Access");
         assertThat(leafValues(filters, "result.type")).containsExactly("publication");
         assertThat(leafValues(filters, "result.organization.country.continent")).containsExactly("Europe");
@@ -56,20 +48,20 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountSubQueryWithMultipleAccessModesPutsThemInOneLeaf() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(
+        ObjectNode subQuery = publicationCountSubQuery(
             YearRange.of(2023), List.of(OpenAireAccessMode.CLOSED, OpenAireAccessMode.EMBARGOED, OpenAireAccessMode.RESTRICTED), EUROPE
         );
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(filters)).containsOnlyOnce("result.access mode");
-        assertThat(allLeafValues(filters, "result.access mode"))
+        assertThat(leafValues(filters, "result.access mode"))
             .containsExactly("Closed Access", "Embargo", "Restricted");
         assertThat(subQuery.toString()).contains("{\"field\":\"result.access mode\",\"type\":\"in\",");
     }
 
     @Test
     void publicationCountSubQueryWithoutAccessModeOmitsThatFilter() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), EUROPE);
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), EUROPE);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(filters).hasSize(1);
@@ -78,12 +70,10 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountSubQueryWithCountryCodeAddsCountryFilter() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of("GR")));
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of("GR")));
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        // Single country is an AND condition too — one folded block.
         assertThat(filters).hasSize(1);
-        assertThat(opForField(filters, "result.organization.country.code")).isEqualTo("AND");
         assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR");
         // Country given still keeps the continent scope — narrowing, not replacing it.
         assertThat(leafValues(filters, "result.organization.country.continent")).containsExactly("Europe");
@@ -91,12 +81,10 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountSubQueryWithMultipleCountryCodesPutsThemInOneLeaf() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of("GR", "DE")));
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of("GR", "DE")));
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(opForField(filters, "result.organization.country.code")).isEqualTo("AND");
-        assertThat(allLeafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
-        assertThat(filters).noneMatch(block -> "OR".equals(block.path("op").asText()));
+        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
     }
 
     @Test
@@ -104,20 +92,19 @@ class OpenAireQueryBuilderTest {
         GeographicScope scope = GeographicScope.countries(List.of("GR", "GE"));
 
         for (ObjectNode subQuery : List.of(
-                builder.resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(scope), "software"),
-                builder.resultCountByGroupSubQuery(YearRange.of(2023), List.of(), "software",
+                resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(scope), "software"),
+                resultCountByGroupSubQuery(YearRange.of(2023), List.of(), "software",
                     IndicatorCodes.COUNTRY_DIMENSION, DimensionFilters.of(scope)),
-                builder.oaLicenseStatusSubQuery(YearRange.of(2023), OpenAireOaLicenseStatus.CLOSED, scope, true))) {
+                oaLicenseStatusSubQuery(YearRange.of(2023), OpenAireOaLicenseStatus.CLOSED, scope, true))) {
             List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
             assertThat(fieldsPresent(filters)).doesNotContain("result.organization.country.continent");
-            assertThat(allLeafValues(filters, "result.organization.country.code")).containsExactly("GR", "GE");
-            assertThat(opForField(filters, "result.organization.country.code")).isEqualTo("AND");
+            assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "GE");
         }
     }
 
     @Test
     void theCountryLeafUsesTheInOperator() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.countries(List.of("GR")));
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.countries(List.of("GR")));
 
         assertThat(subQuery.toString())
             .contains("{\"field\":\"result.organization.country.code\",\"type\":\"in\",\"values\":[\"GR\"]}");
@@ -127,10 +114,10 @@ class OpenAireQueryBuilderTest {
     void everySubQueryGroupsByYearFirstAndListsEveryYearOfTheRange() {
         YearRange years = new YearRange(2021, 2024);
         for (ObjectNode subQuery : List.of(
-                builder.resultCountSubQuery(years, List.of(), DimensionFilters.of(EUROPE), "software"),
-                builder.resultCountByGroupSubQuery(years, List.of(), "software",
+                resultCountSubQuery(years, List.of(), DimensionFilters.of(EUROPE), "software"),
+                resultCountByGroupSubQuery(years, List.of(), "software",
                     IndicatorCodes.COUNTRY_DIMENSION, DimensionFilters.of(EUROPE)),
-                builder.oaLicenseStatusSubQuery(years, OpenAireOaLicenseStatus.CLOSED, EUROPE, true))) {
+                oaLicenseStatusSubQuery(years, OpenAireOaLicenseStatus.CLOSED, EUROPE, true))) {
             JsonNode group = subQuery.path("query").path("select").get(1);
             assertThat(group.path("field").asText()).isEqualTo("result.year");
             assertThat(group.path("aggregate").isNull()).isTrue();
@@ -143,7 +130,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void aSingleYearIsFilteredWithOneEqualityLeaf() {
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(EUROPE), "software");
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(EUROPE), "software");
 
         assertThat(subQuery.toString())
             .contains("{\"field\":\"result.year\",\"type\":\"=\",\"values\":[\"2023\"]}")
@@ -153,49 +140,16 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void aLongerRangeLengthensTheSubQueryOnlyByItsYears() {
-        int shortLength = builder.oaLicenseStatusSubQuery(new YearRange(2023, 2024), OpenAireOaLicenseStatus.CLOSED, EUROPE, true).toString().length();
-        int longLength = builder.oaLicenseStatusSubQuery(new YearRange(2015, 2024), OpenAireOaLicenseStatus.CLOSED, EUROPE, true).toString().length();
+        int shortLength = oaLicenseStatusSubQuery(new YearRange(2023, 2024), OpenAireOaLicenseStatus.CLOSED, EUROPE, true).toString().length();
+        int longLength = oaLicenseStatusSubQuery(new YearRange(2015, 2024), OpenAireOaLicenseStatus.CLOSED, EUROPE, true).toString().length();
 
         // Eight more years of the form ,"2015"
         assertThat(longLength - shortLength).isEqualTo(8 * 7);
     }
 
     @Test
-    void requestBatchesKeepsAShortRequestWhole() {
-        List<ObjectNode> subQueries = List.of(
-            builder.publicationCountSubQuery(YearRange.of(2022), List.of(), EUROPE),
-            builder.publicationCountSubQuery(YearRange.of(2023), List.of(), EUROPE));
-
-        assertThat(builder.requestBatches(subQueries)).containsExactly(subQueries);
-        assertThat(builder.requestBatches(List.of())).isEmpty();
-    }
-
-    @Test
-    void requestBatchesSplitsALongRequestInOrderWithinTheLimit() {
-        List<ObjectNode> subQueries = IntStream.range(0, 300)
-            .mapToObj(i -> builder.publicationCountSubQuery(YearRange.of(1900 + i), List.of(), EUROPE))
-            .toList();
-
-        List<List<ObjectNode>> batches = builder.requestBatches(subQueries);
-
-        assertThat(batches).hasSizeGreaterThan(1);
-        assertThat(batches.stream().flatMap(List::stream).toList()).isEqualTo(subQueries);
-        assertThat(batches).allSatisfy(batch -> assertThat(
-            URLEncoder.encode(builder.seriesRequest(batch), StandardCharsets.UTF_8).length())
-            .isLessThanOrEqualTo(OpenAireQueryBuilder.MAX_ENCODED_REQUEST_LENGTH));
-    }
-
-    @Test
     void publicationCountSubQueryWithoutCountryCodeOmitsCountryFilter() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), EUROPE);
-
-        List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(fieldsPresent(filters)).doesNotContain("result.organization.country.code");
-    }
-
-    @Test
-    void publicationCountSubQueryWithEmptyCountryListOmitsCountryFilter() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of()));
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), EUROPE);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(filters)).doesNotContain("result.organization.country.code");
@@ -203,7 +157,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountByCountrySubQueryGroupsByCountryInsteadOfFiltering() {
-        ObjectNode subQuery = builder.publicationCountByCountrySubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
+        ObjectNode subQuery = publicationCountByCountrySubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
 
         JsonNode query = subQuery.path("query");
         assertThat(query.path("limit").asText()).isEqualTo("0");
@@ -225,7 +179,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void publicationCountByCountrySubQueryWithoutAccessModeOmitsThatFilter() {
-        ObjectNode subQuery = builder.publicationCountByCountrySubQuery(YearRange.of(2023), List.of(), EUROPE);
+        ObjectNode subQuery = publicationCountByCountrySubQuery(YearRange.of(2023), List.of(), EUROPE);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(filters).hasSize(1);
@@ -234,8 +188,8 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void seriesRequestWrapsSubQueriesInOrder() throws JsonProcessingException {
-        ObjectNode first = builder.publicationCountSubQuery(YearRange.of(2021), List.of(OpenAireAccessMode.OA), EUROPE);
-        ObjectNode second = builder.publicationCountSubQuery(YearRange.of(2021), List.of(), EUROPE);
+        ObjectNode first = publicationCountSubQuery(YearRange.of(2021), List.of(OpenAireAccessMode.OA), EUROPE);
+        ObjectNode second = publicationCountSubQuery(YearRange.of(2021), List.of(), EUROPE);
 
         String json = builder.seriesRequest(List.of(first, second));
 
@@ -247,8 +201,8 @@ class OpenAireQueryBuilderTest {
     }
 
     @Test
-    void publicationCountSubQueryFoldsEveryAndConditionIntoOneBlock() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
+    void publicationCountSubQueryPutsEveryConditionInOneAndBlock() {
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(filters).hasSize(1);
@@ -261,7 +215,7 @@ class OpenAireQueryBuilderTest {
     void severalValuesOfAnyFieldAreOneInLeafInTheSingleAndBlock() {
         var filters = new DimensionFilters(EUROPE, List.of("Article", "Book"),
             List.of("01 natural sciences", "05 social sciences"), List.of(), List.of());
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023),
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023),
             List.of(OpenAireAccessMode.CLOSED, OpenAireAccessMode.EMBARGOED), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> blocks = toList(subQuery.path("query").path("filters"));
@@ -269,15 +223,15 @@ class OpenAireQueryBuilderTest {
         assertThat(blocks.get(0).path("op").asText()).isEqualTo("AND");
         assertThat(fieldsInBlock(blocks.get(0))).containsExactlyInAnyOrder("result.access mode", "result.type",
             "result.organization.country.continent", "result.year", "result.classification", "result.result_fos.lvl1");
-        assertThat(allLeafValues(blocks, "result.access mode")).containsExactly("Closed Access", "Embargo");
-        assertThat(allLeafValues(blocks, "result.classification")).containsExactly("Article", "Book");
-        assertThat(allLeafValues(blocks, "result.result_fos.lvl1")).containsExactly("01 natural sciences", "05 social sciences");
+        assertThat(leafValues(blocks, "result.access mode")).containsExactly("Closed Access", "Embargo");
+        assertThat(leafValues(blocks, "result.classification")).containsExactly("Article", "Book");
+        assertThat(leafValues(blocks, "result.result_fos.lvl1")).containsExactly("01 natural sciences", "05 social sciences");
         assertThat(subQuery.toString()).doesNotContain("\"op\":\"OR\"").doesNotContain("contains");
     }
 
     @Test
     void aSingleValueIsAnEqualityLeaf() {
-        ObjectNode subQuery = builder.publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
+        ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(OpenAireAccessMode.OA), EUROPE);
 
         assertThat(subQuery.toString()).contains("{\"field\":\"result.access mode\",\"type\":\"=\",\"values\":[\"Open Access\"]}");
     }
@@ -285,7 +239,7 @@ class OpenAireQueryBuilderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"dataset", "software"})
     void resultCountSubQueryFiltersByTheGivenResultType(String resultType) {
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(EUROPE), resultType);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023), List.of(), DimensionFilters.of(EUROPE), resultType);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(filters, "result.type")).containsExactly(resultType);
@@ -294,7 +248,7 @@ class OpenAireQueryBuilderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"dataset", "software"})
     void resultCountByGroupSubQueryFiltersByTheGivenResultType(String resultType) {
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), resultType, IndicatorCodes.CLASSIFICATION_DIMENSION, DimensionFilters.of(EUROPE));
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
@@ -303,7 +257,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void resultCountByGroupSubQueryGroupsByClassificationField() {
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION, IndicatorCodes.CLASSIFICATION_DIMENSION, DimensionFilters.of(EUROPE));
 
         JsonNode query = subQuery.path("query");
@@ -314,7 +268,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void resultCountByGroupSubQueryGroupsByFieldOfScienceField() {
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION, IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION, DimensionFilters.of(EUROPE));
 
         List<JsonNode> select = toList(subQuery.path("query").path("select"));
@@ -323,7 +277,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void resultCountByGroupSubQueryCombinesANonCountryBreakdownWithACountryFilter() {
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION,
             IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION, DimensionFilters.of(GeographicScope.europe(List.of("GR"))));
 
@@ -338,7 +292,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void resultCountByGroupSubQueryWithoutCountryCodesOmitsCountryFilter() {
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION, IndicatorCodes.CLASSIFICATION_DIMENSION, DimensionFilters.of(EUROPE));
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
@@ -348,27 +302,26 @@ class OpenAireQueryBuilderTest {
     @Test
     void resultCountSubQueryWithClassificationFilterUsesTheSameFieldAsItsGroupBreakdown() {
         var filters = new DimensionFilters(EUROPE, List.of("Article"), List.of(), List.of(), List.of());
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
-        assertThat(opForField(resultFilters, "result.classification")).isEqualTo("AND");
         assertThat(leafValues(resultFilters, "result.classification")).containsExactly("Article");
     }
 
     @Test
     void resultCountSubQueryWithMultipleClassificationsPutsThemInOneLeaf() {
         var filters = new DimensionFilters(EUROPE, List.of("Article", "Book"), List.of(), List.of(), List.of());
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(resultFilters)).containsOnlyOnce("result.classification");
-        assertThat(allLeafValues(resultFilters, "result.classification")).containsExactly("Article", "Book");
+        assertThat(leafValues(resultFilters, "result.classification")).containsExactly("Article", "Book");
     }
 
     @Test
     void resultCountSubQueryWithFieldOfScienceFilterUsesTheSameFieldAsItsGroupBreakdown() {
         var filters = new DimensionFilters(EUROPE, List.of(), List.of("01 natural sciences"), List.of(), List.of());
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2023), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(resultFilters, "result.result_fos.lvl1")).containsExactly("01 natural sciences");
@@ -377,7 +330,7 @@ class OpenAireQueryBuilderTest {
     @Test
     void resultCountByGroupSubQueryCombinesAClassificationFilterWithACountryGroupBreakdown() {
         var filters = new DimensionFilters(EUROPE, List.of("Article"), List.of(), List.of(), List.of());
-        ObjectNode subQuery = builder.resultCountByGroupSubQuery(
+        ObjectNode subQuery = resultCountByGroupSubQuery(
             YearRange.of(2023), List.of(), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION, IndicatorCodes.COUNTRY_DIMENSION, filters);
 
         JsonNode query = subQuery.path("query");
@@ -390,7 +343,7 @@ class OpenAireQueryBuilderTest {
     @Test
     void resultCountSubQueryWithGoldOaFilterAddsGoldOaField() {
         var filters = new DimensionFilters(EUROPE, List.of(), List.of(), List.of("1"), List.of());
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(resultFilters, "result.gold_oa")).containsExactly("1");
@@ -400,7 +353,7 @@ class OpenAireQueryBuilderTest {
     @Test
     void resultCountSubQueryWithGreenOaFilterAddsGreenOaField() {
         var filters = new DimensionFilters(EUROPE, List.of(), List.of(), List.of(), List.of("1"));
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(resultFilters, "result.green_oa")).containsExactly("1");
@@ -408,23 +361,20 @@ class OpenAireQueryBuilderTest {
     }
 
     @Test
-    void resultCountSubQueryFoldsGoldAndGreenOaIntoTheSharedAndBlock() {
+    void resultCountSubQueryPutsGoldAndGreenOaInTheSingleAndBlock() {
         var filters = new DimensionFilters(EUROPE, List.of(), List.of(), List.of("1"), List.of("1"));
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2022), List.of(), filters, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
-        // Both gold_oa and green_oa are AND conditions — they land in the one shared AND block.
         assertThat(resultFilters).hasSize(1);
         assertThat(resultFilters.get(0).path("op").asText()).isEqualTo("AND");
-        assertThat(opForField(resultFilters, "result.gold_oa")).isEqualTo("AND");
-        assertThat(opForField(resultFilters, "result.green_oa")).isEqualTo("AND");
         assertThat(leafValues(resultFilters, "result.gold_oa")).containsExactly("1");
         assertThat(leafValues(resultFilters, "result.green_oa")).containsExactly("1");
     }
 
     @Test
     void resultCountSubQueryWithoutGoldOrGreenOaOmitsBothFilters() {
-        ObjectNode subQuery = builder.resultCountSubQuery(YearRange.of(2022), List.of(), DimensionFilters.of(EUROPE), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+        ObjectNode subQuery = resultCountSubQuery(YearRange.of(2022), List.of(), DimensionFilters.of(EUROPE), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
         List<JsonNode> resultFilters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(resultFilters)).doesNotContain("result.gold_oa", "result.green_oa");
@@ -433,7 +383,7 @@ class OpenAireQueryBuilderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(OpenAireOaLicenseStatus.class)
     void oaLicenseStatusSubQueryUsesTheEuropeMonitorProfile(OpenAireOaLicenseStatus status) {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), status, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), status, EUROPE, false);
 
         assertThat(subQuery.path("query").path("profile").asText()).isEqualTo("europe_monitor");
         assertThat(subQuery.path("query").path("limit").asText()).isEqualTo("0");
@@ -442,7 +392,7 @@ class OpenAireQueryBuilderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(OpenAireOaLicenseStatus.class)
     void oaLicenseStatusSubQueryFiltersByTheStatusAccessMode(OpenAireOaLicenseStatus status) {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), status, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), status, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(filters, "result.access mode")).containsExactly(status.accessMode().openAireLiteral());
@@ -453,7 +403,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryForWithLicenseAddsTheLicenseFlagFilter() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.OA_WITH_LICENSE, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.OA_WITH_LICENSE, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(filters, "result.indi_result_oa_with_license.oa_with_license")).containsExactly("1");
@@ -461,7 +411,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryForWithoutLicenseAddsTheOtherLicenseFlagFilter() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.OA_WITHOUT_LICENSE, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.OA_WITHOUT_LICENSE, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(leafValues(filters, "result.indi_result_oa_without_license.oa_without_license")).containsExactly("1");
@@ -469,7 +419,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryForClosedOmitsAnyLicenseFlagFilter() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(filters))
@@ -478,8 +428,8 @@ class OpenAireQueryBuilderTest {
     }
 
     @Test
-    void oaLicenseStatusSubQueryWithNullStatusOmitsTheAccessModeAndLicenceLeaves() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), null, EUROPE, false);
+    void oaLicenseStatusSubQueryWithAnyStatusOmitsTheAccessModeAndLicenceLeaves() {
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), null, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(filters))
@@ -487,7 +437,7 @@ class OpenAireQueryBuilderTest {
                 "result.indi_result_oa_with_license.oa_with_license",
                 "result.indi_result_oa_without_license.oa_without_license");
         // still the output types + entity type + Europe + year scope
-        assertThat(allLeafValues(filters, "result.classification"))
+        assertThat(leafValues(filters, "result.classification"))
             .containsExactly("Article", "Book", "Conference object", "Part of book or chapter of book");
         assertThat(leafValues(filters, "result.year")).containsExactly("2022");
         assertThat(leafValues(filters, "result.organization.country.continent")).containsExactly("Europe");
@@ -495,18 +445,18 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryNarrowsClassificationToFourOutputTypesInOneLeaf() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(allLeafValues(filters, "result.classification"))
+        assertThat(leafValues(filters, "result.classification"))
             .containsExactly("Article", "Book", "Conference object", "Part of book or chapter of book");
         assertThat(subQuery.toString()).doesNotContain("contains");
         assertThat(subQuery.toString()).contains("{\"field\":\"result.classification\",\"type\":\"in\",");
     }
 
     @Test
-    void oaLicenseStatusSubQueryFoldsEveryConditionIntoOneAndBlock() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+    void oaLicenseStatusSubQueryPutsEveryConditionInOneAndBlock() {
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(filters).hasSize(1);
@@ -518,7 +468,7 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryGroupsByClassificationField() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> select = toList(subQuery.path("query").path("select"));
         assertThat(select.get(2).path("field").asText()).isEqualTo("result.classification");
@@ -527,32 +477,25 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryWithCountryCodesAddsCountryFilter() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, GeographicScope.europe(List.of("GR", "DE")), false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, GeographicScope.europe(List.of("GR", "DE")), false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(opForField(filters, "result.organization.country.code")).isEqualTo("AND");
-        assertThat(allLeafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
+        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
         // Country given still keeps the continent scope — narrowing, not replacing it.
         assertThat(leafValues(filters, "result.organization.country.continent")).containsExactly("Europe");
     }
 
     @Test
     void oaLicenseStatusSubQueryWithoutCountryCodesOmitsCountryFilter() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
         assertThat(fieldsPresent(filters)).doesNotContain("result.organization.country.code");
     }
 
-    /**
-     * Confirmed live against the real europe_monitor endpoint: a second simultaneous select-group
-     * field (classification + country) is accepted and returns {@code [count, classification,
-     * country]} rows, e.g. {@code {"data":[[["346231","Article"],...` becomes
-     * {@code [["2","Article","AD"],["177","Article","AL"],...]}.
-     */
     @Test
     void oaLicenseStatusSubQueryWithGroupByCountryAddsASecondSelectGroupField() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, true);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, true);
 
         List<JsonNode> select = toList(subQuery.path("query").path("select"));
         assertThat(select).hasSize(4);
@@ -563,10 +506,57 @@ class OpenAireQueryBuilderTest {
 
     @Test
     void oaLicenseStatusSubQueryWithoutGroupByCountryOmitsTheSecondSelectGroupField() {
-        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
+        ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, EUROPE, false);
 
         List<JsonNode> select = toList(subQuery.path("query").path("select"));
         assertThat(select).hasSize(3);
+    }
+
+    @Test
+    void aResultCountSubQueryIsSentExactlyInThisShape() {
+        var filters = new DimensionFilters(GeographicScope.europe(List.of("GR")),
+            List.of("Article", "Book"), List.of("01 natural sciences"), List.of("1"), List.of("0"));
+
+        ObjectNode subQuery = builder.resultCountSubQuery(new YearRange(2022, 2023), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION,
+            StatusFilter.of(OpenAireOaLicenseStatus.OA_WITH_LICENSE), filters, List.of(IndicatorCodes.COUNTRY_DIMENSION));
+
+        assertThat(subQuery.toString()).isEqualTo("{\"query\":{\"parameters\":[],\"select\":[{\"field\":\"result\",\"aggregate\":\"count\"},{\"field\":\"result.year\",\"aggregate\":null},{\"field\":\"result.organization.country\",\"aggregate\":null}],\"filters\":[{\"groupFilters\":[{\"field\":\"result.access mode\",\"type\":\"=\",\"values\":[\"Open Access\"]},{\"field\":\"result.indi_result_oa_with_license.oa_with_license\",\"type\":\"=\",\"values\":[\"1\"]},{\"field\":\"result.type\",\"type\":\"=\",\"values\":[\"publication\"]},{\"field\":\"result.organization.country.continent\",\"type\":\"=\",\"values\":[\"Europe\"]},{\"field\":\"result.organization.country.code\",\"type\":\"in\",\"values\":[\"GR\"]},{\"field\":\"result.year\",\"type\":\"in\",\"values\":[\"2022\",\"2023\"]},{\"field\":\"result.classification\",\"type\":\"in\",\"values\":[\"Article\",\"Book\"]},{\"field\":\"result.result_fos.lvl1\",\"type\":\"=\",\"values\":[\"01 natural sciences\"]},{\"field\":\"result.gold_oa\",\"type\":\"=\",\"values\":[\"1\"]},{\"field\":\"result.green_oa\",\"type\":\"=\",\"values\":[\"0\"]}],\"op\":\"AND\"}],\"entity\":\"result\",\"profile\":\"openaire_stats\",\"limit\":\"0\"}}");
+    }
+
+    @Test
+    void anOaLicenseStatusSubQueryIsSentExactlyInThisShape() {
+        ObjectNode subQuery = builder.oaLicenseStatusSubQuery(YearRange.of(2023), StatusFilter.of(OpenAireOaLicenseStatus.CLOSED),
+            GeographicScope.countries(List.of("GR", "DE")),
+            List.of(IndicatorCodes.CLASSIFICATION_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION));
+
+        assertThat(subQuery.toString()).isEqualTo("{\"query\":{\"parameters\":[],\"select\":[{\"field\":\"result\",\"aggregate\":\"count\"},{\"field\":\"result.year\",\"aggregate\":null},{\"field\":\"result.classification\",\"aggregate\":null},{\"field\":\"result.organization.country\",\"aggregate\":null}],\"filters\":[{\"groupFilters\":[{\"field\":\"result.classification\",\"type\":\"in\",\"values\":[\"Article\",\"Book\",\"Conference object\",\"Part of book or chapter of book\"]},{\"field\":\"result.type\",\"type\":\"=\",\"values\":[\"publication\"]},{\"field\":\"result.access mode\",\"type\":\"=\",\"values\":[\"Closed Access\"]},{\"field\":\"result.organization.country.code\",\"type\":\"in\",\"values\":[\"GR\",\"DE\"]},{\"field\":\"result.year\",\"type\":\"=\",\"values\":[\"2023\"]}],\"op\":\"AND\"}],\"entity\":\"result\",\"profile\":\"europe_monitor\",\"limit\":\"0\"}}");
+    }
+
+    private ObjectNode publicationCountSubQuery(YearRange years, List<OpenAireAccessMode> modes, GeographicScope scope) {
+        return resultCountSubQuery(years, modes, DimensionFilters.of(scope), OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
+    }
+
+    private ObjectNode publicationCountByCountrySubQuery(YearRange years, List<OpenAireAccessMode> modes, GeographicScope scope) {
+        return resultCountByGroupSubQuery(years, modes, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION,
+            IndicatorCodes.COUNTRY_DIMENSION, DimensionFilters.of(scope));
+    }
+
+    private ObjectNode resultCountSubQuery(
+            YearRange years, List<OpenAireAccessMode> modes, DimensionFilters filters, String resultType) {
+        return builder.resultCountSubQuery(years, resultType, StatusFilter.anyOf(modes), filters, List.of());
+    }
+
+    private ObjectNode resultCountByGroupSubQuery(
+            YearRange years, List<OpenAireAccessMode> modes, String resultType, String dimensionCode, DimensionFilters filters) {
+        return builder.resultCountSubQuery(years, resultType, StatusFilter.anyOf(modes), filters, List.of(dimensionCode));
+    }
+
+    private ObjectNode oaLicenseStatusSubQuery(
+            YearRange years, OpenAireOaLicenseStatus status, GeographicScope scope, boolean byCountry) {
+        return builder.oaLicenseStatusSubQuery(years, status == null ? StatusFilter.ANY : StatusFilter.of(status), scope,
+            byCountry
+                ? List.of(IndicatorCodes.CLASSIFICATION_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION)
+                : List.of(IndicatorCodes.CLASSIFICATION_DIMENSION));
     }
 
     private List<JsonNode> toList(JsonNode arrayNode) {
@@ -588,30 +578,8 @@ class OpenAireQueryBuilderTest {
             .toList();
     }
 
-    /** The one block whose leaves include the given field. */
-    private JsonNode blockContaining(List<JsonNode> filters, String field) {
-        return filters.stream()
-            .filter(block -> fieldsInBlock(block).contains(field))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("no filter block carries a leaf for " + field));
-    }
-
-    /** {@code op} of the block carrying the given field. */
-    private String opForField(List<JsonNode> filters, String field) {
-        return blockContaining(filters, field).path("op").asText();
-    }
-
-    /** All leaf values (one per literal) for the given field, in whichever block they sit. */
-    private List<String> leafValues(List<JsonNode> filters, String field) {
-        return filters.stream()
-            .flatMap(block -> toList(block.path("groupFilters")).stream())
-            .filter(leaf -> field.equals(leaf.path("field").asText()))
-            .map(leaf -> leaf.path("values").get(0).asText())
-            .toList();
-    }
-
     /** Every value of every leaf for the given field, across all blocks. */
-    private List<String> allLeafValues(List<JsonNode> filters, String field) {
+    private List<String> leafValues(List<JsonNode> filters, String field) {
         return filters.stream()
             .flatMap(block -> toList(block.path("groupFilters")).stream())
             .filter(leaf -> field.equals(leaf.path("field").asText()))
