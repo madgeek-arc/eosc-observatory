@@ -228,7 +228,7 @@ public class IndicatorDefinitionCatalog {
     /**
      * Base publication counts, filterable/groupable by accessStatus (OA vs. Closed/Embargoed/Restricted)
      * and by a single 2-letter country code (filter narrows to one country; group fans out into one row
-     * per country). Country absent means all-EU (the handler always scopes to continent=Europe).
+     * per country). Country absent means every country of the configured geographic scope.
      * Also filterable/groupable by classification (document/output type, e.g. "Article") and
      * fieldOfScience (e.g. "01 natural sciences") — both use the same OpenAIRE field for filtering
      * and grouping (unlike country, which has separate filter/group fields). Also filter-only
@@ -274,9 +274,9 @@ public class IndicatorDefinitionCatalog {
      * status(es), grouping by it fans out one row per status (the "distribution of access types by
      * output type" preset), and with neither a single unfiltered total per classification is
      * returned. Always broken down by classification (its only mandatory groupable binding —
-     * narrowed server-side to a fixed article/conference/chapter/book vocabulary, not
+     * narrowed server-side to Article/Book/Conference object/Part of book or chapter of book, not
      * client-controlled). Also filterable/groupable by country (one or more countries OR'd together;
-     * absent means all-Europe, matching the always-applied continent=Europe scope) — confirmed live:
+     * absent means every country of the configured geographic scope) — confirmed live:
      * the europe_monitor profile accepts a genuine second simultaneous select-group field
      * (classification + country), returning {@code [count, classification, country]} rows, not just
      * the single-group {@code [count, classification]} shape used elsewhere.
@@ -308,7 +308,7 @@ public class IndicatorDefinitionCatalog {
 
     /**
      * Dataset-entity counterpart to publicationsCount() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, scoped to continent=Europe), just entity=dataset
+     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=dataset
      * instead of entity=publication. Also filterable/groupable by classification (e.g. "Dataset",
      * "Collection") — fieldOfScience is publication-only, not evidenced for datasets in the legacy UI.
      */
@@ -336,7 +336,7 @@ public class IndicatorDefinitionCatalog {
 
     /**
      * Software-entity counterpart to publicationsCount()/datasetsCount() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, scoped to continent=Europe), just entity=software.
+     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=software.
      * Also filterable/groupable by classification (e.g. "Software") — fieldOfScience is
      * publication-only, not evidenced for software.
      */
@@ -363,7 +363,7 @@ public class IndicatorDefinitionCatalog {
     }
 
     /**
-     * Legacy id 67 — "OA Publication in Europe (OA vs Closed)". Defaults to Europe-wide, but a
+     * Legacy id 67 — "OA Publication in Europe (OA vs Closed)". Defaults to the configured geographic scope, but a
      * country filter narrows to one country's share, and grouping by country fans out into one row
      * per country (for a map). accessStatus is required: EQ + one value returns that exact status's
      * share; IN or NOT_EQ aggregate several statuses together (e.g. NOT_EQ OA for the full non-open
@@ -394,7 +394,7 @@ public class IndicatorDefinitionCatalog {
 
     /**
      * Open Data page counterpart to publicationsAccessStatusShare() — same shape and upstream
-     * (OpenAireStatsToolIndicatorQueryHandler, scoped to continent=Europe), just entity=dataset
+     * (OpenAireStatsToolIndicatorQueryHandler, in the configured geographic scope), just entity=dataset
      * instead of entity=publication. Satisfies "Open Data in Europe (Open vs Closed)".
      */
     private static IndicatorDefinition datasetsAccessStatusShare() {

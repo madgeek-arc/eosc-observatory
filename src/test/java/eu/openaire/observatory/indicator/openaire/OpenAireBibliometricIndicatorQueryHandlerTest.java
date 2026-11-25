@@ -40,12 +40,15 @@ import reactor.core.publisher.Mono;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * No live network: the outbound WebClient call is stubbed via a mocked ExchangeFunction returning
@@ -60,7 +63,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareOaFilterCountsOnlyOpenAccess() {
-        var handler = handlerReturning("{\"data\":[[[\"30\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"30\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
 
         var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -73,7 +76,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareClosedFilterReturnsOnlyClosedStatus() {
-        var handler = handlerReturning("{\"data\":[[[\"50\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"50\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("CLOSED")));
 
         var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -86,7 +89,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareEmbargoedFilterReturnsOnlyEmbargoedStatus() {
-        var handler = handlerReturning("{\"data\":[[[\"25\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"25\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("EMBARGOED")));
 
         handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -98,7 +101,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareRestrictedFilterReturnsOnlyRestrictedStatus() {
-        var handler = handlerReturning("{\"data\":[[[\"15\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"15\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("RESTRICTED")));
 
         handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -110,7 +113,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void datasetsAccessStatusShareUsesDatasetEntityTypeInsteadOfPublication() {
-        var handler = handlerReturning("{\"data\":[[[\"30\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"30\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
 
         var result = handler.execute(plan(datasetsAccessStatusShareDefinition(), filters, List.of(), null));
@@ -123,7 +126,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareInFilterAggregatesGivenStatuses() {
-        var handler = handlerReturning("{\"data\":[[[\"90\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"90\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(
             IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.IN, List.of("CLOSED", "EMBARGOED", "RESTRICTED")
         ));
@@ -132,28 +135,24 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
         assertThat(result.data().get(0).value()).isEqualTo(75.0);
         String numeratorQuery = firstSubQuery(capturedRequests.get(0));
-        assertThat(numeratorQuery).contains("\"op\":\"OR\"");
-        assertThat(numeratorQuery).contains("Closed Access").contains("Embargo").contains("Restricted");
-        assertThat(numeratorQuery).doesNotContain("\"values\":[\"Open Access\"]");
+        assertThat(numeratorQuery).contains("\"type\":\"in\",\"values\":[\"Closed Access\",\"Embargo\",\"Restricted\"]");
     }
 
     @Test
     void accessStatusShareNotEqFilterAggregatesEverythingExceptGivenStatus() {
-        var handler = handlerReturning("{\"data\":[[[\"90\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"90\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.NOT_EQ, List.of("OA")));
 
         var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
 
         assertThat(result.data().get(0).value()).isEqualTo(75.0);
         String numeratorQuery = firstSubQuery(capturedRequests.get(0));
-        assertThat(numeratorQuery).contains("\"op\":\"OR\"");
-        assertThat(numeratorQuery).contains("Closed Access").contains("Embargo").contains("Restricted");
-        assertThat(numeratorQuery).doesNotContain("\"values\":[\"Open Access\"]");
+        assertThat(numeratorQuery).contains("\"type\":\"in\",\"values\":[\"Closed Access\",\"Embargo\",\"Restricted\"]");
     }
 
     @Test
     void accessStatusShareNotInFilterAggregatesEverythingExceptGivenStatuses() {
-        var handler = handlerReturning("{\"data\":[[[\"90\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"90\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(
             IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.NOT_IN, List.of("CLOSED", "EMBARGOED")
         ));
@@ -162,14 +161,12 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
         assertThat(result.data().get(0).value()).isEqualTo(75.0);
         String numeratorQuery = firstSubQuery(capturedRequests.get(0));
-        assertThat(numeratorQuery).contains("\"op\":\"OR\"");
-        assertThat(numeratorQuery).contains("Open Access").contains("Restricted");
-        assertThat(numeratorQuery).doesNotContain("\"values\":[\"Closed Access\"]").doesNotContain("\"values\":[\"Embargo\"]");
+        assertThat(numeratorQuery).contains("\"type\":\"in\",\"values\":[\"Open Access\",\"Restricted\"]");
     }
 
     @Test
     void accessStatusShareReturnsNullOnZeroDenominator() {
-        var handler = handlerReturning("{\"data\":[[[\"0\"]],[[\"0\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"0\",\"@Y\"]],[[\"0\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
 
         var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -178,8 +175,9 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void accessStatusShareOverATimeRangeIssuesOnePairPerYear() {
-        var handler = handlerReturning("{\"data\":[[[\"10\"]],[[\"100\"]],[[\"20\"]],[[\"100\"]]]}");
+    void accessStatusShareOverATimeRangeIssuesOnePairForTheWholeRange() {
+        var handler = handlerReturning(
+            "{\"data\":[[[\"10\",\"2021\"],[\"20\",\"2022\"]],[[\"100\",\"2021\"],[\"100\",\"2022\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var timeRange = yearRange(2021, 2022);
 
@@ -191,11 +189,113 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data().get(0).value()).isEqualTo(10.0);
         assertThat(result.data().get(1).dimensions().get("period")).isEqualTo("2022");
         assertThat(result.data().get(1).value()).isEqualTo(20.0);
+        assertThat(subQueries(capturedRequests.get(0))).hasSize(2).allSatisfy(query -> assertThat(query)
+            .contains("{\"field\":\"result.year\",\"type\":\"in\",\"values\":[\"2021\",\"2022\"]}"));
+    }
+
+    @Test
+    void aYearWithoutARowIsAZeroCount() {
+        var handler = handlerReturning("{\"data\":[[[\"7\",\"2022\"]]]}");
+
+        var result = handler.execute(plan(countDefinition(), List.of(), List.of(), yearRange(2021, 2023)));
+
+        assertThat(result.data()).extracting(dp -> dp.dimensions().get("period")).containsExactly("2021", "2022", "2023");
+        assertThat(result.data()).extracting(IndicatorDataPoint::value).containsExactly(0L, 7L, 0L);
+    }
+
+    @Test
+    void aRangeWithoutAnyRowIsAllZeroCounts() {
+        var handler = handlerReturning("{\"data\":[[]]}");
+
+        var result = handler.execute(plan(countDefinition(), List.of(), List.of(), yearRange(2021, 2022)));
+
+        assertThat(result.data()).extracting(IndicatorDataPoint::value).containsExactly(0L, 0L);
+    }
+
+    @Test
+    void aYearWithoutARowIsANullShare() {
+        var handler = handlerReturning("{\"data\":[[[\"30\",\"2022\"]],[[\"120\",\"2022\"]]]}");
+        var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
+
+        var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), yearRange(2021, 2022)));
+
+        assertThat(result.data()).extracting(IndicatorDataPoint::value).containsExactly(null, 25.0);
+    }
+
+    @Test
+    void aYearOutsideTheRangeIsRejected() {
+        var handler = handlerReturning("{\"data\":[[[\"1\",\"1920\"],[\"7\",\"2022\"]]]}");
+        var plan = plan(countDefinition(), List.of(), List.of(), yearRange(2021, 2023));
+
+        assertThatThrownBy(() -> handler.execute(plan))
+            .isInstanceOf(OpenAireQueryException.class)
+            .hasMessageContaining("1920").hasMessageContaining("2021-2023");
+    }
+
+    @Test
+    void aRowWithoutAYearIsRejected() {
+        for (String row : List.of("[\"7\"]", "[\"7\",null]", "[\"7\",\"n/a\"]")) {
+            var handler = handlerReturning("{\"data\":[[" + row + "]]}");
+            var plan = plan(countDefinition(), List.of(), List.of(), yearRange(2021, 2023));
+
+            assertThatThrownBy(() -> handler.execute(plan))
+                .isInstanceOf(OpenAireQueryException.class).hasMessageContaining("without a year");
+        }
+    }
+
+    @Test
+    void everyCountryOfAListedScopeGetsACountForEveryYear() {
+        GeographicScopeStrategy scopes = requested -> GeographicScope.countries(List.of("GR", "GE"));
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+        var handler = handlerReturning("{\"data\":[[[\"5\",\"2022\",\"GR\"]]]}", scopes);
+
+        var result = handler.execute(plan(countDefinition(), List.of(), groupBy, yearRange(2021, 2022)));
+
+        assertThat(result.data()).extracting(
+                dp -> dp.dimensions().get("period"), dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION), IndicatorDataPoint::value)
+            .containsExactly(tuple("2021", "GR", 0L), tuple("2021", "GE", 0L), tuple("2022", "GR", 5L), tuple("2022", "GE", 0L));
+    }
+
+    @Test
+    void aContinentScopeReportsOnlyTheCountriesSeenInTheRange() {
+        var country = new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "IL"));
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+        var handler = handlerReturning("{\"data\":[[[\"5\",\"2022\",\"GR\"]]]}");
+
+        var result = handler.execute(plan(countDefinition(), List.of(country), groupBy, yearRange(2021, 2022)));
+
+        assertThat(result.data()).extracting(dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION), IndicatorDataPoint::value)
+            .containsExactly(tuple("GR", 0L), tuple("GR", 5L));
+    }
+
+    @Test
+    void aListedCountryWithoutResultsHasANullShare() {
+        GeographicScopeStrategy scopes = requested -> GeographicScope.countries(List.of("GR", "GE"));
+        var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
+        var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
+        var handler = handlerReturning("{\"data\":[[],[[\"50\",\"2022\",\"GR\"]]]}", scopes);
+
+        var result = handler.execute(plan(accessStatusShareDefinition(), filters, groupBy, yearRange(2022, 2022)));
+
+        assertThat(result.data()).extracting(dp -> dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION), IndicatorDataPoint::value)
+            .containsExactly(tuple("GR", 0.0), tuple("GE", null));
+    }
+
+    @Test
+    void aValueSeenInOneSeriesIsAZeroCountInTheOthers() {
+        var groupBy = List.of(
+            new ResolvedDimension(IndicatorCodes.ACCESS_STATUS_DIMENSION), new ResolvedDimension(IndicatorCodes.CLASSIFICATION_DIMENSION));
+        var handler = handlerReturning("{\"data\":[[[\"9\",\"@Y\",\"Article\"]],[[\"4\",\"@Y\",\"Book\"]],[],[]]}");
+
+        var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
+
+        assertThat(result.data()).hasSize(8);
+        assertThat(result.data()).extracting(IndicatorDataPoint::value).containsExactly(9L, 0L, 0L, 4L, 0L, 0L, 0L, 0L);
     }
 
     @Test
     void accessStatusShareWithCountryFilterUsesSingleCountrySubQuery() {
-        var handler = handlerReturning("{\"data\":[[[\"30\"]],[[\"120\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"30\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(
             new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")),
             new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR"))
@@ -208,8 +308,8 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void accessStatusShareWithMultipleCountriesOrsThemTogether() {
-        var handler = handlerReturning("{\"data\":[[[\"30\"]],[[\"120\"]]]}");
+    void accessStatusShareWithMultipleCountriesPutsThemInOneLeaf() {
+        var handler = handlerReturning("{\"data\":[[[\"30\",\"@Y\"]],[[\"120\",\"@Y\"]]]}");
         var filters = List.of(
             new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")),
             new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE"))
@@ -220,14 +320,13 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
         String request = capturedRequests.get(0);
         assertThat(request).contains("\"field\":\"result.organization.country.code\"");
-        assertThat(request).contains("\"GR\"").contains("\"DE\"");
-        assertThat(request).contains("\"op\":\"OR\"");
+        assertThat(request).contains("\"values\":[\"GR\",\"DE\"]").doesNotContain("\"op\":\"OR\"");
     }
 
     @Test
     void accessStatusShareGroupedByCountryReturnsOneRowPerCountry() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"10\",\"GR\"],[\"5\",\"DE\"]],[[\"40\",\"GR\"],[\"50\",\"DE\"]]]}"
+            "{\"data\":[[[\"10\",\"@Y\",\"GR\"],[\"5\",\"@Y\",\"DE\"]],[[\"40\",\"@Y\",\"GR\"],[\"50\",\"@Y\",\"DE\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -250,7 +349,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void accessStatusShareFilteredByCountryGroupedByCountryCombinesBoth() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"10\",\"GR\"],[\"5\",\"DE\"]],[[\"40\",\"GR\"],[\"50\",\"DE\"]]]}"
+            "{\"data\":[[[\"10\",\"@Y\",\"GR\"],[\"5\",\"@Y\",\"DE\"]],[[\"40\",\"@Y\",\"GR\"],[\"50\",\"@Y\",\"DE\"]]]}"
         );
         var filters = List.of(
             new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")),
@@ -270,7 +369,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void accessStatusShareGroupedByCountryTreatsCountryAbsentFromNumeratorAsZero() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"10\",\"GR\"]],[[\"40\",\"GR\"],[\"50\",\"DE\"]]]}"
+            "{\"data\":[[[\"10\",\"@Y\",\"GR\"]],[[\"40\",\"@Y\",\"GR\"],[\"50\",\"@Y\",\"DE\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -287,7 +386,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void datasetsAccessStatusShareGroupedByCountryUsesDatasetEntityType() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"10\",\"GR\"]],[[\"40\",\"GR\"]]]}"
+            "{\"data\":[[[\"10\",\"@Y\",\"GR\"]],[[\"40\",\"@Y\",\"GR\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -301,7 +400,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountFilteredBySingleAccessStatusReturnsOneCount() {
-        var handler = handlerReturning("{\"data\":[[[\"4242\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"4242\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
 
         var result = handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -312,7 +411,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByAccessStatusReturnsFourRows() {
-        var handler = handlerReturning("{\"data\":[[[\"1\"]],[[\"2\"]],[[\"3\"]],[[\"4\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1\",\"@Y\"]],[[\"2\",\"@Y\"]],[[\"3\",\"@Y\"]],[[\"4\",\"@Y\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.ACCESS_STATUS_DIMENSION));
 
         var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
@@ -325,7 +424,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByOaLicenseStatusSplitsOpenAccessByLicenceFlag() {
-        var handler = handlerReturning("{\"data\":[[[\"1\"]],[[\"2\"]],[[\"3\"]],[[\"4\"]],[[\"5\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1\",\"@Y\"]],[[\"2\",\"@Y\"]],[[\"3\",\"@Y\"]],[[\"4\",\"@Y\"]],[[\"5\",\"@Y\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION));
 
         var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
@@ -357,7 +456,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithCountryFilterAddsCountryCodeToRequest() {
-        var handler = handlerReturning("{\"data\":[[[\"777\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"777\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")));
 
         var result = handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -368,7 +467,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithoutCountryFilterOmitsCountryCode() {
-        var handler = handlerReturning("{\"data\":[[[\"777\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"777\",\"@Y\"]]]}");
 
         handler.execute(plan(countDefinition(), List.of(), List.of(), null));
 
@@ -377,7 +476,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithMultipleCountriesPutsThemInOneLeaf() {
-        var handler = handlerReturning("{\"data\":[[[\"999\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"999\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE")));
 
         var result = handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -391,7 +490,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountFilteredByCountriesAndGroupedByAccessStatusAndCountryNarrowsEveryAccessStatusQuery() {
-        var handler = handlerReturning("{\"data\":[[[\"10\",\"GR\"],[\"5\",\"DE\"]],[[\"1\",\"GR\"]],[[\"1\",\"GR\"]],[[\"1\",\"GR\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"10\",\"@Y\",\"GR\"],[\"5\",\"@Y\",\"DE\"]],[[\"1\",\"@Y\",\"GR\"]],[[\"1\",\"@Y\",\"GR\"]],[[\"1\",\"@Y\",\"GR\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("GR", "DE")));
         var groupBy = List.of(
             new ResolvedDimension(IndicatorCodes.ACCESS_STATUS_DIMENSION), new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -409,7 +508,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByCountryReturnsOneRowPerCountry() {
-        var handler = handlerReturning("{\"data\":[[[\"10\",\"GR\"],[\"5\",\"DE\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"10\",\"@Y\",\"GR\"],[\"5\",\"@Y\",\"DE\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
         var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
@@ -424,7 +523,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByCountryTreatsNullCountCellAsZero() {
-        var handler = handlerReturning("{\"data\":[[[null,\"GR\"],[\"5\",\"DE\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[null,\"@Y\",\"GR\"],[\"5\",\"@Y\",\"DE\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
         var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
@@ -442,7 +541,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void publicationsCountTreatsNullAndBlankCellsAsZero() {
         for (String cell : List.of("null", "\"null\"", "\"\"")) {
-            var handler = handlerReturning("{\"data\":[[[" + cell + "]]]}");
+            var handler = handlerReturning("{\"data\":[[[" + cell + ",\"@Y\"]]]}");
 
             var result = handler.execute(plan(countDefinition(), List.of(), List.of(), null));
 
@@ -453,7 +552,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void accessStatusShareGroupedByCountryTreatsNullNumeratorCellAsZero() {
         var handler = handlerReturning(
-            "{\"data\":[[[null,\"GR\"]],[[\"40\",\"GR\"]]]}"
+            "{\"data\":[[[null,\"@Y\",\"GR\"]],[[\"40\",\"@Y\",\"GR\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -467,7 +566,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void accessStatusShareGroupedByCountryReturnsNullRatioForNullDenominatorCell() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"10\",\"GR\"]],[[null,\"GR\"]]]}"
+            "{\"data\":[[[\"10\",\"@Y\",\"GR\"]],[[null,\"@Y\",\"GR\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
@@ -480,7 +579,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void accessStatusShareTreatsNullCellsAsZeroAndYieldsNullRatio() {
-        var handler = handlerReturning("{\"data\":[[[null]],[[null]]]}");
+        var handler = handlerReturning("{\"data\":[[[null,\"@Y\"]],[[null,\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.ACCESS_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA")));
 
         var result = handler.execute(plan(accessStatusShareDefinition(), filters, List.of(), null));
@@ -490,7 +589,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void oaLicenseStatusCountTreatsNullCountCellAsZero() {
-        var handler = handlerReturning("{\"data\":[[[null,\"Article\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[null,\"@Y\",\"Article\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of("CLOSED")));
 
         var result = handler.execute(plan(oaLicenseStatusCountDefinition(), filters, List.of(), null));
@@ -500,7 +599,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountFilteredByCountryGroupedByCountryCombinesBoth() {
-        var handler = handlerReturning("{\"data\":[[[\"18400\",\"BE\"],[\"4210\",\"GR\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"18400\",\"@Y\",\"BE\"],[\"4210\",\"@Y\",\"GR\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.IN, List.of("BE", "GR")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
@@ -516,7 +615,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByClassificationReturnsOneRowPerClassification() {
-        var handler = handlerReturning("{\"data\":[[[\"1985015\",\"Article\"],[\"66287\",\"Book\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1985015\",\"@Y\",\"Article\"],[\"66287\",\"@Y\",\"Book\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.CLASSIFICATION_DIMENSION));
 
         var result = handler.execute(plan(countDefinition(), List.of(), groupBy, null));
@@ -529,7 +628,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountGroupedByFieldOfScienceWithCountryFilterCombinesBoth() {
-        var handler = handlerReturning("{\"data\":[[[\"452008\",\"01 natural sciences\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"452008\",\"@Y\",\"01 natural sciences\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION));
 
@@ -545,7 +644,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountFilteredByClassificationWithNoGroupByReturnsOneCount() {
-        var handler = handlerReturning("{\"data\":[[[\"1985015\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1985015\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.CLASSIFICATION_DIMENSION, FilterOperator.EQ, List.of("Article")));
 
         var result = handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -556,7 +655,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountFilteredByClassificationGroupedByCountryCombinesBoth() {
-        var handler = handlerReturning("{\"data\":[[[\"26\",\"AD\"],[\"1556\",\"AL\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"26\",\"@Y\",\"AD\"],[\"1556\",\"@Y\",\"AL\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.CLASSIFICATION_DIMENSION, FilterOperator.EQ, List.of("Article")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
@@ -571,7 +670,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void datasetsCountFilteredByClassificationReturnsOneCount() {
-        var handler = handlerReturning("{\"data\":[[[\"648\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"648\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.CLASSIFICATION_DIMENSION, FilterOperator.EQ, List.of("Dataset")));
 
         var result = handler.execute(plan(datasetsCountDefinition(), filters, List.of(), null));
@@ -584,7 +683,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void datasetsCountFiltersByDatasetInsteadOfPublication() {
-        var handler = handlerReturning("{\"data\":[[[\"120641\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"120641\",\"@Y\"]]]}");
 
         var result = handler.execute(plan(datasetsCountDefinition(), List.of(), List.of(), null));
 
@@ -596,7 +695,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void datasetsCountGroupedByCountryReturnsOneRowPerCountry() {
-        var handler = handlerReturning("{\"data\":[[[\"648\",\"GR\"],[\"50\",\"DE\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"648\",\"@Y\",\"GR\"],[\"50\",\"@Y\",\"DE\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
         var result = handler.execute(plan(datasetsCountDefinition(), List.of(), groupBy, null));
@@ -607,7 +706,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void datasetsCountGroupedByClassificationReturnsOneRowPerClassification() {
-        var handler = handlerReturning("{\"data\":[[[\"1\",\"Clinical Trial\"],[\"99\",\"Collection\"],[\"648\",\"Dataset\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1\",\"@Y\",\"Clinical Trial\"],[\"99\",\"@Y\",\"Collection\"],[\"648\",\"@Y\",\"Dataset\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.CLASSIFICATION_DIMENSION));
 
@@ -620,7 +719,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void softwareCountFilteredByClassificationReturnsOneCount() {
-        var handler = handlerReturning("{\"data\":[[[\"11883\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"11883\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.CLASSIFICATION_DIMENSION, FilterOperator.EQ, List.of("Software")));
 
         var result = handler.execute(plan(softwareCountDefinition(), filters, List.of(), null));
@@ -633,7 +732,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void softwareCountFiltersBySoftwareInsteadOfPublicationOrDataset() {
-        var handler = handlerReturning("{\"data\":[[[\"11883\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"11883\",\"@Y\"]]]}");
 
         var result = handler.execute(plan(softwareCountDefinition(), List.of(), List.of(), null));
 
@@ -645,7 +744,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void softwareCountGroupedByCountryReturnsOneRowPerCountry() {
-        var handler = handlerReturning("{\"data\":[[[\"648\",\"GR\"],[\"50\",\"DE\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"648\",\"@Y\",\"GR\"],[\"50\",\"@Y\",\"DE\"]]]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
         var result = handler.execute(plan(softwareCountDefinition(), List.of(), groupBy, null));
@@ -656,7 +755,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void softwareCountGroupedByClassificationReturnsOneRowPerClassification() {
-        var handler = handlerReturning("{\"data\":[[[\"3\",\"Other ORP type\"],[\"1\",\"Review\"],[\"11883\",\"Software\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"3\",\"@Y\",\"Other ORP type\"],[\"1\",\"@Y\",\"Review\"],[\"11883\",\"@Y\",\"Software\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.CLASSIFICATION_DIMENSION));
 
@@ -669,7 +768,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithGoldOaFilterAddsGoldOaFieldToRequest() {
-        var handler = handlerReturning("{\"data\":[[[\"674409\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"674409\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.GOLD_OA_DIMENSION, FilterOperator.EQ, List.of("YES")));
 
         var result = handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -680,7 +779,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithGreenOaFilterAddsGreenOaFieldToRequest() {
-        var handler = handlerReturning("{\"data\":[[[\"1000000\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1000000\",\"@Y\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.GREEN_OA_DIMENSION, FilterOperator.EQ, List.of("NO")));
 
         handler.execute(plan(countDefinition(), filters, List.of(), null));
@@ -690,7 +789,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void publicationsCountWithBothGoldAndGreenOaFiltersAddsBothFieldsToRequest() {
-        var handler = handlerReturning("{\"data\":[[[\"372972\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"372972\",\"@Y\"]]]}");
         var filters = List.of(
             new ResolvedFilter(IndicatorCodes.GOLD_OA_DIMENSION, FilterOperator.EQ, List.of("YES")),
             new ResolvedFilter(IndicatorCodes.GREEN_OA_DIMENSION, FilterOperator.EQ, List.of("YES"))
@@ -707,7 +806,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(OpenAireOaLicenseStatus.class)
     void oaLicenseStatusCountRoutesToTheEuropeMonitorProfile(OpenAireOaLicenseStatus status) {
-        var handler = handlerReturning("{\"data\":[[[\"1030508\",\"Article\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"1030508\",\"@Y\",\"Article\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of(status.name())));
 
         var result = handler.execute(plan(oaLicenseStatusCountDefinition(), filters, List.of(), null));
@@ -722,7 +821,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void oaLicenseStatusCountPassesTheCountryFilterThrough() {
-        var handler = handlerReturning("{\"data\":[[[\"120\",\"Article\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"120\",\"@Y\",\"Article\"]]]}");
         var filters = List.of(
             new ResolvedFilter(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of("CLOSED")),
             new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("GR"))
@@ -736,14 +835,14 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void oaLicenseStatusCountGroupedByCountryReturnsOneRowPerClassificationPerCountry() {
-        var handler = handlerReturning("{\"data\":[[[\"2\",\"Article\",\"AD\"],[\"177\",\"Article\",\"AL\"],[\"5\",\"Book\",\"AL\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"2\",\"@Y\",\"Article\",\"AD\"],[\"177\",\"@Y\",\"Article\",\"AL\"],[\"5\",\"@Y\",\"Book\",\"AL\"]]]}");
         var filters = List.of(new ResolvedFilter(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of("CLOSED")));
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.COUNTRY_DIMENSION));
 
         var result = handler.execute(plan(oaLicenseStatusCountDefinition(), filters, groupBy, null));
 
         assertThat(result.dimensions()).containsExactly(IndicatorCodes.CLASSIFICATION_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION);
-        assertThat(result.data()).hasSize(3);
+        assertThat(result.data()).hasSize(4);
         assertThat(result.data()).anySatisfy(dp -> {
             assertThat(dp.dimensions().get(IndicatorCodes.CLASSIFICATION_DIMENSION)).isEqualTo("Article");
             assertThat(dp.dimensions().get(IndicatorCodes.COUNTRY_DIMENSION)).isEqualTo("AD");
@@ -760,7 +859,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void oaLicenseStatusCountWithLicenseReturnsMultipleClassificationRows() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"1030508\",\"Article\"],[\"10649\",\"Book\"],[\"88822\",\"Conference object\"]]]}"
+            "{\"data\":[[[\"1030508\",\"@Y\",\"Article\"],[\"10649\",\"@Y\",\"Book\"],[\"88822\",\"@Y\",\"Conference object\"]]]}"
         );
         var filters = List.of(new ResolvedFilter(
             IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, FilterOperator.EQ, List.of("OA_WITH_LICENSE")
@@ -777,7 +876,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     @Test
     void oaLicenseStatusCountGroupedByStatusFansOutOneSubQueryPerStatus() {
         var handler = handlerReturning(
-            "{\"data\":[[[\"100\",\"Article\"]],[[\"90\",\"Article\"]],[[\"10\",\"Article\"]],[[\"5\",\"Article\"]],[[\"200\",\"Article\"]]]}"
+            "{\"data\":[[[\"100\",\"@Y\",\"Article\"]],[[\"90\",\"@Y\",\"Article\"]],[[\"10\",\"@Y\",\"Article\"]],[[\"5\",\"@Y\",\"Article\"]],[[\"200\",\"@Y\",\"Article\"]]]}"
         );
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION));
 
@@ -801,8 +900,8 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     void oaLicenseStatusCountGroupedByStatusAndCountryTagsBoth() {
         var handler = handlerReturning(
             "{\"data\":["
-                + "[[\"2\",\"Article\",\"GR\"]],[[\"3\",\"Article\",\"GR\"]],[[\"1\",\"Article\",\"GR\"]],"
-                + "[[\"0\",\"Article\",\"GR\"]],[[\"7\",\"Article\",\"GR\"]]]}"
+                + "[[\"2\",\"@Y\",\"Article\",\"GR\"]],[[\"3\",\"@Y\",\"Article\",\"GR\"]],[[\"1\",\"@Y\",\"Article\",\"GR\"]],"
+                + "[[\"0\",\"@Y\",\"Article\",\"GR\"]],[[\"7\",\"@Y\",\"Article\",\"GR\"]]]}"
         );
         var groupBy = List.of(
             new ResolvedDimension(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION),
@@ -824,7 +923,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
     @Test
     void oaLicenseStatusCountWithNoStatusFilterOrGroupOmitsTheAccessModeLeaf() {
-        var handler = handlerReturning("{\"data\":[[[\"5000\",\"Article\"]]]}");
+        var handler = handlerReturning("{\"data\":[[[\"5000\",\"@Y\",\"Article\"]]]}");
 
         var result = handler.execute(plan(oaLicenseStatusCountDefinition(), List.of(), List.of(), null));
 
@@ -836,16 +935,40 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
     }
 
     @Test
-    void oaLicenseStatusCountGroupedByStatusOverATimeRangeIssuesOneSubQueryPerStatusPerYear() {
-        var series = "[[\"1\",\"Article\"]]";
-        var handler = handlerReturning("{\"data\":[" + String.join(",", java.util.Collections.nCopies(10, series)) + "]}");
+    void oaLicenseStatusCountGroupedByStatusOverATimeRangeIssuesOneSubQueryPerStatus() {
+        var series = "[[\"1\",\"2022\",\"Article\"],[\"2\",\"2023\",\"Article\"]]";
+        var handler = handlerReturning("{\"data\":[" + String.join(",", java.util.Collections.nCopies(5, series)) + "]}");
         var groupBy = List.of(new ResolvedDimension(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION));
 
         var result = handler.execute(plan(oaLicenseStatusCountDefinition(), List.of(), groupBy, yearRange(2022, 2023)));
 
         assertThat(capturedRequests).hasSize(1);
+        assertThat(subQueries(capturedRequests.get(0))).hasSize(5);
         assertThat(result.data()).hasSize(10);
+        assertThat(result.data()).filteredOn(dp -> "2023".equals(dp.dimensions().get("period")))
+            .hasSize(5).extracting(IndicatorDataPoint::value).containsOnly(2L);
         assertThat(result.dimensions()).contains(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, "period");
+    }
+
+    @Test
+    void theStrategyDecidesTheCountriesOfAQueryThatNamesNone() {
+        GeographicScopeStrategy scopes = requested -> GeographicScope.countries(requested.isEmpty() ? List.of("GR", "GE") : requested);
+
+        handlerReturning("{\"data\":[[[\"5\",\"@Y\"]]]}", scopes)
+            .execute(plan(countDefinition(), List.of(), List.of(), null));
+
+        assertThat(capturedRequests.get(0)).contains("\"values\":[\"GR\",\"GE\"]").doesNotContain("continent");
+    }
+
+    @Test
+    void requestedCountriesReplaceTheStrategysOwn() {
+        GeographicScopeStrategy scopes = requested -> GeographicScope.countries(requested.isEmpty() ? List.of("GR", "GE") : requested);
+        ResolvedFilter country = new ResolvedFilter(IndicatorCodes.COUNTRY_DIMENSION, FilterOperator.EQ, List.of("DE"));
+
+        handlerReturning("{\"data\":[[[\"5\",\"@Y\"]]]}", scopes)
+            .execute(plan(countDefinition(), List.of(country), List.of(), null));
+
+        assertThat(capturedRequests.get(0)).contains("\"values\":[\"DE\"]").doesNotContain("\"GE\"").doesNotContain("continent");
     }
 
     /**
@@ -861,18 +984,23 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         return request.substring(0, request.indexOf("}},{\"query\":"));
     }
 
+    /** {@code @Y} in the response stands for the current year, the one a query without a time range covers. */
     private OpenAireStatsToolIndicatorQueryHandler handlerReturning(String responseJson) {
+        return handlerReturning(responseJson, new EuropeScopeStrategy());
+    }
+
+    private OpenAireStatsToolIndicatorQueryHandler handlerReturning(String responseJson, GeographicScopeStrategy scopes) {
         WebClient.Builder builder = WebClient.builder().exchangeFunction(request -> {
             String rawJson = request.url().getRawQuery().substring("json=".length());
             capturedRequests.add(URLDecoder.decode(rawJson, StandardCharsets.UTF_8));
             ClientResponse response = ClientResponse.create(HttpStatus.OK)
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                .body(responseJson)
+                .body(responseJson.replace("@Y", String.valueOf(Year.now().getValue())))
                 .build();
             return Mono.just(response);
         });
         OpenAireStatsToolClient client = new OpenAireStatsToolClient(builder, "https://openaire.test/stats-tool/");
-        return new OpenAireStatsToolIndicatorQueryHandler(new OpenAireQueryBuilder(new ObjectMapper()), client);
+        return new OpenAireStatsToolIndicatorQueryHandler(new OpenAireQueryBuilder(new ObjectMapper()), client, scopes);
     }
 
     private static ResolvedTimeRange yearRange(int fromYear, int toYear) {

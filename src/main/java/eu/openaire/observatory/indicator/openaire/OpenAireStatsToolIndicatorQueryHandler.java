@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,12 +33,16 @@ import java.util.function.Function;
  * publications.count, datasets.count, and software.count (all MEASURE, optionally filtered/grouped
  * by accessStatus — the three are otherwise identical, just entity=publication vs entity=dataset vs
  * entity=software). All five support country as an EQ/IN filter (one or more countries OR'd
- * together; absent means all-EU, matching the always-applied continent=Europe scope), as a groupBy
+ * together; absent means every country of the configured GeographicScopeStrategy), as a groupBy
  * (fans out into one row per country in a single extra sub-query, via OpenAireQueryBuilder's native
  * groupBy queries — not a query-per-country loop), or both at once — the filter then narrows which
  * countries the breakdown fans out over. publications.count/datasets.count/software.count
  * are also filterable/groupable by classification (document/output type), and publications.count
  * additionally by fieldOfScience.
+ *
+ * <p>Each sub-query covers every requested year and groups by year. A year or breakdown value
+ * without a row counts 0, so a count has a value for every period and reported breakdown value; a
+ * share is null where its denominator is 0.
  *
  * <p>publications.access_status_share's denominator ("total") is explicitly scoped to the 4 known
  * access-mode values (OA/Closed/Embargoed/Restricted, OR'd together), matching observatory-ui's own
@@ -65,6 +70,7 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
 
     private final OpenAireQueryBuilder queryBuilder;
     private final OpenAireStatsToolClient client;
+    private final GeographicScopeStrategy scopes;
 
     private final ProviderIndicatorRoutes routes = new ProviderIndicatorRoutes(HANDLER_KEY, Map.ofEntries(
             Map.entry(IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE, plan -> queryAccessStatusShare(plan, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION)),
@@ -75,9 +81,11 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
             Map.entry(IndicatorCodes.PUBLICATIONS_OA_LICENSE_STATUS_COUNT, this::queryOaLicenseStatusCount)
     ));
 
-    public OpenAireStatsToolIndicatorQueryHandler(OpenAireQueryBuilder queryBuilder, OpenAireStatsToolClient client) {
+    public OpenAireStatsToolIndicatorQueryHandler(OpenAireQueryBuilder queryBuilder, OpenAireStatsToolClient client,
+                                                  GeographicScopeStrategy scopes) {
         this.queryBuilder = queryBuilder;
         this.client = client;
+        this.scopes = scopes;
     }
 
     @Override
@@ -104,20 +112,17 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
             return queryAccessStatusShareByCountry(plan, numeratorModes, periods, groupByCodes, resultType);
         }
 
-        DimensionFilters filters = DimensionFilters.ofCountry(plan.filterValues(COUNTRY_DIMENSION));
-        List<ObjectNode> subQueries = new ArrayList<>();
-        for (Period period : periods) {
-            subQueries.add(queryBuilder.resultCountSubQuery(period.year(), numeratorModes, filters, resultType));
-            subQueries.add(queryBuilder.resultCountSubQuery(period.year(), List.of(OpenAireAccessMode.values()), filters, resultType));
-        }
-        List<List<List<String>>> raw = client.fetchRaw(queryBuilder.seriesRequest(subQueries));
+        DimensionFilters filters = DimensionFilters.of(scopeOf(plan));
+        YearRange years = yearsOf(periods);
+        List<Counts> counts = fetchCounts(List.of(
+            queryBuilder.resultCountSubQuery(years, numeratorModes, filters, resultType),
+            queryBuilder.resultCountSubQuery(years, List.of(OpenAireAccessMode.values()), filters, resultType)), years);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
-        for (int i = 0; i < periods.size(); i++) {
-            long numerator = parseCount(raw, i * 2);
-            long denominator = parseCount(raw, i * 2 + 1);
-            Object value = RatioPercentage.of(numerator, denominator);
-            data.add(new IndicatorDataPoint(periods.get(i).dimensions(), value));
+        for (Period period : periods) {
+            long numerator = counts.get(0).of(period.year(), List.of());
+            long denominator = counts.get(1).of(period.year(), List.of());
+            data.add(new IndicatorDataPoint(period.dimensions(), RatioPercentage.of(numerator, denominator)));
         }
 
         return IndicatorResults.of(plan, plan.resultDimensions(List.of()), data);
@@ -126,28 +131,23 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
     private IndicatorResult queryAccessStatusShareByCountry(
             IndicatorExecutionPlan plan, List<OpenAireAccessMode> numeratorModes, List<Period> periods,
             List<String> groupByCodes, String resultType) {
-        DimensionFilters filters = DimensionFilters.ofCountry(plan.filterValues(COUNTRY_DIMENSION));
-        List<ObjectNode> subQueries = new ArrayList<>();
-        for (Period period : periods) {
-            subQueries.add(queryBuilder.resultCountByGroupSubQuery(
-                period.year(), numeratorModes, resultType, COUNTRY_DIMENSION, filters));
-            subQueries.add(queryBuilder.resultCountByGroupSubQuery(
-                period.year(), List.of(OpenAireAccessMode.values()), resultType, COUNTRY_DIMENSION, filters));
-        }
-        List<List<List<String>>> raw = client.fetchRaw(queryBuilder.seriesRequest(subQueries));
+        GeographicScope scope = scopeOf(plan);
+        DimensionFilters filters = DimensionFilters.of(scope);
+        YearRange years = yearsOf(periods);
+        List<Counts> counts = fetchCounts(List.of(
+            queryBuilder.resultCountByGroupSubQuery(years, numeratorModes, resultType, COUNTRY_DIMENSION, filters),
+            queryBuilder.resultCountByGroupSubQuery(
+                years, List.of(OpenAireAccessMode.values()), resultType, COUNTRY_DIMENSION, filters)), years);
+        Counts numerators = counts.get(0);
+        Counts denominators = counts.get(1);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
-        for (int i = 0; i < periods.size(); i++) {
-            Map<String, Long> numeratorByCountry = countsByBreakdownValue(raw.get(i * 2));
-            Map<String, Long> denominatorByCountry = countsByBreakdownValue(raw.get(i * 2 + 1));
-            for (Map.Entry<String, Long> entry : denominatorByCountry.entrySet()) {
-                String country = entry.getKey();
-                long numerator = numeratorByCountry.getOrDefault(country, 0L);
-                long denominator = entry.getValue();
-                Object value = RatioPercentage.of(numerator, denominator);
+        for (Period period : periods) {
+            for (List<String> key : breakdownKeys(List.of(denominators), List.of(COUNTRY_DIMENSION), scope)) {
+                Object value = RatioPercentage.of(numerators.of(period.year(), key), denominators.of(period.year(), key));
                 Map<String, Object> dimensions = new LinkedHashMap<>();
-                dimensions.put(COUNTRY_DIMENSION, country);
-                dimensions.putAll(periods.get(i).dimensions());
+                dimensions.put(COUNTRY_DIMENSION, key.get(0));
+                dimensions.putAll(period.dimensions());
                 data.add(new IndicatorDataPoint(dimensions, value));
             }
         }
@@ -170,58 +170,58 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
         List<String> groupByCodes = plan.groupByCodes();
         List<OpenAireAccessMode> accessModes = resolveAccessModeGroupValues(plan, groupByCodes);
         String breakdownDimension = BREAKDOWN_DIMENSIONS.stream().filter(groupByCodes::contains).findFirst().orElse(null);
-        List<String> countryCodes = plan.filterValues(COUNTRY_DIMENSION);
         List<String> classificationCodes = plan.filterValues(CLASSIFICATION_DIMENSION);
         List<String> fieldOfScienceCodes = plan.filterValues(FIELD_OF_SCIENCE_DIMENSION);
         List<String> goldOaLiterals = plan.filterValues(GOLD_OA_DIMENSION).stream()
             .map(code -> OpenAireBooleanFlag.fromCatalogCode(code).openAireLiteral()).toList();
         List<String> greenOaLiterals = plan.filterValues(GREEN_OA_DIMENSION).stream()
             .map(code -> OpenAireBooleanFlag.fromCatalogCode(code).openAireLiteral()).toList();
-        DimensionFilters filters = new DimensionFilters(countryCodes, classificationCodes, fieldOfScienceCodes, goldOaLiterals, greenOaLiterals);
+        GeographicScope scope = scopeOf(plan);
+        DimensionFilters filters = new DimensionFilters(scope, classificationCodes, fieldOfScienceCodes, goldOaLiterals, greenOaLiterals);
         List<Period> periods = resolvePeriods(plan);
 
         List<OpenAireOaLicenseStatus> licenseStatuses = resolveOaLicenseStatusGroupValues(plan, groupByCodes);
         boolean byLicenseStatus = licenseStatuses.get(0) != null;
 
-        record Cell(OpenAireAccessMode accessMode, OpenAireOaLicenseStatus licenseStatus, Period period) {
+        record Variant(OpenAireAccessMode accessMode, OpenAireOaLicenseStatus licenseStatus) {
         }
 
-        List<Cell> cells = new ArrayList<>();
+        List<Variant> variants = byLicenseStatus
+            ? licenseStatuses.stream().map(status -> new Variant(status.accessMode(), status)).toList()
+            : accessModes.stream().map(mode -> new Variant(mode, null)).toList();
+        YearRange years = yearsOf(periods);
         List<ObjectNode> subQueries = new ArrayList<>();
-        for (Period period : periods) {
-            for (int variant = 0; variant < (byLicenseStatus ? licenseStatuses.size() : accessModes.size()); variant++) {
-                OpenAireOaLicenseStatus licenseStatus = byLicenseStatus ? licenseStatuses.get(variant) : null;
-                OpenAireAccessMode accessMode = byLicenseStatus ? licenseStatus.accessMode() : accessModes.get(variant);
-                cells.add(new Cell(accessMode, licenseStatus, period));
-                List<OpenAireAccessMode> modes = accessMode == null ? List.of() : List.of(accessMode);
-                String licenseField = licenseStatus == null ? null : licenseStatus.licenseField();
-                subQueries.add(breakdownDimension != null
-                    ? queryBuilder.resultCountByGroupSubQuery(period.year(), modes, licenseField, resultType, breakdownDimension, filters)
-                    : queryBuilder.resultCountSubQuery(period.year(), modes, licenseField, filters, resultType));
-            }
+        for (Variant variant : variants) {
+            List<OpenAireAccessMode> modes = variant.accessMode() == null ? List.of() : List.of(variant.accessMode());
+            String licenseField = variant.licenseStatus() == null ? null : variant.licenseStatus().licenseField();
+            subQueries.add(breakdownDimension != null
+                ? queryBuilder.resultCountByGroupSubQuery(years, modes, licenseField, resultType, breakdownDimension, filters)
+                : queryBuilder.resultCountSubQuery(years, modes, licenseField, filters, resultType));
         }
-        List<List<List<String>>> raw = client.fetchRaw(queryBuilder.seriesRequest(subQueries));
+        List<Counts> counts = fetchCounts(subQueries, years);
+        List<String> breakdown = breakdownDimension == null ? List.of() : List.of(breakdownDimension);
+        List<List<String>> keys = breakdownKeys(counts, breakdown, scope);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
-        for (int i = 0; i < cells.size(); i++) {
-            Cell cell = cells.get(i);
-            Map<String, Object> baseDimensions = new LinkedHashMap<>();
-            if (groupByCodes.contains(ACCESS_STATUS_DIMENSION)) {
-                baseDimensions.put(ACCESS_STATUS_DIMENSION, cell.accessMode().name());
-            }
-            if (groupByCodes.contains(OA_LICENSE_STATUS_DIMENSION)) {
-                baseDimensions.put(OA_LICENSE_STATUS_DIMENSION, cell.licenseStatus().name());
-            }
-            baseDimensions.putAll(cell.period().dimensions());
-
-            if (breakdownDimension != null) {
-                for (Map.Entry<String, Long> entry : countsByBreakdownValue(raw.get(i)).entrySet()) {
-                    Map<String, Object> dimensions = new LinkedHashMap<>(baseDimensions);
-                    dimensions.put(breakdownDimension, entry.getKey());
-                    data.add(new IndicatorDataPoint(dimensions, entry.getValue()));
+        for (Period period : periods) {
+            for (int v = 0; v < variants.size(); v++) {
+                Variant variant = variants.get(v);
+                Map<String, Object> baseDimensions = new LinkedHashMap<>();
+                if (groupByCodes.contains(ACCESS_STATUS_DIMENSION)) {
+                    baseDimensions.put(ACCESS_STATUS_DIMENSION, variant.accessMode().name());
                 }
-            } else {
-                data.add(new IndicatorDataPoint(baseDimensions, parseCount(raw, i)));
+                if (groupByCodes.contains(OA_LICENSE_STATUS_DIMENSION)) {
+                    baseDimensions.put(OA_LICENSE_STATUS_DIMENSION, variant.licenseStatus().name());
+                }
+                baseDimensions.putAll(period.dimensions());
+
+                for (List<String> key : keys) {
+                    Map<String, Object> dimensions = new LinkedHashMap<>(baseDimensions);
+                    if (breakdownDimension != null) {
+                        dimensions.put(breakdownDimension, key.get(0));
+                    }
+                    data.add(new IndicatorDataPoint(dimensions, counts.get(v).of(period.year(), key)));
+                }
             }
         }
 
@@ -229,47 +229,47 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
     }
 
     /**
-     * publications.oa_license_status_count: one sub-query per period per requested oaLicenseStatus,
-     * always grouped by classification (its only mandatory groupable binding) — europe_monitor-profiled,
+     * publications.oa_license_status_count: one sub-query per requested oaLicenseStatus,
+     * always grouped by year and classification (its only mandatory groupable binding) — europe_monitor-profiled,
      * confirmed live. {@code oaLicenseStatus} is optional: an EQ/IN filter picks the status(es);
      * grouping by it instead fans out all five (used by the "distribution of access types" preset);
      * with neither, a single unfiltered total per classification is returned. An optional country
-     * filter narrows to one or more specific countries instead of all-Europe; an optional country
+     * filter narrows to one or more specific countries instead of the whole geographic scope; an optional country
      * groupBy additionally fans out into one row per (classification, country) pair — confirmed live
      * as a genuine two-select-group-field query against the europe_monitor profile, returning
-     * {@code [count, classification, country]} rows.
+     * {@code [count, year, classification, country]} rows.
      */
     private IndicatorResult queryOaLicenseStatusCount(IndicatorExecutionPlan plan) {
         List<String> groupByCodes = plan.groupByCodes();
         List<OpenAireOaLicenseStatus> statuses = resolveOaLicenseStatusGroupValues(plan, groupByCodes);
-        List<String> countryCodes = plan.filterValues(COUNTRY_DIMENSION);
+        GeographicScope scope = scopeOf(plan);
         boolean byStatus = groupByCodes.contains(OA_LICENSE_STATUS_DIMENSION);
         boolean byCountry = groupByCodes.contains(COUNTRY_DIMENSION);
         List<Period> periods = resolvePeriods(plan);
 
-        List<ObjectNode> subQueries = new ArrayList<>();
-        for (Period period : periods) {
-            for (OpenAireOaLicenseStatus status : statuses) {
-                subQueries.add(queryBuilder.oaLicenseStatusSubQuery(period.year(), status, countryCodes, byCountry));
-            }
-        }
-        List<List<List<String>>> raw = client.fetchRaw(queryBuilder.seriesRequest(subQueries));
+        YearRange years = yearsOf(periods);
+        List<Counts> counts = fetchCounts(statuses.stream()
+            .map(status -> queryBuilder.oaLicenseStatusSubQuery(years, status, scope, byCountry))
+            .toList(), years);
+        List<String> breakdown = byCountry
+            ? List.of(CLASSIFICATION_DIMENSION, COUNTRY_DIMENSION)
+            : List.of(CLASSIFICATION_DIMENSION);
+        List<List<String>> keys = breakdownKeys(counts, breakdown, scope);
 
         List<IndicatorDataPoint> data = new ArrayList<>();
-        for (int p = 0; p < periods.size(); p++) {
+        for (Period period : periods) {
             for (int s = 0; s < statuses.size(); s++) {
                 OpenAireOaLicenseStatus status = statuses.get(s);
-                for (List<String> row : raw.get(p * statuses.size() + s)) {
+                for (List<String> key : keys) {
                     Map<String, Object> dimensions = new LinkedHashMap<>();
                     if (byStatus && status != null) {
                         dimensions.put(OA_LICENSE_STATUS_DIMENSION, status.name());
                     }
-                    dimensions.put(CLASSIFICATION_DIMENSION, row.get(1));
-                    if (byCountry) {
-                        dimensions.put(COUNTRY_DIMENSION, row.get(2));
+                    for (int d = 0; d < breakdown.size(); d++) {
+                        dimensions.put(breakdown.get(d), key.get(d));
                     }
-                    dimensions.putAll(periods.get(p).dimensions());
-                    data.add(new IndicatorDataPoint(dimensions, parseCountCell(row.get(0))));
+                    dimensions.putAll(period.dimensions());
+                    data.add(new IndicatorDataPoint(dimensions, counts.get(s).of(period.year(), key)));
                 }
             }
         }
@@ -283,6 +283,62 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
             dimensionKeys.add(COUNTRY_DIMENSION);
         }
         return IndicatorResults.of(plan, plan.resultDimensions(dimensionKeys), data);
+    }
+
+    /** The countries the plan's query covers: its country filter's, or the strategy's own when it has none. */
+    private GeographicScope scopeOf(IndicatorExecutionPlan plan) {
+        return scopes.scopeFor(plan.filterValues(COUNTRY_DIMENSION));
+    }
+
+    /** The counts of each sub-query, in order. */
+    private List<Counts> fetchCounts(List<ObjectNode> subQueries, YearRange years) {
+        return fetchSeries(subQueries).stream().map(rows -> Counts.of(rows, years)).toList();
+    }
+
+    /**
+     * The breakdown values to report for every period and sub-query: each combination of the values
+     * seen for each dimension in any year of any series, plus every country the scope is known to
+     * cover. A combination without a row counts 0. A single empty key when there is no breakdown.
+     */
+    private static List<List<String>> breakdownKeys(List<Counts> counts, List<String> breakdown, GeographicScope scope) {
+        List<List<String>> keys = List.of(List.of());
+        for (int d = 0; d < breakdown.size(); d++) {
+            Set<String> values = new LinkedHashSet<>();
+            if (breakdown.get(d).equals(COUNTRY_DIMENSION)) {
+                values.addAll(scope.knownCountries());
+            }
+            for (Counts series : counts) {
+                for (List<String> key : series.keys()) {
+                    values.add(key.get(d));
+                }
+            }
+            List<List<String>> extended = new ArrayList<>();
+            for (List<String> key : keys) {
+                for (String value : values) {
+                    List<String> longer = new ArrayList<>(key);
+                    longer.add(value);
+                    extended.add(longer);
+                }
+            }
+            keys = extended;
+        }
+        return keys;
+    }
+
+    /** One response series per sub-query, in order, over as many requests as their length needs. */
+    private List<List<List<String>>> fetchSeries(List<ObjectNode> subQueries) {
+        List<List<ObjectNode>> batches = queryBuilder.requestBatches(subQueries);
+        List<List<List<String>>> series = new ArrayList<>();
+        for (List<ObjectNode> batch : batches) {
+            List<List<List<String>>> fetched = client.fetchRaw(queryBuilder.seriesRequest(batch));
+            // Series are matched to sub-queries by position, so a short batch would shift every later one.
+            if (batches.size() > 1 && fetched.size() != batch.size()) {
+                throw new OpenAireQueryException("OpenAIRE stats-tool returned %d series for %d sub-queries"
+                    .formatted(fetched.size(), batch.size()));
+            }
+            series.addAll(fetched);
+        }
+        return series;
     }
 
     /** Every OA licence status to fan out over; see {@link #resolveGroupValues}. */
@@ -349,21 +405,8 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
         return periods;
     }
 
-    /** Parses [count, value] rows from a groupBy sub-query response into a value -> count map (value is a country code, classification, or field of science, depending on the breakdown dimension). */
-    private Map<String, Long> countsByBreakdownValue(List<List<String>> rows) {
-        Map<String, Long> counts = new LinkedHashMap<>();
-        for (List<String> row : rows) {
-            counts.put(row.get(1), parseCountCell(row.get(0)));
-        }
-        return counts;
-    }
-
-    private long parseCount(List<List<List<String>>> raw, int seriesIndex) {
-        List<List<String>> rows = raw.get(seriesIndex);
-        if (rows.isEmpty() || rows.get(0).isEmpty()) {
-            return 0L;
-        }
-        return parseCountCell(rows.get(0).get(0));
+    private static YearRange yearsOf(List<Period> periods) {
+        return new YearRange(periods.get(0).year(), periods.get(periods.size() - 1).year());
     }
 
     /** Parses one count cell; a missing, blank, or "null" cell means nothing was counted and yields 0. */
@@ -375,5 +418,47 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
     }
 
     private record Period(int year, Map<String, Object> dimensions) {
+    }
+
+    /** One sub-query's counts, by year and then by breakdown values. */
+    private record Counts(Map<Integer, Map<List<String>, Long>> byYear) {
+
+        /**
+         * Parses {@code [count, year, breakdown values...]} rows. A row of a year outside
+         * {@code years} means the year filter was not applied, so it is an error.
+         */
+        static Counts of(List<List<String>> rows, YearRange years) {
+            Map<Integer, Map<List<String>, Long>> byYear = new LinkedHashMap<>();
+            for (List<String> row : rows) {
+                int year = yearOf(row);
+                if (!years.contains(year)) {
+                    throw new OpenAireQueryException("OpenAIRE stats-tool returned year %d for the range %d-%d"
+                        .formatted(year, years.from(), years.to()));
+                }
+                byYear.computeIfAbsent(year, y -> new LinkedHashMap<>())
+                    .put(new ArrayList<>(row.subList(2, row.size())), parseCountCell(row.get(0)));
+            }
+            return new Counts(byYear);
+        }
+
+        private static int yearOf(List<String> row) {
+            try {
+                return Integer.parseInt(row.get(1).trim());
+            } catch (IndexOutOfBoundsException | NullPointerException | NumberFormatException e) {
+                throw new OpenAireQueryException("OpenAIRE stats-tool returned a row without a year: " + row, e);
+            }
+        }
+
+        /** The count of {@code key} in {@code year}; 0 when the stats-tool returned no row for it. */
+        long of(int year, List<String> key) {
+            return byYear.getOrDefault(year, Map.of()).getOrDefault(key, 0L);
+        }
+
+        /** Every breakdown key seen in any year. */
+        Set<List<String>> keys() {
+            Set<List<String>> keys = new LinkedHashSet<>();
+            byYear.values().forEach(counts -> keys.addAll(counts.keySet()));
+            return keys;
+        }
     }
 }

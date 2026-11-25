@@ -7,15 +7,19 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import org.springframework.stereotype.Component;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Pure, network-free builder for OpenAIRE's stats-tool DSL requests (the "raw?json="
  * shape), translating the query-DSL already proven working in observatory-ui's
- * explore-queries.ts (OAPublicationVSClosed) into Java. Every sub-query scopes to European
- * results for a given year and entity type (publication or dataset); an optional access-mode
- * filter narrows it further.
+ * explore-queries.ts (OAPublicationVSClosed) into Java. Every sub-query counts the results of a
+ * {@link GeographicScope} for each year of a {@link YearRange}, for one entity type (publication,
+ * dataset or software); an optional access-mode filter narrows it further. It groups by year, and
+ * returns no row for a year without results.
  *
  * <p>Each sub-query's {@code op:"AND"} conditions are folded into a single {@code groupFilters}
  * block ({@link #foldAndBlocks}) to keep the generated {@code raw?json=} URL short; {@code OR}
@@ -31,13 +35,19 @@ public class OpenAireQueryBuilder {
     public static final String RESULT_TYPE_PUBLICATION = "publication";
     public static final String RESULT_TYPE_DATASET = "dataset";
     public static final String RESULT_TYPE_SOFTWARE = "software";
+    private static final String YEAR_FIELD = "result.year";
     private static final String COUNTRY_GROUP_FIELD = "result.organization.country";
-    /** The narrower classification vocabulary distributionOfOAPublications always applies (contains-match, lowercase) — confirmed live, distinct from the classification dimension's own "=" filter over the full capitalized vocabulary. */
-    private static final List<String> OA_LICENSE_STATUS_CLASSIFICATIONS = List.of("article", "conference", "chapter", "book");
-    private static final String LIMIT = "30";
+    /** The output types counted per OA licence status. */
+    private static final List<String> OA_LICENSE_STATUS_CLASSIFICATIONS =
+        List.of("Article", "Book", "Conference object", "Part of book or chapter of book");
+    /**
+     * The longest encoded {@code json} parameter put in one request. The stats-tool answers a
+     * 64,000-character URL and rejects a 66,000-character one.
+     */
+    static final int MAX_ENCODED_REQUEST_LENGTH = 60_000;
     private static final String UNLIMITED = "0";
 
-    /** OpenAIRE stats-tool field path for each groupable breakdown dimension — confirmed live: country/classification/fieldOfScience groupBy all return `[count, value]` rows. */
+    /** OpenAIRE stats-tool field path for each groupable breakdown dimension — confirmed live: country/classification/fieldOfScience groupBy all return `[count, year, value]` rows. */
     private static final Map<String, String> GROUP_FIELD_BY_DIMENSION = Map.of(
         IndicatorCodes.COUNTRY_DIMENSION, COUNTRY_GROUP_FIELD,
         IndicatorCodes.CLASSIFICATION_DIMENSION, "result.classification",
@@ -51,80 +61,29 @@ public class OpenAireQueryBuilder {
     }
 
     /**
-     * One sub-query: European (or, if countryCodes is given, one or more specific countries')
-     * publication count for the given year, optionally filtered by access mode. Zero/null
-     * accessModes/countryCodes means no filter on that field at all; more than one value ORs them
-     * together (e.g. "every non-open status", or "France or Germany").
+     * One sub-query: the publication count of {@code scope}'s countries for each year,
+     * optionally filtered by access mode. Zero/null accessModes means no filter on that field at
+     * all; more than one value ORs them together (e.g. "every non-open status").
      */
-    public ObjectNode publicationCountSubQuery(int year, List<OpenAireAccessMode> accessModes, List<String> countryCodes) {
-        return resultCountSubQuery(year, accessModes, DimensionFilters.ofCountry(countryCodes), RESULT_TYPE_PUBLICATION);
+    public ObjectNode publicationCountSubQuery(YearRange years, List<OpenAireAccessMode> accessModes, GeographicScope scope) {
+        return resultCountSubQuery(years, accessModes, DimensionFilters.of(scope), RESULT_TYPE_PUBLICATION);
     }
 
-    /** Same as {@link #publicationCountSubQuery}, generalized to any entity type (publication or dataset) and any combination of the 3 filterable dimensions. */
+    /** Same as {@link #publicationCountSubQuery}, generalized to any entity type (publication or dataset) and its filters. */
     public ObjectNode resultCountSubQuery(
-            int year, List<OpenAireAccessMode> accessModes, DimensionFilters filters, String resultType) {
-        return resultCountSubQuery(year, accessModes, null, filters, resultType);
+            YearRange years, List<OpenAireAccessMode> accessModes, DimensionFilters filters, String resultType) {
+        return resultCountSubQuery(years, accessModes, null, filters, resultType);
     }
 
     /** As above, additionally requiring {@code licenseField} = "1" when non-null (the OA with/without licence split). */
     public ObjectNode resultCountSubQuery(
-            int year, List<OpenAireAccessMode> accessModes, String licenseField, DimensionFilters filters, String resultType) {
+            YearRange years, List<OpenAireAccessMode> accessModes, String licenseField, DimensionFilters filters, String resultType) {
         ObjectNode query = objectMapper.createObjectNode();
         query.putArray("parameters");
-        query.putArray("select").addObject().put("field", ENTITY).put("aggregate", "count");
+        addSelect(query);
 
         ArrayNode filterArray = objectMapper.createArrayNode();
-        commonFilters(filterArray, year, accessModes, licenseField, resultType);
-        addDimensionFilters(filterArray, filters);
-        query.set("filters", foldAndBlocks(filterArray));
-
-        query.put("entity", ENTITY);
-        query.put("profile", PROFILE);
-        query.put("limit", LIMIT);
-
-        ObjectNode wrapper = objectMapper.createObjectNode();
-        wrapper.set("query", query);
-        return wrapper;
-    }
-
-    /**
-     * Same scope as {@link #publicationCountSubQuery}, but groups by country instead of filtering to
-     * one — a single sub-query returns one row per country (confirmed live against the real endpoint:
-     * `[["33","AD"],["2143","AL"],...]`, `[count, countryCode]`), matching observatory-ui's
-     * OAAndTotalPublicationsPerCountry query. Avoids issuing one sub-query per country.
-     */
-    public ObjectNode publicationCountByCountrySubQuery(int year, List<OpenAireAccessMode> accessModes) {
-        return resultCountByGroupSubQuery(
-            year, accessModes, RESULT_TYPE_PUBLICATION, IndicatorCodes.COUNTRY_DIMENSION, DimensionFilters.NONE);
-    }
-
-    /**
-     * Same as {@link #publicationCountByCountrySubQuery}, generalized to any entity type, any
-     * groupable breakdown dimension (country/classification/fieldOfScience — see
-     * {@link #GROUP_FIELD_BY_DIMENSION}), plus any combination of the 3 filterable dimensions for
-     * combining a breakdown with a narrower scope (confirmed live: country-filtered
-     * fieldOfScience/classification groupBy, and classification-filtered country groupBy, both work).
-     */
-    public ObjectNode resultCountByGroupSubQuery(
-            int year, List<OpenAireAccessMode> accessModes, String resultType,
-            String groupDimensionCode, DimensionFilters filters) {
-        return resultCountByGroupSubQuery(year, accessModes, null, resultType, groupDimensionCode, filters);
-    }
-
-    /** As above, additionally requiring {@code licenseField} = "1" when non-null (the OA with/without licence split). */
-    public ObjectNode resultCountByGroupSubQuery(
-            int year, List<OpenAireAccessMode> accessModes, String licenseField, String resultType,
-            String groupDimensionCode, DimensionFilters filters) {
-        ObjectNode query = objectMapper.createObjectNode();
-        query.putArray("parameters");
-        ArrayNode select = query.putArray("select");
-        select.addObject().put("field", ENTITY).put("aggregate", "count");
-        ObjectNode group = select.addObject();
-        group.put("field", GROUP_FIELD_BY_DIMENSION.get(groupDimensionCode));
-        group.putNull("aggregate");
-
-        ArrayNode filterArray = objectMapper.createArrayNode();
-        commonFilters(filterArray, year, accessModes, licenseField, resultType);
+        commonFilters(filterArray, years, accessModes, licenseField, resultType, filters.scope());
         addDimensionFilters(filterArray, filters);
         query.set("filters", foldAndBlocks(filterArray));
 
@@ -137,9 +96,56 @@ public class OpenAireQueryBuilder {
         return wrapper;
     }
 
-    /** The AND-filters every sub-query shares: optional access-mode and licence flag, result type, Europe scope, year. */
+    /**
+     * Same scope as {@link #publicationCountSubQuery}, but groups by country instead of filtering to
+     * one — a single sub-query returns one row per country (confirmed live against the real endpoint:
+     * `[["33","2023","AD"],["2143","2023","AL"],...]`, `[count, year, countryCode]`), matching observatory-ui's
+     * OAAndTotalPublicationsPerCountry query. Avoids issuing one sub-query per country.
+     */
+    public ObjectNode publicationCountByCountrySubQuery(YearRange years, List<OpenAireAccessMode> accessModes, GeographicScope scope) {
+        return resultCountByGroupSubQuery(
+            years, accessModes, RESULT_TYPE_PUBLICATION, IndicatorCodes.COUNTRY_DIMENSION, DimensionFilters.of(scope));
+    }
+
+    /**
+     * Same as {@link #publicationCountByCountrySubQuery}, generalized to any entity type, any
+     * groupable breakdown dimension (country/classification/fieldOfScience — see
+     * {@link #GROUP_FIELD_BY_DIMENSION}), plus any combination of the 3 filterable dimensions for
+     * combining a breakdown with a narrower scope (confirmed live: country-filtered
+     * fieldOfScience/classification groupBy, and classification-filtered country groupBy, both work).
+     */
+    public ObjectNode resultCountByGroupSubQuery(
+            YearRange years, List<OpenAireAccessMode> accessModes, String resultType,
+            String groupDimensionCode, DimensionFilters filters) {
+        return resultCountByGroupSubQuery(years, accessModes, null, resultType, groupDimensionCode, filters);
+    }
+
+    /** As above, additionally requiring {@code licenseField} = "1" when non-null (the OA with/without licence split). */
+    public ObjectNode resultCountByGroupSubQuery(
+            YearRange years, List<OpenAireAccessMode> accessModes, String licenseField, String resultType,
+            String groupDimensionCode, DimensionFilters filters) {
+        ObjectNode query = objectMapper.createObjectNode();
+        query.putArray("parameters");
+        addSelect(query, GROUP_FIELD_BY_DIMENSION.get(groupDimensionCode));
+
+        ArrayNode filterArray = objectMapper.createArrayNode();
+        commonFilters(filterArray, years, accessModes, licenseField, resultType, filters.scope());
+        addDimensionFilters(filterArray, filters);
+        query.set("filters", foldAndBlocks(filterArray));
+
+        query.put("entity", ENTITY);
+        query.put("profile", PROFILE);
+        query.put("limit", UNLIMITED);
+
+        ObjectNode wrapper = objectMapper.createObjectNode();
+        wrapper.set("query", query);
+        return wrapper;
+    }
+
+    /** The AND-filters every sub-query shares: optional access-mode and licence flag, result type, geographic scope, year. */
     private void commonFilters(
-            ArrayNode filters, int year, List<OpenAireAccessMode> accessModes, String licenseField, String resultType) {
+            ArrayNode filters, YearRange years, List<OpenAireAccessMode> accessModes, String licenseField, String resultType,
+            GeographicScope scope) {
         if (accessModes != null && !accessModes.isEmpty()) {
             filters.add(accessModeFilter(accessModes));
         }
@@ -147,15 +153,46 @@ public class OpenAireQueryBuilder {
             filters.add(groupFilter(licenseField, "=", "1"));
         }
         filters.add(groupFilter("result.type", "=", resultType));
-        filters.add(groupFilter("result.organization.country.continent", "=", "Europe"));
-        filters.add(groupFilter("result.year", "=", String.valueOf(year)));
+        addGeographicScope(filters, scope);
+        addYearRange(filters, years);
     }
 
-    /** Adds one AND-block per non-empty dimension filter (each internally OR'd across its own values). */
-    private void addDimensionFilters(ArrayNode filterArray, DimensionFilters filters) {
-        if (!filters.countryCodes().isEmpty()) {
-            filterArray.add(countryFilter(filters.countryCodes()));
+    /** Selects the result count grouped by year, then by each of {@code groupFields}: rows are {@code [count, year, group values...]}. */
+    private void addSelect(ObjectNode query, String... groupFields) {
+        ArrayNode select = query.putArray("select");
+        select.addObject().put("field", ENTITY).put("aggregate", "count");
+        addGroup(select, YEAR_FIELD);
+        for (String groupField : groupFields) {
+            addGroup(select, groupField);
         }
+    }
+
+    private void addGroup(ArrayNode select, String field) {
+        ObjectNode group = select.addObject();
+        group.put("field", field);
+        group.putNull("aggregate");
+    }
+
+    /**
+     * Adds an AND-block listing every year of the range. The stats tool ignores a leaf whose operator
+     * it doesn't know ({@code gte}/{@code lte} included) and then counts every year.
+     */
+    private void addYearRange(ArrayNode filters, YearRange years) {
+        filters.add(anyOfFilter(YEAR_FIELD, years.years().stream().map(String::valueOf).toList()));
+    }
+
+    /** Adds an AND-block for the scope's continent and one for its countries, whichever are set. */
+    private void addGeographicScope(ArrayNode filters, GeographicScope scope) {
+        if (scope.continent() != null) {
+            filters.add(groupFilter("result.organization.country.continent", "=", scope.continent()));
+        }
+        if (!scope.countryCodes().isEmpty()) {
+            filters.add(countryFilter(scope.countryCodes()));
+        }
+    }
+
+    /** Adds one AND-block per non-empty dimension filter (matching any of its values). */
+    private void addDimensionFilters(ArrayNode filterArray, DimensionFilters filters) {
         if (!filters.classificationCodes().isEmpty()) {
             filterArray.add(classificationFilter(filters.classificationCodes()));
         }
@@ -163,10 +200,10 @@ public class OpenAireQueryBuilder {
             filterArray.add(fieldOfScienceFilter(filters.fieldOfScienceCodes()));
         }
         if (!filters.goldOaLiterals().isEmpty()) {
-            filterArray.add(multiLeafGroupFilter("result.gold_oa", "=", filters.goldOaLiterals(), "AND"));
+            filterArray.add(anyOfFilter("result.gold_oa", filters.goldOaLiterals()));
         }
         if (!filters.greenOaLiterals().isEmpty()) {
-            filterArray.add(multiLeafGroupFilter("result.green_oa", "=", filters.greenOaLiterals(), "AND"));
+            filterArray.add(anyOfFilter("result.green_oa", filters.greenOaLiterals()));
         }
     }
 
@@ -176,21 +213,16 @@ public class OpenAireQueryBuilder {
      * live in this repo: one combined {@code groupFilters} block and two separate top-level blocks
      * return identical results, see the {@code country} {@code NOT_IN} note in
      * {@code indicator/README.md}) — but it collapses the 4-8 single-leaf AND blocks every sub-query
-     * carries (access mode, result type, Europe scope, year, dimension filters) into one, shrinking
+     * carries (access mode, result type, geographic scope, year, dimension filters) into one, shrinking
      * the {@code raw?json=} URL by ~13% so wider year ranges stay under the upstream request-line
-     * limit. OR blocks (multi access-mode, multi country, the classification-vocabulary
-     * contains-match) are kept as separate top-level blocks.
+     * limit.
      */
     private ArrayNode foldAndBlocks(ArrayNode builtFilters) {
         ArrayNode folded = objectMapper.createArrayNode();
         ObjectNode andBlock = objectMapper.createObjectNode();
         ArrayNode andLeaves = andBlock.putArray("groupFilters");
         for (JsonNode block : builtFilters) {
-            if ("AND".equals(block.path("op").asText())) {
-                block.path("groupFilters").forEach(andLeaves::add);
-            } else {
-                folded.add(block);
-            }
+            block.path("groupFilters").forEach(andLeaves::add);
         }
         if (!andLeaves.isEmpty()) {
             andBlock.put("op", "AND");
@@ -200,36 +232,29 @@ public class OpenAireQueryBuilder {
     }
 
     /**
-     * One sub-query for publications.oa_license_status_count: European (or, if countryCodes is
-     * given, one or more specific countries') publication count for the given year and OA/license
-     * status, grouped by classification (narrowed to the fixed article/conference/chapter/book
-     * vocabulary), optionally also grouped by country — confirmed live against the europe_monitor
-     * profile, including the two-select-group-field shape (returns {@code [count, classification,
-     * country]} rows rather than {@code [count, classification]}), via a real {@code raw?json=} call.
-     * The optional country filter reuses the same {@code result.organization.country.code} field/leaf
-     * shape as every other sub-query in this class ({@link #countryFilter}).
+     * One sub-query for publications.oa_license_status_count: the publication count of
+     * {@code scope}'s countries for each year, for one OA/license status, grouped by year and classification (narrowed to
+     * {@link #OA_LICENSE_STATUS_CLASSIFICATIONS}), optionally also grouped by country — confirmed live against the europe_monitor
+     * profile, including the two-select-group-field shape (returns {@code [count, year,
+     * classification, country]} rows rather than {@code [count, year, classification]}), via a real {@code raw?json=} call.
      *
      * <p>{@code status} may be {@code null} — the denominator ("all four output types, any access
      * mode") sub-query the share views need: then the {@code result.access mode} and license-flag
-     * filters are omitted and the query counts every publication in the classification vocabulary.
+     * filters are omitted and the query counts every publication of those output types.
      */
     public ObjectNode oaLicenseStatusSubQuery(
-            int year, OpenAireOaLicenseStatus status, List<String> countryCodes, boolean groupByCountry) {
+            YearRange years, OpenAireOaLicenseStatus status, GeographicScope scope, boolean groupByCountry) {
         ObjectNode query = objectMapper.createObjectNode();
         query.putArray("parameters");
-        ArrayNode select = query.putArray("select");
-        select.addObject().put("field", ENTITY).put("aggregate", "count");
-        ObjectNode classificationGroup = select.addObject();
-        classificationGroup.put("field", GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION));
-        classificationGroup.putNull("aggregate");
+        String classificationField = GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION);
         if (groupByCountry) {
-            ObjectNode countryGroup = select.addObject();
-            countryGroup.put("field", COUNTRY_GROUP_FIELD);
-            countryGroup.putNull("aggregate");
+            addSelect(query, classificationField, COUNTRY_GROUP_FIELD);
+        } else {
+            addSelect(query, classificationField);
         }
 
         ArrayNode filterArray = objectMapper.createArrayNode();
-        filterArray.add(classificationVocabularyFilter());
+        filterArray.add(inFilter(GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION), OA_LICENSE_STATUS_CLASSIFICATIONS));
         filterArray.add(groupFilter("result.type", "=", RESULT_TYPE_PUBLICATION));
         if (status != null) {
             filterArray.add(groupFilter("result.access mode", "=", status.accessMode().openAireLiteral()));
@@ -237,11 +262,8 @@ public class OpenAireQueryBuilder {
                 filterArray.add(groupFilter(status.licenseField(), "=", "1"));
             }
         }
-        filterArray.add(groupFilter("result.organization.country.continent", "=", "Europe"));
-        filterArray.add(groupFilter("result.year", "=", String.valueOf(year)));
-        if (countryCodes != null && !countryCodes.isEmpty()) {
-            filterArray.add(countryFilter(countryCodes));
-        }
+        addGeographicScope(filterArray, scope);
+        addYearRange(filterArray, years);
         query.set("filters", foldAndBlocks(filterArray));
 
         query.put("entity", ENTITY);
@@ -253,20 +275,6 @@ public class OpenAireQueryBuilder {
         return wrapper;
     }
 
-    /** The fixed article/conference/chapter/book contains-match OR block every oaLicenseStatus sub-query applies. */
-    private ObjectNode classificationVocabularyFilter() {
-        ObjectNode block = objectMapper.createObjectNode();
-        ArrayNode groupFilters = block.putArray("groupFilters");
-        for (String value : OA_LICENSE_STATUS_CLASSIFICATIONS) {
-            ObjectNode leaf = groupFilters.addObject();
-            leaf.put("field", GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION));
-            leaf.put("type", "contains");
-            leaf.putArray("values").add(value);
-        }
-        block.put("op", "OR");
-        return block;
-    }
-
     /** Wraps N sub-queries (each from publicationCountSubQuery or publicationCountByCountrySubQuery) into one raw?json= request body, index-aligned with the response. */
     public String seriesRequest(List<ObjectNode> subQueries) {
         ObjectNode root = objectMapper.createObjectNode();
@@ -276,59 +284,86 @@ public class OpenAireQueryBuilder {
         return root.toString();
     }
 
+    /**
+     * {@code subQueries} in order, split into the fewest consecutive groups whose
+     * {@link #seriesRequest} stays within {@link #MAX_ENCODED_REQUEST_LENGTH}. A single sub-query
+     * longer than that gets a group of its own.
+     */
+    public List<List<ObjectNode>> requestBatches(List<ObjectNode> subQueries) {
+        int envelope = encodedLength(seriesRequest(List.of()));
+        int separator = encodedLength(",");
+        List<List<ObjectNode>> batches = new ArrayList<>();
+        List<ObjectNode> batch = new ArrayList<>();
+        int length = envelope;
+        for (ObjectNode subQuery : subQueries) {
+            int added = encodedLength(subQuery.toString()) + separator;
+            if (!batch.isEmpty() && length + added > MAX_ENCODED_REQUEST_LENGTH) {
+                batches.add(batch);
+                batch = new ArrayList<>();
+                length = envelope;
+            }
+            batch.add(subQuery);
+            length += added;
+        }
+        if (!batch.isEmpty()) {
+            batches.add(batch);
+        }
+        return batches;
+    }
+
+    private static int encodedLength(String json) {
+        return URLEncoder.encode(json, StandardCharsets.UTF_8).length();
+    }
+
     /** Single-literal AND-block, e.g. {"groupFilters":[{"field":...,"values":[value]}],"op":"AND"}. */
     private ObjectNode groupFilter(String field, String type, String value) {
-        return multiLeafGroupFilter(field, type, List.of(value), "AND");
+        return leafBlock(field, type, List.of(value));
     }
 
-    /**
-     * One leaf per access mode, OR'd together when there's more than one — matches the "every
-     * non-open status" shape confirmed in observatory-ui's coutry-pages.queries.ts "closed" series.
-     */
+    /** Any of the given access modes. */
     private ObjectNode accessModeFilter(List<OpenAireAccessMode> accessModes) {
-        List<String> literals = accessModes.stream().map(OpenAireAccessMode::openAireLiteral).toList();
-        String op = literals.size() > 1 ? "OR" : "AND";
-        return multiLeafGroupFilter("result.access mode", "=", literals, op);
+        return anyOfFilter("result.access mode", accessModes.stream().map(OpenAireAccessMode::openAireLiteral).toList());
     }
 
     /**
-     * One leaf carrying every country code in its {@code values} (e.g. "France or Germany"). It is
-     * not split into an OR block of single-value leaves: the stats tool ignores such a block when
-     * the query also groups by country, returning every country.
+     * One {@code in} leaf carrying every country code in its {@code values} (e.g. "France or
+     * Germany"); a result with organizations in several of them is counted once. It is not split into
+     * an OR block of single-value leaves: the stats tool ignores such a block when the query also
+     * groups by country, returning every country. A stats tool that doesn't know an operator ignores
+     * the leaf instead of failing, so one without {@code in} would count every country in the world.
      */
     private ObjectNode countryFilter(List<String> countryCodes) {
+        return inFilter("result.organization.country.code", countryCodes);
+    }
+
+    /** Any of the given classifications. The field is also the one the classification breakdown groups by. */
+    private ObjectNode classificationFilter(List<String> classifications) {
+        return anyOfFilter(GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION), classifications);
+    }
+
+    /** Any of the given fields of science. The field is also the one the field-of-science breakdown groups by. */
+    private ObjectNode fieldOfScienceFilter(List<String> fieldsOfScience) {
+        return anyOfFilter(GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION), fieldsOfScience);
+    }
+
+    /** One {@code =} leaf for a single value, one {@code in} leaf for several. */
+    private ObjectNode anyOfFilter(String field, List<String> values) {
+        return values.size() == 1 ? groupFilter(field, "=", values.get(0)) : inFilter(field, values);
+    }
+
+    /** An AND-block of one {@code in} leaf carrying every value. */
+    private ObjectNode inFilter(String field, List<String> values) {
+        return leafBlock(field, "in", values);
+    }
+
+    private ObjectNode leafBlock(String field, String type, List<String> values) {
         ObjectNode block = objectMapper.createObjectNode();
         ObjectNode leaf = block.putArray("groupFilters").addObject();
-        leaf.put("field", "result.organization.country.code");
-        leaf.put("type", "=");
-        ArrayNode values = leaf.putArray("values");
-        countryCodes.forEach(values::add);
+        leaf.put("field", field);
+        leaf.put("type", type);
+        ArrayNode leafValues = leaf.putArray("values");
+        values.forEach(leafValues::add);
         block.put("op", "AND");
-        return block;
-    }
-
-    /** One leaf per classification, OR'd together when there's more than one — same field as its GROUP breakdown (unlike country, no separate filter-only field). */
-    private ObjectNode classificationFilter(List<String> classifications) {
-        String op = classifications.size() > 1 ? "OR" : "AND";
-        return multiLeafGroupFilter(GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.CLASSIFICATION_DIMENSION), "=", classifications, op);
-    }
-
-    /** One leaf per field of science, OR'd together when there's more than one — same field as its GROUP breakdown. */
-    private ObjectNode fieldOfScienceFilter(List<String> fieldsOfScience) {
-        String op = fieldsOfScience.size() > 1 ? "OR" : "AND";
-        return multiLeafGroupFilter(GROUP_FIELD_BY_DIMENSION.get(IndicatorCodes.FIELD_OF_SCIENCE_DIMENSION), "=", fieldsOfScience, op);
-    }
-
-    private ObjectNode multiLeafGroupFilter(String field, String type, List<String> values, String op) {
-        ObjectNode block = objectMapper.createObjectNode();
-        ArrayNode groupFilters = block.putArray("groupFilters");
-        for (String value : values) {
-            ObjectNode leaf = groupFilters.addObject();
-            leaf.put("field", field);
-            leaf.put("type", type);
-            leaf.putArray("values").add(value);
-        }
-        block.put("op", op);
         return block;
     }
 }

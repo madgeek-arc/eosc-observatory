@@ -38,7 +38,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void firstSearchFetchesLiveAndPopulatesTheCache() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"Article\"],[\"66287\",\"Book\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"],[\"66287\",\"2023\",\"Book\"]]]}");
 
         DimensionMembers members = fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
@@ -51,7 +51,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void secondSearchWithTheSameKeyReusesTheCacheWithoutARepeatCall() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"Article\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
@@ -61,7 +61,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void cachesTheFetchedValueWithADailyTtl() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"Article\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"1985015\",\"2023\",\"Article\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_PUBLICATION);
 
@@ -70,7 +70,7 @@ class OpenAireDimensionMemberFetcherTest {
 
     @Test
     void queriesTheGivenGroupDimensionAndResultTypeForTheMostRecentCompleteYear() {
-        var fetcher = fetcherReturning("{\"data\":[[[\"648\",\"Dataset\"]]]}");
+        var fetcher = fetcherReturning("{\"data\":[[[\"648\",\"2023\",\"Dataset\"]]]}");
 
         fetcher.fetchCached("key", IndicatorCodes.CLASSIFICATION_DIMENSION, OpenAireQueryBuilder.RESULT_TYPE_DATASET);
 
@@ -91,7 +91,8 @@ class OpenAireDimensionMemberFetcherTest {
             return Mono.just(response);
         });
         OpenAireStatsToolClient client = new OpenAireStatsToolClient(builder, "https://openaire.test/stats-tool/");
-        return new OpenAireDimensionMemberFetcher(new OpenAireQueryBuilder(new ObjectMapper()), client, cache);
+        return new OpenAireDimensionMemberFetcher(
+            new OpenAireQueryBuilder(new ObjectMapper()), client, new EuropeScopeStrategy(), cache);
     }
 
     /** Minimal in-memory CacheService fake, tracking the TTL each key was last saved with. */

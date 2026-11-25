@@ -34,12 +34,15 @@ public class OpenAireDimensionMemberFetcher {
 
     private final OpenAireQueryBuilder queryBuilder;
     private final OpenAireStatsToolClient client;
+    private final GeographicScopeStrategy scopes;
     private final CacheService<String, DimensionMembers> cache;
 
     public OpenAireDimensionMemberFetcher(
-            OpenAireQueryBuilder queryBuilder, OpenAireStatsToolClient client, CacheService<String, DimensionMembers> cache) {
+            OpenAireQueryBuilder queryBuilder, OpenAireStatsToolClient client, GeographicScopeStrategy scopes,
+            CacheService<String, DimensionMembers> cache) {
         this.queryBuilder = queryBuilder;
         this.client = client;
+        this.scopes = scopes;
         this.cache = cache;
     }
 
@@ -55,10 +58,10 @@ public class OpenAireDimensionMemberFetcher {
 
     private DimensionMembers fetchLive(String groupDimensionCode, String resultType) {
         var subQuery = queryBuilder.resultCountByGroupSubQuery(
-            REFERENCE_YEAR, List.of(), resultType, groupDimensionCode, DimensionFilters.NONE);
+            YearRange.of(REFERENCE_YEAR), List.of(), resultType, groupDimensionCode, DimensionFilters.of(scopes.scopeFor(List.of())));
         var raw = client.fetchRaw(queryBuilder.seriesRequest(List.of(subQuery)));
         List<DimensionMember> members = raw.get(0).stream()
-            .map(row -> new DimensionMember(row.get(1), row.get(1)))
+            .map(row -> new DimensionMember(row.get(2), row.get(2)))
             .toList();
         return new DimensionMembers(members);
     }
