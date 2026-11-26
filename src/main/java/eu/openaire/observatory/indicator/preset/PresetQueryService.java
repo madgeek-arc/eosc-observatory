@@ -15,8 +15,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * Turns a preset indicator plus its use-time scope ({@code countries}, {@code yearFrom},
- * {@code yearTo}, {@code seriesAggregations}) into a query, and validates or runs it. Every scope is
+ * Turns a preset indicator plus its use-time {@link PresetScope} into a query, and validates or runs it. Every scope is
  * checked against {@link PresetScopeValidation} before the query is built.
  */
 @Service
@@ -42,41 +41,31 @@ public class PresetQueryService {
      *         if {@code yearTo} is null, {@code yearFrom} is null for a time-series indicator, or
      *         {@code yearFrom > yearTo}
      */
-    public IndicatorQuery toIndicatorQuery(IndicatorPreset preset, List<String> countries,
-            Integer yearFrom, Integer yearTo, List<SeriesAggregationType> seriesAggregations) {
-        IndicatorDefinition definition = definitions.getRequired(preset.indicatorCodeFor(countries, yearFrom, yearTo));
-        PresetScopeValidation.validate(
-            preset, definition.timePolicy().supported(), countries, yearFrom, yearTo, seriesAggregations);
-        List<SeriesAggregationType> requested = seriesAggregations == null ? List.of() : seriesAggregations;
-        return preset.toIndicatorQuery(definition, countries, yearFrom, yearTo, requested);
+    public IndicatorQuery toIndicatorQuery(IndicatorPreset preset, PresetScope scope) {
+        IndicatorDefinition definition = definitions.getRequired(
+            preset.indicatorCodeFor(scope.countries(), scope.yearFrom(), scope.yearTo()));
+        PresetScopeValidation.validate(preset, definition.timePolicy().supported(), scope);
+        return preset.toIndicatorQuery(
+            definition, scope.countries(), scope.yearFrom(), scope.yearTo(), scope.seriesAggregations());
     }
 
     /**
-     * The members of {@code requested} that the view {@code countries}/{@code yearFrom}/{@code yearTo}
-     * select allows, in requested order — for callers applying one shared list to several presets.
+     * {@code scope} keeping only the series aggregations the view it selects allows, in requested
+     * order — for callers applying one shared list to several presets.
      */
-    public List<SeriesAggregationType> applicableSeriesAggregations(IndicatorPreset preset, List<String> countries,
-            Integer yearFrom, Integer yearTo, List<SeriesAggregationType> requested) {
-        if (requested == null || requested.isEmpty()) {
-            return List.of();
-        }
-        PresetView view = preset.viewFor(countries, yearFrom, yearTo);
-        if (view == null) {
-            return List.of();
-        }
-        return requested.stream().filter(view.allowedSeriesAggregations()::contains).toList();
+    public PresetScope applicableScope(IndicatorPreset preset, PresetScope scope) {
+        PresetView view = preset.viewFor(scope.countries(), scope.yearFrom(), scope.yearTo());
+        List<SeriesAggregationType> allowed = view == null ? List.of() : view.allowedSeriesAggregations();
+        return scope.withSeriesAggregations(scope.seriesAggregations().stream().filter(allowed::contains).toList());
     }
 
     /** Validates the preset's query for {@code actor} without running it. */
-    public IndicatorExecutionPlan compile(IndicatorPreset preset, List<String> countries, Integer yearFrom,
-            Integer yearTo, List<SeriesAggregationType> seriesAggregations, ActorContext actor) {
-        return validator.compile(toIndicatorQuery(preset, countries, yearFrom, yearTo, seriesAggregations), actor);
+    public IndicatorExecutionPlan compile(IndicatorPreset preset, PresetScope scope, ActorContext actor) {
+        return validator.compile(toIndicatorQuery(preset, scope), actor);
     }
 
     /** Runs the preset's query for {@code actor}, with values relabelled for the preset. */
-    public IndicatorResult run(IndicatorPreset preset, List<String> countries, Integer yearFrom,
-            Integer yearTo, List<SeriesAggregationType> seriesAggregations, ActorContext actor) {
-        IndicatorQuery query = toIndicatorQuery(preset, countries, yearFrom, yearTo, seriesAggregations);
-        return valueLabeler.relabel(preset, queryService.execute(query, actor));
+    public IndicatorResult run(IndicatorPreset preset, PresetScope scope, ActorContext actor) {
+        return valueLabeler.relabel(preset, queryService.execute(toIndicatorQuery(preset, scope), actor));
     }
 }

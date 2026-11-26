@@ -4,10 +4,10 @@ import eu.openaire.observatory.domain.DashboardItem;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserDashboard;
-import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
 import eu.openaire.observatory.indicator.preset.PresetQueryService;
+import eu.openaire.observatory.indicator.preset.PresetScope;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.utils.UserIds;
 import gr.uoa.di.madgik.catalogue.exception.ValidationException;
@@ -111,8 +111,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         List<String> countries = request.getCountries();
         Integer yearFrom = request.getYearFrom();
         Integer yearTo = request.getYearTo();
-        List<SeriesAggregationType> seriesAggregations = request.getSeriesAggregations() == null
-                ? List.of() : request.getSeriesAggregations();
+        PresetScope scope = new PresetScope(countries, yearFrom, yearTo, request.getSeriesAggregations());
 
         List<IndicatorPreset> presets = new ArrayList<>();
         for (DashboardItem item : items) {
@@ -132,9 +131,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
             DashboardItem item = items.get(i);
             IndicatorPreset preset = presets.get(i);
             // One list is shared by every item: each computes the aggregations its view allows and skips the rest.
-            presetQueries.compile(preset, countries, yearFrom, yearTo,
-                    presetQueries.applicableSeriesAggregations(preset, countries, yearFrom, yearTo, seriesAggregations),
-                    actorContext);
+            presetQueries.compile(preset, presetQueries.applicableScope(preset, scope), actorContext);
 
             String itemId = (item.getId() == null || item.getId().isBlank())
                     ? UUID.randomUUID().toString()

@@ -1,6 +1,7 @@
 package eu.openaire.observatory.indicator.api;
 
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
+import eu.openaire.observatory.indicator.preset.PresetScope;
 
 import java.util.List;
 
@@ -27,4 +28,7 @@ public record IndicatorPresetQueryRequest(
     Integer yearTo,
     List<SeriesAggregationType> seriesAggregations
 ) {
+    public PresetScope scope() {
+        return new PresetScope(countries, yearFrom, yearTo, seriesAggregations);
+    }
 }

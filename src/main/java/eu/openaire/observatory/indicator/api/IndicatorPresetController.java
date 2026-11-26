@@ -56,7 +56,6 @@ public class IndicatorPresetController {
         if (preset == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(presetQueries.run(
-            preset, request.countries(), request.yearFrom(), request.yearTo(), request.seriesAggregations(), actorContext));
+        return ResponseEntity.ok(presetQueries.run(preset, request.scope(), actorContext));
     }
 }

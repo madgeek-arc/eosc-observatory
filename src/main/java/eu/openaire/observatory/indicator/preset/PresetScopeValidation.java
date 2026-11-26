@@ -27,12 +27,12 @@ public final class PresetScopeValidation {
      *                                              for a trend-capable indicator, or
      *                                              {@code yearFrom > yearTo}
      */
-    public static void validate(IndicatorPreset preset, boolean trendCapable,
-            List<String> countries, Integer yearFrom, Integer yearTo,
-            List<SeriesAggregationType> seriesAggregations) {
-        List<SeriesAggregationType> requested = seriesAggregations == null ? List.of() : seriesAggregations;
+    public static void validate(IndicatorPreset preset, boolean trendCapable, PresetScope scope) {
+        Integer yearFrom = scope.yearFrom();
+        Integer yearTo = scope.yearTo();
+        List<SeriesAggregationType> requested = scope.seriesAggregations();
         if (!requested.isEmpty()) {
-            PresetView view = preset.viewFor(countries, yearFrom, yearTo);
+            PresetView view = preset.viewFor(scope.countries(), yearFrom, yearTo);
             List<SeriesAggregationType> allowed = view == null ? List.of() : view.allowedSeriesAggregations();
             for (SeriesAggregationType aggregation : requested) {
                 if (!allowed.contains(aggregation)) {

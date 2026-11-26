@@ -65,7 +65,7 @@ class IndicatorPresetCompilationTest {
     void compiles(String presetId, List<String> countries, int yearFrom, int yearTo) {
         IndicatorPreset preset = PRESETS.get(presetId);
 
-        assertThatCode(() -> QUERIES.compile(preset, countries, yearFrom, yearTo, null, ALLOW_ALL))
+        assertThatCode(() -> QUERIES.compile(preset, new PresetScope(countries, yearFrom, yearTo, null), ALLOW_ALL))
             .doesNotThrowAnyException();
     }
 
@@ -76,14 +76,14 @@ class IndicatorPresetCompilationTest {
         PresetView view = preset.viewFor(countries, yearFrom, yearTo);
 
         assertThatCode(() -> QUERIES.compile(
-                preset, countries, yearFrom, yearTo, view.allowedSeriesAggregations(), ALLOW_ALL))
+                preset, new PresetScope(countries, yearFrom, yearTo, view.allowedSeriesAggregations()), ALLOW_ALL))
             .doesNotThrowAnyException();
     }
 
     @Test
     void rejectsASeriesAggregationOnASingleYearCellWithAClearMessage() {
         assertThatThrownBy(() -> QUERIES.compile(
-                PRESETS.get("nm-2"), List.of(), 2023, 2023, List.of(SeriesAggregationType.AVG), ALLOW_ALL))
+                PRESETS.get("nm-2"), new PresetScope(List.of(), 2023, 2023, List.of(SeriesAggregationType.AVG)), ALLOW_ALL))
             .isInstanceOf(SeriesAggregationNotAllowedException.class)
             .hasMessageContaining("nm-2")
             .hasMessageContaining("ALL_COUNTRIES/SINGLE_YEAR");
