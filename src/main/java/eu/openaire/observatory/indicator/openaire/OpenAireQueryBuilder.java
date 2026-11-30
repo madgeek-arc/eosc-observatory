@@ -148,13 +148,22 @@ public class OpenAireQueryBuilder {
 
     /** One {@code =} leaf for a single value, one {@code in} leaf for several, none for no values. */
     private static void addAnyOf(ArrayNode leaves, String field, List<String> values) {
-        if (!values.isEmpty()) {
-            addLeaf(leaves, field, values.size() == 1 ? "=" : "in", values);
+        List<String> distinct = canonical(values);
+        if (!distinct.isEmpty()) {
+            addLeaf(leaves, field, distinct.size() == 1 ? "=" : "in", distinct);
         }
     }
 
+    /**
+     * Adds a leaf with {@code values} sorted and without duplicates, so one logical query always produces
+     * the same request body and hits the stats-tool's response cache whatever order the values came in.
+     */
     private static void addLeaf(ArrayNode leaves, String field, String operator, List<String> values) {
         ArrayNode leafValues = leaves.addObject().put("field", field).put("type", operator).putArray("values");
-        values.forEach(leafValues::add);
+        canonical(values).forEach(leafValues::add);
+    }
+
+    private static List<String> canonical(List<String> values) {
+        return values.stream().distinct().sorted().toList();
     }
 }

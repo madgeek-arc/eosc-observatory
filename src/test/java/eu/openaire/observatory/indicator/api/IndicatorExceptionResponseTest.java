@@ -52,7 +52,7 @@ class IndicatorExceptionResponseTest {
     @Test
     void seriesAggregationNotAllowed_isBadRequestWithMessage() throws Exception {
         when(queryService.execute(any(), any()))
-            .thenThrow(new SeriesAggregationNotAllowedException("preset-1", null, SeriesAggregationType.SUM, java.util.List.of()));
+            .thenThrow(new SeriesAggregationNotAllowedException("preset-1", SeriesAggregationType.SUM, java.util.List.of()));
 
         mockMvc.perform(post("/indicators/query").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())

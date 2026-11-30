@@ -84,7 +84,20 @@ class OpenAireQueryBuilderTest {
         ObjectNode subQuery = publicationCountSubQuery(YearRange.of(2023), List.of(), GeographicScope.europe(List.of("GR", "DE")));
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
+        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("DE", "GR");
+    }
+
+    @Test
+    void theSameCountriesInAnotherOrderOrRepeatedGiveTheSameRequestBody() {
+        DimensionFilters ordered = new DimensionFilters(GeographicScope.countries(List.of("GR", "IT")),
+            List.of("Article", "Book"), List.of(), List.of(), List.of());
+        DimensionFilters permuted = new DimensionFilters(GeographicScope.countries(List.of("IT", "GR", "IT")),
+            List.of("Book", "Article", "Book"), List.of(), List.of(), List.of());
+
+        assertThat(builder.resultCountSubQuery(YearRange.of(2023), "software",
+                StatusFilter.anyOf(List.of(OpenAireAccessMode.OA, OpenAireAccessMode.CLOSED)), permuted, List.of()))
+            .isEqualTo(builder.resultCountSubQuery(YearRange.of(2023), "software",
+                StatusFilter.anyOf(List.of(OpenAireAccessMode.CLOSED, OpenAireAccessMode.OA)), ordered, List.of()));
     }
 
     @Test
@@ -98,7 +111,7 @@ class OpenAireQueryBuilderTest {
                 oaLicenseStatusSubQuery(YearRange.of(2023), OpenAireOaLicenseStatus.CLOSED, scope, true))) {
             List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
             assertThat(fieldsPresent(filters)).doesNotContain("result.organization.country.continent");
-            assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "GE");
+            assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GE", "GR");
         }
     }
 
@@ -480,7 +493,7 @@ class OpenAireQueryBuilderTest {
         ObjectNode subQuery = oaLicenseStatusSubQuery(YearRange.of(2022), OpenAireOaLicenseStatus.CLOSED, GeographicScope.europe(List.of("GR", "DE")), false);
 
         List<JsonNode> filters = toList(subQuery.path("query").path("filters"));
-        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("GR", "DE");
+        assertThat(leafValues(filters, "result.organization.country.code")).containsExactly("DE", "GR");
         // Country given still keeps the continent scope — narrowing, not replacing it.
         assertThat(leafValues(filters, "result.organization.country.continent")).containsExactly("Europe");
     }
@@ -529,7 +542,7 @@ class OpenAireQueryBuilderTest {
             GeographicScope.countries(List.of("GR", "DE")),
             List.of(IndicatorCodes.CLASSIFICATION_DIMENSION, IndicatorCodes.COUNTRY_DIMENSION));
 
-        assertThat(subQuery.toString()).isEqualTo("{\"query\":{\"parameters\":[],\"select\":[{\"field\":\"result\",\"aggregate\":\"count\"},{\"field\":\"result.year\",\"aggregate\":null},{\"field\":\"result.classification\",\"aggregate\":null},{\"field\":\"result.organization.country\",\"aggregate\":null}],\"filters\":[{\"groupFilters\":[{\"field\":\"result.classification\",\"type\":\"in\",\"values\":[\"Article\",\"Book\",\"Conference object\",\"Part of book or chapter of book\"]},{\"field\":\"result.type\",\"type\":\"=\",\"values\":[\"publication\"]},{\"field\":\"result.access mode\",\"type\":\"=\",\"values\":[\"Closed Access\"]},{\"field\":\"result.organization.country.code\",\"type\":\"in\",\"values\":[\"GR\",\"DE\"]},{\"field\":\"result.year\",\"type\":\"=\",\"values\":[\"2023\"]}],\"op\":\"AND\"}],\"entity\":\"result\",\"profile\":\"europe_monitor\",\"limit\":\"0\"}}");
+        assertThat(subQuery.toString()).isEqualTo("{\"query\":{\"parameters\":[],\"select\":[{\"field\":\"result\",\"aggregate\":\"count\"},{\"field\":\"result.year\",\"aggregate\":null},{\"field\":\"result.classification\",\"aggregate\":null},{\"field\":\"result.organization.country\",\"aggregate\":null}],\"filters\":[{\"groupFilters\":[{\"field\":\"result.classification\",\"type\":\"in\",\"values\":[\"Article\",\"Book\",\"Conference object\",\"Part of book or chapter of book\"]},{\"field\":\"result.type\",\"type\":\"=\",\"values\":[\"publication\"]},{\"field\":\"result.access mode\",\"type\":\"=\",\"values\":[\"Closed Access\"]},{\"field\":\"result.organization.country.code\",\"type\":\"in\",\"values\":[\"DE\",\"GR\"]},{\"field\":\"result.year\",\"type\":\"=\",\"values\":[\"2023\"]}],\"op\":\"AND\"}],\"entity\":\"result\",\"profile\":\"europe_monitor\",\"limit\":\"0\"}}");
     }
 
     private ObjectNode publicationCountSubQuery(YearRange years, List<OpenAireAccessMode> modes, GeographicScope scope) {

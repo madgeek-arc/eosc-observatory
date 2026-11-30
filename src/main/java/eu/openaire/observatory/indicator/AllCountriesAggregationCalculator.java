@@ -1,0 +1,74 @@
+package eu.openaire.observatory.indicator;
+
+import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.IndicatorCodes;
+import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
+import eu.openaire.observatory.indicator.result.IndicatorResult;
+import eu.openaire.observatory.indicator.support.NumericAggregation;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Collapses a result grouped by country into one value per group of its other dimensions (period
+ * included) and {@link AggregationType}: e.g. the AVG of every country's value in 2023. A different axis
+ * from {@link TimeSeriesAggregationCalculator}, which collapses the periods of one series.
+ *
+ * <p>Only numeric values count; a country without one is left out. Each point carries the aggregation
+ * under the {@code aggregation} dimension, the number of countries it was computed from in
+ * {@code memberCount}, and, for MIN and MAX, the country holding the value in {@code extremeMember}
+ * (the lowest country code on a tie). A group with no numeric value gets a null value and a
+ * {@code memberCount} of 0.
+ */
+public final class AllCountriesAggregationCalculator {
+
+    private static final String COUNTRY = IndicatorCodes.COUNTRY_DIMENSION;
+
+    private AllCountriesAggregationCalculator() {
+    }
+
+    /** @throws IllegalArgumentException if a point of {@code byCountry} has no country */
+    public static List<IndicatorDataPoint> aggregate(IndicatorResult byCountry, List<AggregationType> types) {
+        Map<Map<String, Object>, Map<String, Number>> valuesByGroup = new LinkedHashMap<>();
+        for (IndicatorDataPoint point : byCountry.data()) {
+            Object country = point.dimensions().get(COUNTRY);
+            if (country == null) {
+                throw new IllegalArgumentException("A point has no " + COUNTRY + ": " + point.dimensions());
+            }
+            Map<String, Object> group = new LinkedHashMap<>(point.dimensions());
+            group.remove(COUNTRY);
+            Map<String, Number> values = valuesByGroup.computeIfAbsent(group, k -> new LinkedHashMap<>());
+            if (point.value() instanceof Number value) {
+                values.put(country.toString(), value);
+            }
+        }
+
+        List<IndicatorDataPoint> aggregated = new ArrayList<>();
+        valuesByGroup.forEach((group, values) -> {
+            List<Number> numbers = List.copyOf(values.values());
+            for (AggregationType type : types) {
+                Object value = NumericAggregation.apply(type, numbers);
+                Map<String, Object> dimensions = new LinkedHashMap<>(group);
+                dimensions.put(TimeSeriesAggregationCalculator.AGGREGATION_DIMENSION, type.name());
+                aggregated.add(new IndicatorDataPoint(dimensions, value, null, null, null,
+                    numbers.size(), extremeMember(type, value, values)));
+            }
+        });
+        return aggregated;
+    }
+
+    /** For MIN and MAX, the lowest country code holding {@code value}; null otherwise. */
+    private static String extremeMember(AggregationType type, Object value, Map<String, Number> values) {
+        if ((type != AggregationType.MIN && type != AggregationType.MAX) || !(value instanceof Number extreme)) {
+            return null;
+        }
+        return values.entrySet().stream()
+            .filter(entry -> entry.getValue().doubleValue() == extreme.doubleValue())
+            .map(Map.Entry::getKey)
+            .sorted()
+            .findFirst()
+            .orElse(null);
+    }
+}

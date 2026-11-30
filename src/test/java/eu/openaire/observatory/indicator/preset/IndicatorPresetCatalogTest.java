@@ -54,7 +54,8 @@ class IndicatorPresetCatalogTest {
                 String cell = preset.id() + " " + view.countryScope() + "/" + view.timeScope();
                 assertThat(view.format()).as(cell).isEqualTo(definition.resultShape(aggregation).format());
                 assertThat(view.allowedSeriesAggregations()).as(cell).isEqualTo(
-                    view.timeScope() == TimeScope.SINGLE_YEAR ? List.of() : definition.seriesAggregations(aggregation));
+                    view.timeScope() == TimeScope.SINGLE_YEAR ? List.of()
+                        : definition.seriesAggregations(aggregation).stream().filter(PresetView.SERIES_AGGREGATIONS::contains).toList());
             }
         }
     }
@@ -63,9 +64,7 @@ class IndicatorPresetCatalogTest {
     void coveragePresetsArePercentagesAcrossCountriesAndYesNoPerCountry() {
         IndicatorPreset oa2 = catalog.get("oa-2");
         List<SeriesAggregationType> shareSeries = List.of(
-            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
-            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
-            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE);
 
         assertThat(oa2.indicatorCode()).isEqualTo(IndicatorCodes.COUNTRY_INITIATIVE_STATUS);
         assertThat(oa2.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
@@ -81,6 +80,8 @@ class IndicatorPresetCatalogTest {
         assertThat(oa2.viewFor(List.of("GR"), 2021, 2023))
             .extracting(PresetView::format, PresetView::allowedSeriesAggregations)
             .containsExactly(IndicatorFormat.YES_NO, List.of());
+        assertThat(oa2.allowedSeriesAggregations()).isEqualTo(shareSeries);
+        assertThat(oa2.allowedAllCountriesAggregations()).isEmpty();
     }
 
     @Test
@@ -97,6 +98,7 @@ class IndicatorPresetCatalogTest {
         for (String id : List.of("oa-7", "oa-8", "dm-5", "sw-7")) {
             assertThat(catalog.get(id).views()).as(id)
                 .allSatisfy(view -> assertThat(view.allowedSeriesAggregations()).isEmpty());
+            assertThat(catalog.get(id).allowedSeriesAggregations()).as(id).isEmpty();
         }
     }
 
@@ -573,7 +575,7 @@ class IndicatorPresetCatalogTest {
     private IndicatorPreset presetWithViewQuery(ViewQuery viewQuery, ViewSelector selector) {
         PresetView view = new PresetView(
             CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR,
-            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, null, List.of());
+            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, null, List.of(), List.of());
         return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }
@@ -745,9 +747,7 @@ class IndicatorPresetCatalogTest {
     void researcherCoveragePresetIsAPercentageAcrossCountriesAndYesNoPerCountry() {
         IndicatorPreset osp5 = catalog.get("osp-5");
         List<SeriesAggregationType> shareSeries = List.of(
-            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.MIN, SeriesAggregationType.MAX,
-            SeriesAggregationType.FIRST, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE,
-            SeriesAggregationType.AVG_ANNUAL_CHANGE);
+            SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.LAST, SeriesAggregationType.CHANGE);
 
         assertThat(osp5.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
         assertThat(osp5.viewFor(List.of(), 2023, 2023))
@@ -769,5 +769,99 @@ class IndicatorPresetCatalogTest {
             .filter(preset -> preset.group() == group)
             .map(IndicatorPreset::id)
             .toList();
+    }
+
+    @Test
+    void allCountriesAggregationsAreOfferedOnlyWhereEachCountryHasANumber() {
+        List<String> offering = catalog.getAll().stream()
+            .filter(preset -> preset.views().stream().anyMatch(view -> !view.allowedAllCountriesAggregations().isEmpty()))
+            .map(IndicatorPreset::id)
+            .sorted()
+            .toList();
+
+        assertThat(offering).containsExactlyInAnyOrder(
+            "cs-1", "cs-3", "dm-2", "fair-2", "inv-1", "inv-2", "nm-2", "oa-1", "oa-3", "oa-9", "od-1", "od-3",
+            "od-8", "osp-3", "ost-3", "ost-4", "repo-1", "repo-3", "sw-1", "sw-3", "train-2");
+        for (IndicatorPreset preset : catalog.getAll()) {
+            for (PresetView view : preset.views()) {
+                if (!view.allowedAllCountriesAggregations().isEmpty()) {
+                    assertThat(view.format()).as(preset.id()).isIn(
+                        IndicatorFormat.NUMBER, IndicatorFormat.PERCENTAGE, IndicatorFormat.CURRENCY);
+                }
+            }
+        }
+    }
+
+    @Test
+    void allCountriesAggregationsSkipACellWhoseGroupingExcludesCountry() {
+        // od-8's single-year cell groups by classification, which datasets.count can't group together with country.
+        assertThat(catalog.get("od-8").viewFor(List.of(), 2023, 2023).allowedAllCountriesAggregations()).isEmpty();
+        assertThat(catalog.get("od-8").viewFor(List.of(), 2019, 2023).allowedAllCountriesAggregations())
+            .containsExactly(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
+    }
+
+    @Test
+    void thePresetListsAreWhatEveryViewThatComputesAnyComputes() {
+        for (IndicatorPreset preset : catalog.getAll()) {
+            for (PresetView view : preset.views()) {
+                String cell = preset.id() + " " + view.countryScope() + "/" + view.timeScope();
+                if (!view.allowedSeriesAggregations().isEmpty()) {
+                    assertThat(view.allowedSeriesAggregations()).as(cell).isEqualTo(preset.allowedSeriesAggregations());
+                }
+                if (!view.allowedAllCountriesAggregations().isEmpty()) {
+                    assertThat(view.allowedAllCountriesAggregations()).as(cell)
+                        .isEqualTo(preset.allowedAllCountriesAggregations());
+                }
+            }
+        }
+    }
+
+    @Test
+    void noTimeRangeViewRunsAViewQuery() {
+        for (IndicatorPreset preset : catalog.getAll()) {
+            assertThat(preset.views()).as(preset.id())
+                .noneMatch(view -> view.viewQuery() != null && view.timeScope() != TimeScope.SINGLE_YEAR);
+        }
+    }
+
+    @Test
+    void thePresetsOfferingAllCountriesAggregationsListThemAtPresetLevel() {
+        List<String> offering = catalog.getAll().stream()
+            .filter(preset -> !preset.allowedAllCountriesAggregations().isEmpty())
+            .map(IndicatorPreset::id)
+            .toList();
+
+        assertThat(offering).hasSize(21).contains("oa-1", "inv-1", "od-8", "nm-2");
+        assertThat(catalog.get("oa-1").allowedAllCountriesAggregations()).containsExactly(
+            AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX, AggregationType.OVERALL);
+    }
+
+    @Test
+    void onlyTheSharePresetIndicatorsOfferTheOverallValueAndOnEveryView() {
+        List<String> overall = catalog.getAll().stream()
+            .filter(preset -> preset.allowedAllCountriesAggregations().contains(AggregationType.OVERALL))
+            .map(IndicatorPreset::id)
+            .toList();
+
+        assertThat(overall).containsExactlyInAnyOrder("oa-1", "od-1");
+        for (String id : overall) {
+            assertThat(catalog.get(id).views()).as(id)
+                .allSatisfy(view -> assertThat(view.allowedAllCountriesAggregations()).contains(AggregationType.OVERALL));
+        }
+    }
+
+    @Test
+    void computableKeepsOnlyWhatTheMatchedViewComputes() {
+        PresetScope selectedRange = new PresetScope(List.of("GR"), 2021, 2023,
+            List.of(SeriesAggregationType.AVG), List.of(AggregationType.AVG));
+
+        assertThat(catalog.get("oa-2").computable(selectedRange).seriesAggregations()).isEmpty();
+        assertThat(catalog.get("oa-1").computable(selectedRange).seriesAggregations())
+            .containsExactly(SeriesAggregationType.AVG);
+        assertThat(catalog.get("oa-1").computable(selectedRange).allCountriesAggregations())
+            .containsExactly(AggregationType.AVG);
+        assertThat(catalog.get("oa-1").computable(PresetScope.of(List.of(), 2023, 2023)
+                .withSeriesAggregations(List.of(SeriesAggregationType.AVG))).seriesAggregations())
+            .isEmpty();
     }
 }

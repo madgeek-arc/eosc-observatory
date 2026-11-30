@@ -179,10 +179,10 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
 
         var result = handler.execute(plan(countryInitiativeStatusDefinition(), filters, List.of(), null, AggregationType.SHARE_TRUE));
 
-        // GR=true, FR=true, DE=false -> 2/3 respondents = 66.7%, matching observatory-ui's own
+        // GR=true, FR=true, DE=false -> 2/3 respondents = 66.67% (unrounded), matching observatory-ui's own
         // calculatePercentage(count / result.length), not a fixed EU-membership population.
         assertThat(result.data()).hasSize(1);
-        assertThat(result.data().get(0).value()).isEqualTo(66.7);
+        assertThat(result.data().get(0).value()).isEqualTo(2 * 100.0 / 3);
         assertThat(capturedRequests).hasSize(1);
     }
 

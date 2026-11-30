@@ -1,5 +1,6 @@
 package eu.openaire.observatory.domain;
 
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.service.Identifiable;
 
@@ -12,7 +13,8 @@ public class UserDashboard implements Identifiable<String> {
     private List<String> countries; // nullable/empty = no country filter, applies to every item
     private Integer yearFrom; // required only if at least one item's indicator supports a time series
     private Integer yearTo; // required whenever items is non-empty
-    private List<SeriesAggregationType> seriesAggregations; // nullable/empty = none requested; each item computes the ones its matched view allows and skips the rest
+    private List<SeriesAggregationType> seriesAggregations; // nullable/empty = none requested; each item computes the ones its matched view computes and skips the rest
+    private List<AggregationType> allCountriesAggregations; // nullable/empty = none requested; each item computes the ones its matched view computes and skips the rest
     private Metadata metadata;
 
     public UserDashboard() {
@@ -66,6 +68,14 @@ public class UserDashboard implements Identifiable<String> {
 
     public void setSeriesAggregations(List<SeriesAggregationType> seriesAggregations) {
         this.seriesAggregations = seriesAggregations;
+    }
+
+    public List<AggregationType> getAllCountriesAggregations() {
+        return allCountriesAggregations;
+    }
+
+    public void setAllCountriesAggregations(List<AggregationType> allCountriesAggregations) {
+        this.allCountriesAggregations = allCountriesAggregations;
     }
 
     public Metadata getMetadata() {

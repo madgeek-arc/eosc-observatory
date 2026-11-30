@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.model;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +88,38 @@ public record IndicatorDefinition(
             .filter(type -> shape.format() != IndicatorFormat.PERCENTAGE
                 || (type != SeriesAggregationType.RELATIVE_CHANGE && type != SeriesAggregationType.CAGR))
             .toList();
+    }
+
+    /** The aggregations across countries offered by {@link #allCountriesAggregations(List)}. */
+    public static final List<AggregationType> ALL_COUNTRIES_AGGREGATIONS = List.of(
+        AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
+
+    /**
+     * The aggregations that can collapse the per-country values of a query grouped by {@code groupBy}
+     * into one value per period and remaining group: {@link #ALL_COUNTRIES_AGGREGATIONS} when this
+     * indicator can be grouped by country together with every other dimension of {@code groupBy}, and
+     * a query grouped that way returns numbers; none otherwise.
+     */
+    public List<AggregationType> allCountriesAggregations(List<String> groupBy) {
+        String country = IndicatorCodes.COUNTRY_DIMENSION;
+        Optional<IndicatorDimensionBinding> countryBinding = binding(country);
+        if (countryBinding.isEmpty() || !countryBinding.get().usages().contains(DimensionUsage.GROUP)) {
+            return List.of();
+        }
+        List<String> others = groupBy.stream().filter(code -> !code.equals(country)).toList();
+        for (String other : others) {
+            if (excludes(countryBinding.get(), other)
+                    || binding(other).map(binding -> excludes(binding, country)).orElse(false)) {
+                return List.of();
+            }
+        }
+        List<String> byCountry = new ArrayList<>(others);
+        byCountry.add(country);
+        return resultShape(defaultAggregation(byCountry)).numeric() ? ALL_COUNTRIES_AGGREGATIONS : List.of();
+    }
+
+    private static boolean excludes(IndicatorDimensionBinding binding, String dimensionCode) {
+        return binding.exclusiveWith().contains(dimensionCode) || binding.groupExclusiveWith().contains(dimensionCode);
     }
 
     /** This indicator's binding to {@code dimensionCode}, if it binds that dimension. */

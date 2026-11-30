@@ -4,6 +4,8 @@ import eu.openaire.observatory.domain.DashboardItem;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserDashboard;
+import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;
 import eu.openaire.observatory.indicator.preset.PresetQueryService;
@@ -68,7 +70,9 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
     public UserDashboard getOrCreate(String ownerId) {
         String id = UserIds.normalize(ownerId);
         try {
-            return get(id);
+            UserDashboard dashboard = get(id);
+            dashboard.setSeriesAggregations(presetSeriesAggregations(dashboard.getSeriesAggregations()));
+            return dashboard;
         } catch (ResourceNotFoundException e) {
             UserDashboard dashboard = new UserDashboard();
             dashboard.setId(id);
@@ -111,7 +115,9 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         List<String> countries = request.getCountries();
         Integer yearFrom = request.getYearFrom();
         Integer yearTo = request.getYearTo();
-        PresetScope scope = new PresetScope(countries, yearFrom, yearTo, request.getSeriesAggregations());
+        List<SeriesAggregationType> seriesAggregations = presetSeriesAggregations(request.getSeriesAggregations());
+        PresetScope scope = new PresetScope(countries, yearFrom, yearTo, seriesAggregations,
+                request.getAllCountriesAggregations());
 
         List<IndicatorPreset> presets = new ArrayList<>();
         for (DashboardItem item : items) {
@@ -148,7 +154,17 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         dashboard.setCountries(countries);
         dashboard.setYearFrom(yearFrom);
         dashboard.setYearTo(yearTo);
-        dashboard.setSeriesAggregations(request.getSeriesAggregations());
+        dashboard.setSeriesAggregations(seriesAggregations);
+        dashboard.setAllCountriesAggregations(request.getAllCountriesAggregations());
         return dashboard;
+    }
+
+    /**
+     * {@code seriesAggregations} without the types no preset indicator offers, so a stored list never
+     * makes a preset query fail; null stays null.
+     */
+    private static List<SeriesAggregationType> presetSeriesAggregations(List<SeriesAggregationType> seriesAggregations) {
+        return seriesAggregations == null ? null
+                : seriesAggregations.stream().filter(PresetView.SERIES_AGGREGATIONS::contains).toList();
     }
 }

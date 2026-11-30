@@ -12,6 +12,7 @@ import eu.openaire.observatory.indicator.dimension.InvestmentAreaDimensionMember
 import eu.openaire.observatory.indicator.dimension.OaLicenseStatusDimensionMemberProvider;
 import eu.openaire.observatory.indicator.model.PresetView;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
+import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.AllowAllIndicatorAuthorizationService;
 import eu.openaire.observatory.indicator.validation.IndicatorQueryValidator;
@@ -23,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -71,21 +73,28 @@ class IndicatorPresetCompilationTest {
 
     @ParameterizedTest(name = "{0} countries={1} {2}-{3}")
     @MethodSource("presetCells")
-    void compilesWithEverySeriesAggregationItsViewAllows(String presetId, List<String> countries, int yearFrom, int yearTo) {
+    void compilesWithEveryAggregationThePresetIndicatorLists(String presetId, List<String> countries, int yearFrom, int yearTo) {
         IndicatorPreset preset = PRESETS.get(presetId);
-        PresetView view = preset.viewFor(countries, yearFrom, yearTo);
 
-        assertThatCode(() -> QUERIES.compile(
-                preset, new PresetScope(countries, yearFrom, yearTo, view.allowedSeriesAggregations()), ALLOW_ALL))
+        assertThatCode(() -> QUERIES.compile(preset, new PresetScope(countries, yearFrom, yearTo,
+                preset.allowedSeriesAggregations(), preset.allowedAllCountriesAggregations()), ALLOW_ALL))
             .doesNotThrowAnyException();
     }
 
     @Test
-    void rejectsASeriesAggregationOnASingleYearCellWithAClearMessage() {
+    void rejectsASeriesAggregationNotOnThePresetIndicatorsList() {
         assertThatThrownBy(() -> QUERIES.compile(
-                PRESETS.get("nm-2"), new PresetScope(List.of(), 2023, 2023, List.of(SeriesAggregationType.AVG)), ALLOW_ALL))
+                PRESETS.get("oa-1"), new PresetScope(List.of(), 2021, 2023, List.of(SeriesAggregationType.SUM)), ALLOW_ALL))
             .isInstanceOf(SeriesAggregationNotAllowedException.class)
-            .hasMessageContaining("nm-2")
-            .hasMessageContaining("ALL_COUNTRIES/SINGLE_YEAR");
+            .hasMessageContaining("oa-1")
+            .hasMessageContaining("SUM");
+    }
+
+    @Test
+    void skipsAListedSeriesAggregationOnASingleYearCell() {
+        IndicatorQuery query = QUERIES.toIndicatorQuery(
+            PRESETS.get("nm-2"), new PresetScope(List.of(), 2023, 2023, List.of(SeriesAggregationType.AVG)));
+
+        assertThat(query.seriesAggregations()).isEmpty();
     }
 }

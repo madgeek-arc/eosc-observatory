@@ -274,6 +274,18 @@ class IndicatorQueryValidatorTest {
     }
 
     @Test
+    void compileRejectsTheOverallAggregationEvenForRatioIndicators() {
+        for (String code : List.of(COUNT_CODE, RATIO_CODE)) {
+            var query = IndicatorQueryBuilder.forIndicator(code)
+                .withAggregation(AggregationType.OVERALL)
+                .build();
+
+            assertThatThrownBy(() -> validator.compile(query, ALLOW_ALL)).as(code)
+                .isInstanceOf(InvalidAggregationException.class);
+        }
+    }
+
+    @Test
     void compileSkipsAggregationCheckForRatioIndicators() {
         // NONE is the only allowed aggregation on the ratio fixture; querying without specifying
         // one must not fail even though the default resolves to NONE from the policy.

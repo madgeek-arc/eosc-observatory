@@ -3,6 +3,7 @@ package eu.openaire.observatory.indicator.preset;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
@@ -20,10 +21,14 @@ import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * One dashboard-ready preset indicator: a generic {@link IndicatorDefinition} with filter values
@@ -37,9 +42,13 @@ import java.util.function.Function;
  *
  * <p>{@code format} is copied from the linked definition by the catalog (see
  * {@link #resolvedAgainst}); authored entries leave it {@code null}. Each view additionally carries
- * the format and allowed series aggregations of the indicator that view queries (see
- * {@link PresetView#resolvedAgainst}), which is the preset's own unless the view has a
+ * the format of the indicator that view queries, and the aggregations it can compute (see
+ * {@link PresetView#resolvedAgainst}); the indicator is the preset's own unless the view has a
  * {@link ViewQuery}.
+ *
+ * <p>The wire carries the aggregations once per preset indicator, as the union over its views
+ * ({@link #allowedSeriesAggregations()}, {@link #allowedAllCountriesAggregations()}): what a query may
+ * request. A requested aggregation the matched view can't compute is skipped (see {@link #computable}).
  *
  * <p>{@code labels} ({@link PresetValueLabels}) lets a preset name the display strings its query
  * results carry — a raw per-country status value like {@code "YES"} maps to
@@ -65,6 +74,42 @@ public record IndicatorPreset(
         labels = labels != null ? labels : PresetValueLabels.NONE;
     }
 
+    /** The series aggregations some view computes, in declaration order: what a preset query may request. */
+    @JsonProperty("allowedSeriesAggregations")
+    public List<SeriesAggregationType> allowedSeriesAggregations() {
+        return Arrays.stream(SeriesAggregationType.values())
+            .filter(type -> views.stream().anyMatch(view -> view.allowedSeriesAggregations().contains(type)))
+            .toList();
+    }
+
+    /**
+     * The aggregations across all countries a view can offer: the statistics over the per-country values,
+     * then {@link AggregationType#OVERALL}.
+     */
+    public static final List<AggregationType> ALL_COUNTRIES_AGGREGATIONS = Stream.concat(
+        IndicatorDefinition.ALL_COUNTRIES_AGGREGATIONS.stream(), Stream.of(AggregationType.OVERALL)).toList();
+
+    /** The all-countries aggregations some view computes, in {@link #ALL_COUNTRIES_AGGREGATIONS} order: what a preset query may request. */
+    @JsonProperty("allowedAllCountriesAggregations")
+    public List<AggregationType> allowedAllCountriesAggregations() {
+        return ALL_COUNTRIES_AGGREGATIONS.stream()
+            .filter(type -> views.stream().anyMatch(view -> view.allowedAllCountriesAggregations().contains(type)))
+            .toList();
+    }
+
+    /**
+     * {@code scope} keeping only the aggregations the view it selects computes, in requested order;
+     * none when no view matches.
+     */
+    public PresetScope computable(PresetScope scope) {
+        PresetView view = viewFor(scope.countries(), scope.yearFrom(), scope.yearTo());
+        List<SeriesAggregationType> series = view == null ? List.of() : view.allowedSeriesAggregations();
+        List<AggregationType> allCountries = view == null ? List.of() : view.allowedAllCountriesAggregations();
+        return scope
+            .withSeriesAggregations(scope.seriesAggregations().stream().filter(series::contains).toList())
+            .withAllCountriesAggregations(scope.allCountriesAggregations().stream().filter(allCountries::contains).toList());
+    }
+
     /** Raw data-point value -&gt; display label; empty when the raw values are already display-ready. */
     @JsonProperty("valueLabels")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -83,7 +128,8 @@ public record IndicatorPreset(
      * A copy with every view resolved against the indicator it queries (looked up through
      * {@code definitions}) and the aggregation its cell runs, and {@code format} taken from the
      * ALL_COUNTRIES/SINGLE_YEAR view that runs the preset's own query, falling back to
-     * {@code definition}'s (the preset's own indicator) when there is none. Called once, at catalog
+     * {@code definition}'s (the preset's own indicator) when there is none. A view also gets
+     * {@link AggregationType#OVERALL} when {@link #overallComputable} holds. Called once, at catalog
      * construction.
      */
     public IndicatorPreset resolvedAgainst(
@@ -97,7 +143,11 @@ public record IndicatorPreset(
                     ? view.viewQuery().groupBy()
                     : groupByFor(queried, view,
                         view.countryScope() != null ? view.countryScope() : CountryScope.ALL_COUNTRIES);
-                return view.resolvedAgainst(queried, queried.defaultAggregation(groupBy));
+                PresetView resolved = view.resolvedAgainst(queried, groupBy);
+                return overallComputable(view, resolved, definition)
+                    ? resolved.withAllowedAllCountriesAggregations(Stream.concat(
+                        resolved.allowedAllCountriesAggregations().stream(), Stream.of(AggregationType.OVERALL)).toList())
+                    : resolved;
             })
             .toList();
         IndicatorFormat resolvedFormat = resolvedViews.stream()
@@ -110,6 +160,38 @@ public record IndicatorPreset(
         return new IndicatorPreset(
             id, label, group, resolvedViews, resolvedFormat,
             indicatorCode, presetFilters, labels, order);
+    }
+
+    /**
+     * Whether {@code view} can offer the overall value of every country: it is a share that already
+     * aggregates across countries, it runs this preset indicator's own query, and in every cell it covers,
+     * its query without the country filter and without grouping by country is the query of the
+     * ALL_COUNTRIES cell for the same time scope.
+     */
+    private boolean overallComputable(PresetView view, PresetView resolved, IndicatorDefinition definition) {
+        if (view.viewQuery() != null || resolved.format() != IndicatorFormat.PERCENTAGE
+                || resolved.allowedAllCountriesAggregations().isEmpty()) {
+            return false;
+        }
+        for (CountryScope countryScope : covered(view.countryScope(), CountryScope.values())) {
+            for (TimeScope timeScope : covered(view.timeScope(), TimeScope.values())) {
+                PresetView allCountries = viewAt(CountryScope.ALL_COUNTRIES, timeScope);
+                if (allCountries == null || allCountries.viewQuery() != null) {
+                    return false;
+                }
+                Set<String> overallGroupBy = new HashSet<>(groupByFor(definition, view, countryScope));
+                overallGroupBy.remove(IndicatorCodes.COUNTRY_DIMENSION);
+                if (!overallGroupBy.equals(Set.copyOf(groupByFor(definition, allCountries, CountryScope.ALL_COUNTRIES)))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The values of one axis a view with {@code scope} on it covers: {@code scope}, or every value when null. */
+    private static <T> List<T> covered(T scope, T[] values) {
+        return scope != null ? List.of(scope) : List.of(values);
     }
 
     /** A copy carrying {@code labels} — used by the catalog to attach a preset's legend labels. */
@@ -278,10 +360,13 @@ public record IndicatorPreset(
      * {@code null} if the preset has none.
      */
     public PresetView viewFor(List<String> countries, Integer yearFrom, Integer yearTo) {
-        CountryScope countryScope = (countries == null || countries.isEmpty())
-            ? CountryScope.ALL_COUNTRIES : CountryScope.SELECTED_COUNTRIES;
         TimeScope timeScope = (yearFrom == null || yearFrom.equals(yearTo))
             ? TimeScope.SINGLE_YEAR : TimeScope.TIME_RANGE;
+        return viewAt(countryScopeOf(countries), timeScope);
+    }
+
+    /** The first view matching the {@code (countryScope, timeScope)} cell, or {@code null}. */
+    private PresetView viewAt(CountryScope countryScope, TimeScope timeScope) {
         return views.stream()
             .filter(view -> (view.countryScope() == null || view.countryScope() == countryScope)
                 && (view.timeScope() == null || view.timeScope() == timeScope))

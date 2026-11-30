@@ -1,5 +1,6 @@
 package eu.openaire.observatory.indicator.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
@@ -36,8 +37,17 @@ import java.util.List;
  * returns. They are left unset in view templates and resolved by {@link #resolvedAgainst} from the
  * indicator the cell queries and the aggregation the cell runs: {@code format} is that
  * aggregation's {@link IndicatorDefinition#resultShape result format}, and
- * {@code allowedSeriesAggregations} its {@link IndicatorDefinition#seriesAggregations(AggregationType)}
- * — none for a {@link TimeScope#SINGLE_YEAR} cell, which has no series to summarize.
+ * {@code allowedSeriesAggregations} those of its {@link IndicatorDefinition#seriesAggregations(AggregationType)}
+ * that are in {@link #SERIES_AGGREGATIONS} — none for a {@link TimeScope#SINGLE_YEAR} cell, which has
+ * no series to summarize.
+ *
+ * <p>{@code allowedAllCountriesAggregations} lists the aggregations that can collapse this cell's
+ * values across every country, one value per period (see
+ * {@link IndicatorDefinition#allCountriesAggregations}); resolved the same way.
+ *
+ * <p>The two aggregation lists say what this cell computes. They are not serialized: the wire carries
+ * their union per preset indicator instead (see
+ * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#allowedSeriesAggregations()}).
  */
 public record PresetView(
     CountryScope countryScope,
@@ -47,20 +57,31 @@ public record PresetView(
     boolean fullWidth,
     @JsonInclude(JsonInclude.Include.NON_NULL) ViewQuery viewQuery,
     @JsonInclude(JsonInclude.Include.NON_NULL) IndicatorFormat format,
-    List<SeriesAggregationType> allowedSeriesAggregations
+    @JsonIgnore List<SeriesAggregationType> allowedSeriesAggregations,
+    @JsonIgnore List<AggregationType> allowedAllCountriesAggregations
 ) {
+    /**
+     * The series aggregations a preset indicator may offer: the averages over the years, the latest
+     * value and the change across the range. A cell offers those of them its indicator computes.
+     */
+    public static final List<SeriesAggregationType> SERIES_AGGREGATIONS = List.of(
+        SeriesAggregationType.AVG, SeriesAggregationType.MEDIAN, SeriesAggregationType.LAST,
+        SeriesAggregationType.CHANGE);
+
     public PresetView {
         if (renderStyles == null || renderStyles.isEmpty()) {
             throw new IllegalArgumentException("renderStyles cannot be empty");
         }
         renderStyles = List.copyOf(renderStyles);
         allowedSeriesAggregations = allowedSeriesAggregations == null ? List.of() : List.copyOf(allowedSeriesAggregations);
+        allowedAllCountriesAggregations = allowedAllCountriesAggregations == null
+            ? List.of() : List.copyOf(allowedAllCountriesAggregations);
     }
 
     /** A view with its own render styles and selector that runs its preset's query. */
     public PresetView(CountryScope countryScope, TimeScope timeScope, List<RenderStyleOption> renderStyles,
                       ViewSelector selector, boolean fullWidth) {
-        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, null, List.of());
+        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, null, List.of(), List.of());
     }
 
     /** A single-style view with no selector, not full-width — the common case. */
@@ -76,34 +97,43 @@ public record PresetView(
     /** A copy with {@code fullWidth} set — used by the catalog to mark every view of a full-width preset. */
     public PresetView withFullWidth(boolean fullWidth) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            format, allowedSeriesAggregations);
+            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
     /** A copy carrying a different set of switchable render styles — the cell and selector stay the same. */
     public PresetView withRenderStyles(List<RenderStyleOption> renderStyles) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            format, allowedSeriesAggregations);
+            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
     /** A copy that runs {@code viewQuery} instead of its preset's query; the selector is dropped. */
     public PresetView withViewQuery(ViewQuery viewQuery) {
         return new PresetView(countryScope, timeScope, renderStyles, null, fullWidth, viewQuery,
-            format, allowedSeriesAggregations);
+            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+    }
+
+    /** A copy whose cell computes {@code allowedAllCountriesAggregations} across all countries. */
+    public PresetView withAllowedAllCountriesAggregations(List<AggregationType> allowedAllCountriesAggregations) {
+        return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
+            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
     /**
-     * A copy describing the payload of {@code queried}, the indicator this cell queries, aggregated by
-     * {@code aggregation}: its result format, its series aggregations (none for a single-year cell),
-     * and each render style's display format.
+     * A copy describing the payload of {@code queried}, the indicator this cell queries, grouped by
+     * {@code groupBy} and aggregated by that grouping's default aggregation: its result format, its
+     * series aggregations (none for a single-year cell), its aggregations across all countries, and
+     * each render style's display format.
      */
-    public PresetView resolvedAgainst(IndicatorDefinition queried, AggregationType aggregation) {
+    public PresetView resolvedAgainst(IndicatorDefinition queried, List<String> groupBy) {
+        AggregationType aggregation = queried.defaultAggregation(groupBy);
         List<SeriesAggregationType> seriesAggregations = timeScope == TimeScope.SINGLE_YEAR
-            ? List.of() : queried.seriesAggregations(aggregation);
+            ? List.of()
+            : queried.seriesAggregations(aggregation).stream().filter(SERIES_AGGREGATIONS::contains).toList();
         List<RenderStyleOption> resolvedStyles = renderStyles.stream()
             .map(RenderStyleOption::withDerivedDisplayFormat)
             .toList();
         return new PresetView(countryScope, timeScope, resolvedStyles, selector, fullWidth, viewQuery,
-            queried.resultShape(aggregation).format(), seriesAggregations);
+            queried.resultShape(aggregation).format(), seriesAggregations, queried.allCountriesAggregations(groupBy));
     }
 
     /** The default style — the first entry of {@link #renderStyles()}, drawn before the actor picks a switcher tab. */

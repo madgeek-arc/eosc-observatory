@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntFunction;
 
 /**
@@ -50,6 +51,8 @@ public class PausedSurveyQuestions {
 
     private final Loader loader;
     private final Map<Integer, CachedEntry> cache = new ConcurrentHashMap<>();
+    /** Guards the refresh; a lock rather than a monitor so a virtual thread loading models doesn't pin its carrier. */
+    private final ReentrantLock refreshLock = new ReentrantLock();
     private long retryNotBeforeNanos;
     private boolean retryScheduled;
 
@@ -96,32 +99,37 @@ public class PausedSurveyQuestions {
         }
     }
 
-    private synchronized Map<Integer, Set<String>> refreshed(Collection<Integer> years) {
-        long now = System.nanoTime();
-        Set<Integer> stale = new HashSet<>();
-        for (int year : years) {
-            CachedEntry entry = cache.get(year);
-            if (entry == null || now - entry.loadedAtNanos() > CACHE_TTL.toNanos()) {
-                stale.add(year);
+    private Map<Integer, Set<String>> refreshed(Collection<Integer> years) {
+        refreshLock.lock();
+        try {
+            long now = System.nanoTime();
+            Set<Integer> stale = new HashSet<>();
+            for (int year : years) {
+                CachedEntry entry = cache.get(year);
+                if (entry == null || now - entry.loadedAtNanos() > CACHE_TTL.toNanos()) {
+                    stale.add(year);
+                }
             }
-        }
-        if (!stale.isEmpty() && (!retryScheduled || now - retryNotBeforeNanos >= 0)) {
-            try {
-                loader.load(stale).forEach((year, codes) -> cache.put(year, new CachedEntry(codes, now)));
-                retryScheduled = false;
-            } catch (RuntimeException e) {
-                logger.warn("Could not read the {} survey models for {}; keeping the last known paused questions",
-                    EOSC_SB_SURVEY_TYPE, stale, e);
-                retryScheduled = true;
-                retryNotBeforeNanos = now + RETRY_AFTER_FAILURE.toNanos();
+            if (!stale.isEmpty() && (!retryScheduled || now - retryNotBeforeNanos >= 0)) {
+                try {
+                    loader.load(stale).forEach((year, codes) -> cache.put(year, new CachedEntry(codes, now)));
+                    retryScheduled = false;
+                } catch (RuntimeException e) {
+                    logger.warn("Could not read the {} survey models for {}; keeping the last known paused questions",
+                        EOSC_SB_SURVEY_TYPE, stale, e);
+                    retryScheduled = true;
+                    retryNotBeforeNanos = now + RETRY_AFTER_FAILURE.toNanos();
+                }
             }
+            Map<Integer, Set<String>> result = new HashMap<>();
+            for (int year : years) {
+                CachedEntry entry = cache.get(year);
+                result.put(year, entry == null ? Set.of() : entry.codes());
+            }
+            return result;
+        } finally {
+            refreshLock.unlock();
         }
-        Map<Integer, Set<String>> result = new HashMap<>();
-        for (int year : years) {
-            CachedEntry entry = cache.get(year);
-            result.put(year, entry == null ? Set.of() : entry.codes());
-        }
-        return result;
     }
 
     private static String parentCode(String questionCode) {

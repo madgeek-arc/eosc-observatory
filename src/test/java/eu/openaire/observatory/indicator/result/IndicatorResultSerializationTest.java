@@ -15,6 +15,24 @@ class IndicatorResultSerializationTest {
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
     @Test
+    void allCountriesIsOmittedUnlessSetAndCarriesItsMemberFields() {
+        var plain = new IndicatorResult(null, List.of(), List.of(new IndicatorDataPoint(Map.of("period", "2021"), 3)),
+            new QueryExecutionMetadata(Instant.EPOCH, false));
+        var withAllCountries = plain.withAllCountries(List.of(
+            new IndicatorDataPoint(Map.of("period", "2021", "aggregation", "MAX"), 9L, null, null, null, 4, "FR")));
+
+        JsonNode plainJson = mapper.valueToTree(plain);
+        JsonNode point = mapper.valueToTree(withAllCountries).get("allCountries").get(0);
+
+        assertThat(plainJson.has("allCountries")).isFalse();
+        assertThat(plainJson.get("data").get(0).has("memberCount")).isFalse();
+        assertThat(plainJson.get("data").get(0).has("extremeMember")).isFalse();
+        assertThat(point.get("memberCount").asInt()).isEqualTo(4);
+        assertThat(point.get("extremeMember").asText()).isEqualTo("FR");
+        assertThat(withAllCountries.withSummary(List.of()).allCountries()).hasSize(1);
+    }
+
+    @Test
     void totalIsOmittedWhenNullAndPresentWhenSet() {
         var result = new IndicatorResult(null, List.of("country"), List.of(
             new IndicatorDataPoint(Map.of("country", "GR"), 3),

@@ -102,7 +102,7 @@ class UserDashboardServiceTest {
         trendDefinition = new IndicatorPreset(
                 TREND_WIDGET_ID, "Trend Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
                 List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.LINE_CHART)
-                        .resolvedAgainst(trendIndicator, trendIndicator.aggregationPolicy().defaultAggregation())),
+                        .resolvedAgainst(trendIndicator, List.of())),
                 null, "indicator.trend", Map.of(), PresetValueLabels.NONE, 10);
 
         nonTrendDefinition = new IndicatorPreset(
@@ -160,6 +160,16 @@ class UserDashboardServiceTest {
         doReturn(existing).when(service).get(EMAIL);
 
         assertSame(existing, service.getOrCreate(EMAIL));
+    }
+
+    @Test
+    void getOrCreate_dropsStoredSeriesAggregationsNoPresetIndicatorOffers() {
+        UserDashboard existing = new UserDashboard();
+        existing.setId(EMAIL);
+        existing.setSeriesAggregations(List.of(SeriesAggregationType.MIN, SeriesAggregationType.CHANGE));
+        doReturn(existing).when(service).get(EMAIL);
+
+        assertEquals(List.of(SeriesAggregationType.CHANGE), service.getOrCreate(EMAIL).getSeriesAggregations());
     }
 
     @Test
@@ -470,14 +480,28 @@ class UserDashboardServiceTest {
         doReturn(new UserDashboard()).when(service).add(any());
         UserDashboard request = dashboardRequest(
                 List.of(dashboardItem("i-1", TREND_WIDGET_ID), dashboardItem("i-2", NON_TREND_WIDGET_ID)),
-                null, 2022, 2023, List.of(SeriesAggregationType.AVG, SeriesAggregationType.SUM));
+                null, 2022, 2023, List.of(SeriesAggregationType.AVG, SeriesAggregationType.CHANGE));
 
         service.save(authentication, request);
 
         var captor = org.mockito.ArgumentCaptor.forClass(IndicatorQuery.class);
         verify(indicatorQueryValidator, org.mockito.Mockito.times(2)).compile(captor.capture(), eq(actorContext));
-        assertEquals(List.of(SeriesAggregationType.AVG, SeriesAggregationType.SUM), captor.getAllValues().get(0).seriesAggregations());
+        assertEquals(List.of(SeriesAggregationType.AVG, SeriesAggregationType.CHANGE), captor.getAllValues().get(0).seriesAggregations());
         assertEquals(List.of(), captor.getAllValues().get(1).seriesAggregations());
+    }
+
+    @Test
+    void save_storesOnlyTheSeriesAggregationsAPresetIndicatorCanOffer() {
+        doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
+        doReturn(new UserDashboard()).when(service).add(any());
+        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)),
+                null, 2022, 2023, List.of(SeriesAggregationType.MIN, SeriesAggregationType.AVG, SeriesAggregationType.SUM));
+
+        service.save(authentication, request);
+
+        var stored = org.mockito.ArgumentCaptor.forClass(UserDashboard.class);
+        verify(service).add(stored.capture());
+        assertEquals(List.of(SeriesAggregationType.AVG), stored.getValue().getSeriesAggregations());
     }
 
     @Test
@@ -491,6 +515,22 @@ class UserDashboardServiceTest {
         var captor = org.mockito.ArgumentCaptor.forClass(IndicatorQuery.class);
         verify(indicatorQueryValidator).compile(captor.capture(), eq(actorContext));
         assertEquals(List.of(), captor.getValue().seriesAggregations());
+    }
+
+    @Test
+    void save_persistsAllCountriesAggregationsAndSkipsThemForAViewThatDoesNotAllowThem() {
+        doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
+        doReturn(new UserDashboard()).when(service).add(any());
+        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)), null, 2022, 2023, null);
+        request.setAllCountriesAggregations(List.of(AggregationType.AVG));
+
+        service.save(authentication, request);
+
+        // The trend indicator can't be grouped by country, so only the preset's own query is compiled.
+        verify(indicatorQueryValidator).compile(any(IndicatorQuery.class), eq(actorContext));
+        var saved = org.mockito.ArgumentCaptor.forClass(UserDashboard.class);
+        verify(service).add(saved.capture());
+        assertEquals(List.of(AggregationType.AVG), saved.getValue().getAllCountriesAggregations());
     }
 
     // --- validation: item ids ---

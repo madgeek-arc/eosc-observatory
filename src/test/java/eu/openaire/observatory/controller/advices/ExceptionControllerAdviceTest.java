@@ -6,10 +6,15 @@ import eu.openaire.observatory.indicator.validation.MissingRequiredFilterExcepti
 import eu.openaire.observatory.indicator.validation.UnknownIndicatorException;
 import gr.uoa.di.madgik.catalogue.exception.ServerError;
 import jakarta.servlet.http.HttpServletRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.openaire.observatory.indicator.api.IndicatorPresetQueryRequest;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpInputMessage;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -62,5 +67,35 @@ class ExceptionControllerAdviceTest {
         ResponseEntity<ServerError> response = advice.handleException(request, new RuntimeException("boom"));
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+    }
+
+    @Test
+    void anUnknownEnumValueInTheRequestBodyMapsToBadRequestNamingTheFieldAndTheAllowedValues() {
+        when(request.getRequestURI()).thenReturn("/indicators/presets/oa-1/query");
+        Exception cause = null;
+        try {
+            new ObjectMapper().readValue("{\"allCountriesAggregations\": [\"AVG\", \"POOLED\"]}",
+                IndicatorPresetQueryRequest.class);
+        } catch (Exception e) {
+            cause = e;
+        }
+        var unreadable = new HttpMessageNotReadableException("JSON parse error", cause, mock(HttpInputMessage.class));
+
+        ResponseEntity<ServerError> response = advice.handleUnreadableBody(request, unreadable);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertThat(ExceptionControllerAdvice.unreadableBodyMessage(unreadable))
+            .startsWith("Invalid value 'POOLED' for allCountriesAggregations[1]: allowed values are [SUM, AVG,")
+            .contains("OVERALL");
+    }
+
+    @Test
+    void malformedJsonMapsToBadRequest() {
+        when(request.getRequestURI()).thenReturn("/indicators/query");
+        var unreadable = new HttpMessageNotReadableException("JSON parse error", mock(HttpInputMessage.class));
+
+        ResponseEntity<ServerError> response = advice.handleUnreadableBody(request, unreadable);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
     }
 }

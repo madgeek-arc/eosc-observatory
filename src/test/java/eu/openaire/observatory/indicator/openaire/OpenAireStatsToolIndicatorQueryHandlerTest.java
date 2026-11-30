@@ -63,7 +63,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
         var result = handler.execute(plan(definition(IndicatorCodes.PUBLICATIONS_ACCESS_STATUS_SHARE), filters, List.of(), null));
 
-        assertThat(result.data().get(0).value()).isEqualTo(41.7);
+        assertThat(result.data().get(0).value()).isEqualTo(50 * 100.0 / 120);
         String numeratorQuery = firstSubQuery(capturedRequests.get(0));
         assertThat(numeratorQuery).contains("\"values\":[\"Closed Access\"]");
         assertThat(numeratorQuery).doesNotContain("Embargo").doesNotContain("Restricted").doesNotContain("Open Access");
@@ -234,7 +234,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
 
         assertThat(subQueries(capturedRequests.get(0)).get(1)).contains(
             "{\"field\":\"result.access mode\",\"type\":\"in\","
-                + "\"values\":[\"Open Access\",\"Closed Access\",\"Embargo\",\"Restricted\"]}");
+                + "\"values\":[\"Closed Access\",\"Embargo\",\"Open Access\",\"Restricted\"]}");
     }
 
     @Test
@@ -379,7 +379,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data().get(0).value()).isEqualTo(25.0);
         String request = capturedRequests.get(0);
         assertThat(request).contains("\"field\":\"result.organization.country.code\"");
-        assertThat(request).contains("\"values\":[\"GR\",\"DE\"]").doesNotContain("\"op\":\"OR\"");
+        assertThat(request).contains("\"values\":[\"DE\",\"GR\"]").doesNotContain("\"op\":\"OR\"");
     }
 
     @Test
@@ -510,7 +510,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         handler.execute(plan(definition(IndicatorCodes.PUBLICATIONS_COUNT), filters, groupBy, null));
 
         assertThat(subQueries(capturedRequests.get(0))).hasSize(5).allSatisfy(query ->
-            assertThat(query).contains("\"values\":[\"GR\",\"DE\"]").contains("result.organization.country.code"));
+            assertThat(query).contains("\"values\":[\"DE\",\"GR\"]").contains("result.organization.country.code"));
     }
 
     @Test
@@ -543,7 +543,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         assertThat(result.data().get(0).value()).isEqualTo(999L);
         String request = capturedRequests.get(0);
         assertThat(request).contains("\"field\":\"result.organization.country.code\"");
-        assertThat(request).contains("\"values\":[\"GR\",\"DE\"]");
+        assertThat(request).contains("\"values\":[\"DE\",\"GR\"]");
         assertThat(request).doesNotContain("\"op\":\"OR\"");
     }
 
@@ -561,7 +561,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         assertThat(capturedRequests).isNotEmpty();
         assertThat(capturedRequests.get(0))
             .contains("\"field\":\"result.organization.country\"")
-            .contains("\"values\":[\"GR\",\"DE\"]")
+            .contains("\"values\":[\"DE\",\"GR\"]")
             .doesNotContain("\"op\":\"OR\"");
     }
 
@@ -1016,7 +1016,7 @@ class OpenAireStatsToolIndicatorQueryHandlerTest {
         handlerReturning("{\"data\":[[[\"5\",\"@Y\"]]]}", scopes)
             .execute(plan(definition(IndicatorCodes.PUBLICATIONS_COUNT), List.of(), List.of(), null));
 
-        assertThat(capturedRequests.get(0)).contains("\"values\":[\"GR\",\"GE\"]").doesNotContain("continent");
+        assertThat(capturedRequests.get(0)).contains("\"values\":[\"GE\",\"GR\"]").doesNotContain("continent");
     }
 
     @Test
