@@ -47,4 +47,16 @@ class CsvControllerTest {
         assertThatThrownBy(() -> CsvController.resolveDataYear("m-eosc-sb-2025", "24"))
                 .isInstanceOf(ResourceException.class);
     }
+
+    @Test
+    void externalFilenameHasTheModelAndTheDataYear() {
+        assertThat(CsvController.externalFilename("m-eosc-sb-2025", "2024", false))
+                .isEqualTo("m-eosc-sb-2025_external_2024.tsv");
+    }
+
+    @Test
+    void externalFilenameEndsWithValidatedWhenOnlyValidatedAnswersAreKept() {
+        assertThat(CsvController.externalFilename("m-eosc-sb-2025", "2024", true))
+                .isEqualTo("m-eosc-sb-2025_external_2024_validated.tsv");
+    }
 }

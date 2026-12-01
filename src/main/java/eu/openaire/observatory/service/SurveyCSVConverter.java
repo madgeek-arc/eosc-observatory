@@ -186,16 +186,18 @@ public class SurveyCSVConverter implements CSVConverter {
     }
 
     @Override
-    public String convertExternalToCSV(String modelId, String year) {
+    public String convertExternalToCSV(String modelId, String year, boolean validatedOnly) {
         Model model = modelService.get(modelId);
         List<List<UiField>> externalFields = getFieldHierarchy(model)
                 .stream()
                 .filter(SurveyCSVConverter::isExternal)
                 .toList();
 
-        // one row per stakeholder, answered or not: the values come from the external source, not the answers
+        // one row per stakeholder, answered or not: the values come from the external source, not the answers.
+        // Only validated-only reads the answers, to keep the stakeholders whose latest answer is validated.
         List<Stakeholder> stakeholders = stakeholderService.getWithFilter("type", model.getType())
                 .stream()
+                .filter(sh -> !validatedOnly || isIncluded(surveyService.getLatest(model.getId(), sh.getId()), true))
                 .sorted(Comparator.comparing(Stakeholder::getName, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
@@ -265,14 +267,21 @@ public class SurveyCSVConverter implements CSVConverter {
             return date;
         });
 
-        // one row per stakeholder: latest answer, then date range (only if both dates given), then validated-only
+        // one row per stakeholder: latest answer, validated-only, then date range (only if both dates given)
         return stakeholderService.getWithFilter("type", model.getType()).stream()
                 .map(sh -> surveyService.getLatest(model.getId(), sh.getId()))
-                .filter(Objects::nonNull)
+                .filter(a -> isIncluded(a, validatedOnly))
                 .filter(a -> !withinRange || isWithin(a, from, to))
-                .filter(a -> !validatedOnly || a.isValidated())
                 .sorted(comparator)
                 .toList();
+    }
+
+    /**
+     * The validated-only rule shared by every export: a stakeholder's latest answer is kept when it exists
+     * and, if only validated answers are asked for, when it is validated.
+     */
+    private static boolean isIncluded(SurveyAnswer latestAnswer, boolean validatedOnly) {
+        return latestAnswer != null && (!validatedOnly || latestAnswer.isValidated());
     }
 
     private boolean isWithin(SurveyAnswer answer, Date from, Date to) {
