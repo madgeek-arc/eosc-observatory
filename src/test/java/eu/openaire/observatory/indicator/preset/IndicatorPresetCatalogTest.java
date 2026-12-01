@@ -376,10 +376,11 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void distributionPresetGroupsByTheSelectorDimensionOnlyForTheEuTrendCell() {
+    void distributionPresetGroupsByTheSelectorDimensionAndClassificationForTheEuTrendCell() {
         IndicatorQuery query = queries.toIndicatorQuery(catalog.get("oa-9"), new PresetScope(List.of(), 2019, 2023, List.of()));
 
-        assertThat(query.groupBy()).containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION);
+        assertThat(query.groupBy())
+            .containsExactly(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION);
         assertThat(query.timeSeries()).isEqualTo(new TimeSeriesRequest(2019, 2023, null));
     }
 
@@ -397,14 +398,25 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void openDataDistributionPresetGroupsByAccessStatusWithoutForcingClassificationOffTheStackedColumn() {
-        // od-8 backs on datasets.count — classification IS bound there, so the stacked column keeps it
+    void openDataDistributionPresetGroupsByAccessStatusAndClassificationOnBothEuCells() {
         IndicatorQuery stacked = queries.toIndicatorQuery(catalog.get("od-8"), new PresetScope(List.of(), 2023, 2023, List.of()));
         assertThat(stacked.groupBy())
             .containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION);
 
         IndicatorQuery trend = queries.toIndicatorQuery(catalog.get("od-8"), new PresetScope(List.of(), 2019, 2023, List.of()));
-        assertThat(trend.groupBy()).containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION);
+        assertThat(trend.groupBy())
+            .containsExactly(IndicatorCodes.ACCESS_STATUS_DIMENSION, IndicatorCodes.CLASSIFICATION_DIMENSION);
+    }
+
+    @Test
+    void accessTypeTrendPresetsDoNotGroupTheirEuCellsByClassification() {
+        for (String id : List.of("ost-3", "ost-4")) {
+            for (PresetScope scope : List.of(
+                    new PresetScope(List.of(), 2023, 2023, List.of()), new PresetScope(List.of(), 2019, 2023, List.of()))) {
+                assertThat(queries.toIndicatorQuery(catalog.get(id), scope).groupBy()).as(id)
+                    .doesNotContain(IndicatorCodes.CLASSIFICATION_DIMENSION);
+            }
+        }
     }
 
     @Test
@@ -575,7 +587,7 @@ class IndicatorPresetCatalogTest {
     private IndicatorPreset presetWithViewQuery(ViewQuery viewQuery, ViewSelector selector) {
         PresetView view = new PresetView(
             CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR,
-            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, null, List.of(), List.of());
+            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, false, Set.of(), null, List.of(), List.of());
         return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }
@@ -793,11 +805,19 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void allCountriesAggregationsSkipACellWhoseGroupingExcludesCountry() {
-        // od-8's single-year cell groups by classification, which datasets.count can't group together with country.
-        assertThat(catalog.get("od-8").viewFor(List.of(), 2023, 2023).allowedAllCountriesAggregations()).isEmpty();
-        assertThat(catalog.get("od-8").viewFor(List.of(), 2019, 2023).allowedAllCountriesAggregations())
-            .containsExactly(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
+    void theDistributionPresetsComputeTheirStatisticsWithoutTheClassificationBreakdown() {
+        // the all-countries cells group by classification, which datasets.count can't group together with
+        // country; the statistics fold it away, so every cell still offers them.
+        for (String id : List.of("oa-9", "od-8")) {
+            for (PresetView view : catalog.get(id).views()) {
+                assertThat(view.statisticsFolded()).as(id).containsExactly(IndicatorCodes.CLASSIFICATION_DIMENSION);
+                assertThat(view.allowedAllCountriesAggregations()).as(id + " " + view.countryScope() + "/" + view.timeScope())
+                    .containsExactly(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
+            }
+        }
+        assertThat(catalog.get("od-8").viewFor(List.of(), 2019, 2023).allowedSeriesAggregations())
+            .isEqualTo(catalog.get("od-8").viewFor(List.of("GR"), 2019, 2023).allowedSeriesAggregations())
+            .isNotEmpty();
     }
 
     @Test
@@ -833,21 +853,7 @@ class IndicatorPresetCatalogTest {
 
         assertThat(offering).hasSize(21).contains("oa-1", "inv-1", "od-8", "nm-2");
         assertThat(catalog.get("oa-1").allowedAllCountriesAggregations()).containsExactly(
-            AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX, AggregationType.OVERALL);
-    }
-
-    @Test
-    void onlyTheSharePresetIndicatorsOfferTheOverallValueAndOnEveryView() {
-        List<String> overall = catalog.getAll().stream()
-            .filter(preset -> preset.allowedAllCountriesAggregations().contains(AggregationType.OVERALL))
-            .map(IndicatorPreset::id)
-            .toList();
-
-        assertThat(overall).containsExactlyInAnyOrder("oa-1", "od-1");
-        for (String id : overall) {
-            assertThat(catalog.get(id).views()).as(id)
-                .allSatisfy(view -> assertThat(view.allowedAllCountriesAggregations()).contains(AggregationType.OVERALL));
-        }
+            AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
     }
 
     @Test

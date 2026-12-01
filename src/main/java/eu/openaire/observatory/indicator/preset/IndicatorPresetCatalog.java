@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.ACCESS_STATUS_DIMENSION;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.CITIZEN_SCIENCE_NEW_PROJECTS_COUNT;
@@ -29,6 +30,7 @@ import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_DIM
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_INITIATIVE_STATUS;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.COUNTRY_POLICY_STATUS;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_ACCESS_STATUS_SHARE;
+import static eu.openaire.observatory.indicator.model.IndicatorCodes.CLASSIFICATION_DIMENSION;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.DATASETS_COUNT;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.FINANCIAL_INVESTMENT;
 import static eu.openaire.observatory.indicator.model.IndicatorCodes.INITIATIVE_TYPE_DIMENSION;
@@ -122,14 +124,22 @@ public class IndicatorPresetCatalog {
      * is a pure function of the matched view: it groups by {@code selectorDimension} to return one
      * series per member, and the UI shows the member the actor picked from the selector (the
      * stacked-column cell shows them all and may ignore the dropdown).
+     *
+     * <p>Both all-countries cells also break the data down by {@code classification}. On every cell the
+     * aggregations across all countries are per {@code selectorDimension} only: a country's values are
+     * summed over {@code classification} first.
      */
     private static List<PresetView> categoryDistributionViews(String selectorDimension, String selectorLabel) {
         ViewSelector selector = new ViewSelector(selectorDimension, selectorLabel, List.of());
-        return List.of(
-            new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SHARE_STACKED_COLUMN_CHART, selector),
-            new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_SERIES_LINE_CHART, selector),
-            new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PROGRESS_LINE_CHART, selector),
-            new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_LINE_CHARTS, selector));
+        return Stream.of(
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SHARE_STACKED_COLUMN_CHART, selector)
+                    .withClassificationBreakdown(),
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_SERIES_LINE_CHART, selector)
+                    .withClassificationBreakdown(),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PROGRESS_LINE_CHART, selector),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_LINE_CHARTS, selector))
+            .map(view -> view.withStatisticsFolded(CLASSIFICATION_DIMENSION))
+            .toList();
     }
 
     /** The {@code initiativeType} "Open Science area" selector carried by every by-area pivot view. */
@@ -217,9 +227,7 @@ public class IndicatorPresetCatalog {
      * client-side as {@code OA count ÷ sum of all access-type counts} for that country/year, where
      * the OA count under {@code oaLicenseStatus} is {@code OA_WITH_LICENSE + OA_WITHOUT_LICENSE} —
      * a percentage, unlike the preset's own {@code COUNT} format, and never re-queried when the
-     * actor switches tabs. A multi-stacked style is used as the default because
-     * {@code SHARE_STACKED_COLUMN_CHART} as the default would add {@code classification} to the
-     * grouping for indicators that bind it, which this cell doesn't want.
+     * actor switches tabs.
      */
     private static List<PresetView> accessTypeTrendViews(String selectorDimension) {
         ViewSelector selector = new ViewSelector(selectorDimension, "Access type", List.of());

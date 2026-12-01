@@ -22,10 +22,10 @@ import java.util.List;
  *   <li>{@code seriesAggregations} — null/empty means none; every value must be in the preset
  *       indicator's {@code allowedSeriesAggregations}. A value the view these countries/years select
  *       can't compute is skipped.
- *   <li>{@code allCountriesAggregations} — null/empty means none; every value must be in the preset
- *       indicator's {@code allowedAllCountriesAggregations}, and is skipped the same way. Each collapses the values of every
- *       country, whatever {@code countries} selects, into one value per period, returned in
- *       {@code allCountries}.
+ *   <li>{@code allCountriesAggregations} — null/empty means none; every value must be in the
+ *       preset indicator's {@code allowedAllCountriesAggregations}, and is skipped the same way. Each gives
+ *       one value per period over every
+ *       country, whatever {@code countries} selects, returned in {@code allCountries}.
  * </ul>
  */
 public record IndicatorPresetQueryRequest(

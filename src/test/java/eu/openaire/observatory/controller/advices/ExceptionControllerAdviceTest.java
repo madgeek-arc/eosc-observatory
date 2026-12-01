@@ -74,7 +74,7 @@ class ExceptionControllerAdviceTest {
         when(request.getRequestURI()).thenReturn("/indicators/presets/oa-1/query");
         Exception cause = null;
         try {
-            new ObjectMapper().readValue("{\"allCountriesAggregations\": [\"AVG\", \"POOLED\"]}",
+            new ObjectMapper().readValue("{\"allCountriesAggregations\": [\"AVG\", \"OVERALL\"]}",
                 IndicatorPresetQueryRequest.class);
         } catch (Exception e) {
             cause = e;
@@ -85,8 +85,8 @@ class ExceptionControllerAdviceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertThat(ExceptionControllerAdvice.unreadableBodyMessage(unreadable))
-            .startsWith("Invalid value 'POOLED' for allCountriesAggregations[1]: allowed values are [SUM, AVG,")
-            .contains("OVERALL");
+            .startsWith("Invalid value 'OVERALL' for allCountriesAggregations[1]: allowed values are [SUM, AVG,")
+            .doesNotContain("OVERALL,").doesNotContain("OVERALL]");
     }
 
     @Test

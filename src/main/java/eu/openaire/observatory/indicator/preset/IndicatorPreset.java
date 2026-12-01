@@ -12,7 +12,6 @@ import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
 import eu.openaire.observatory.indicator.model.PresetView;
-import eu.openaire.observatory.indicator.model.RenderStyle;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.TimeScope;
 import eu.openaire.observatory.indicator.model.ViewQuery;
@@ -22,13 +21,10 @@ import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 /**
  * One dashboard-ready preset indicator: a generic {@link IndicatorDefinition} with filter values
@@ -83,16 +79,12 @@ public record IndicatorPreset(
     }
 
     /**
-     * The aggregations across all countries a view can offer: the statistics over the per-country values,
-     * then {@link AggregationType#OVERALL}.
+     * The all-countries aggregations some view computes, in {@link IndicatorDefinition#ALL_COUNTRIES_AGGREGATIONS}
+     * order: what a preset query may request.
      */
-    public static final List<AggregationType> ALL_COUNTRIES_AGGREGATIONS = Stream.concat(
-        IndicatorDefinition.ALL_COUNTRIES_AGGREGATIONS.stream(), Stream.of(AggregationType.OVERALL)).toList();
-
-    /** The all-countries aggregations some view computes, in {@link #ALL_COUNTRIES_AGGREGATIONS} order: what a preset query may request. */
     @JsonProperty("allowedAllCountriesAggregations")
     public List<AggregationType> allowedAllCountriesAggregations() {
-        return ALL_COUNTRIES_AGGREGATIONS.stream()
+        return IndicatorDefinition.ALL_COUNTRIES_AGGREGATIONS.stream()
             .filter(type -> views.stream().anyMatch(view -> view.allowedAllCountriesAggregations().contains(type)))
             .toList();
     }
@@ -128,8 +120,7 @@ public record IndicatorPreset(
      * A copy with every view resolved against the indicator it queries (looked up through
      * {@code definitions}) and the aggregation its cell runs, and {@code format} taken from the
      * ALL_COUNTRIES/SINGLE_YEAR view that runs the preset's own query, falling back to
-     * {@code definition}'s (the preset's own indicator) when there is none. A view also gets
-     * {@link AggregationType#OVERALL} when {@link #overallComputable} holds. Called once, at catalog
+     * {@code definition}'s (the preset's own indicator) when there is none. Called once, at catalog
      * construction.
      */
     public IndicatorPreset resolvedAgainst(
@@ -143,11 +134,7 @@ public record IndicatorPreset(
                     ? view.viewQuery().groupBy()
                     : groupByFor(queried, view,
                         view.countryScope() != null ? view.countryScope() : CountryScope.ALL_COUNTRIES);
-                PresetView resolved = view.resolvedAgainst(queried, groupBy);
-                return overallComputable(view, resolved, definition)
-                    ? resolved.withAllowedAllCountriesAggregations(Stream.concat(
-                        resolved.allowedAllCountriesAggregations().stream(), Stream.of(AggregationType.OVERALL)).toList())
-                    : resolved;
+                return view.resolvedAgainst(queried, groupBy);
             })
             .toList();
         IndicatorFormat resolvedFormat = resolvedViews.stream()
@@ -160,38 +147,6 @@ public record IndicatorPreset(
         return new IndicatorPreset(
             id, label, group, resolvedViews, resolvedFormat,
             indicatorCode, presetFilters, labels, order);
-    }
-
-    /**
-     * Whether {@code view} can offer the overall value of every country: it is a share that already
-     * aggregates across countries, it runs this preset indicator's own query, and in every cell it covers,
-     * its query without the country filter and without grouping by country is the query of the
-     * ALL_COUNTRIES cell for the same time scope.
-     */
-    private boolean overallComputable(PresetView view, PresetView resolved, IndicatorDefinition definition) {
-        if (view.viewQuery() != null || resolved.format() != IndicatorFormat.PERCENTAGE
-                || resolved.allowedAllCountriesAggregations().isEmpty()) {
-            return false;
-        }
-        for (CountryScope countryScope : covered(view.countryScope(), CountryScope.values())) {
-            for (TimeScope timeScope : covered(view.timeScope(), TimeScope.values())) {
-                PresetView allCountries = viewAt(CountryScope.ALL_COUNTRIES, timeScope);
-                if (allCountries == null || allCountries.viewQuery() != null) {
-                    return false;
-                }
-                Set<String> overallGroupBy = new HashSet<>(groupByFor(definition, view, countryScope));
-                overallGroupBy.remove(IndicatorCodes.COUNTRY_DIMENSION);
-                if (!overallGroupBy.equals(Set.copyOf(groupByFor(definition, allCountries, CountryScope.ALL_COUNTRIES)))) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /** The values of one axis a view with {@code scope} on it covers: {@code scope}, or every value when null. */
-    private static <T> List<T> covered(T scope, T[] values) {
-        return scope != null ? List.of(scope) : List.of(values);
     }
 
     /** A copy carrying {@code labels} — used by the catalog to attach a preset's legend labels. */
@@ -322,8 +277,8 @@ public record IndicatorPreset(
      *   <li>if that view carries a {@link PresetView#selector()} (the "distribution" presets), it
      *       groups by the selector's dimension so one series comes back per member; the UI shows the
      *       member the actor picked. {@code country} is added only for the selected-countries cells,
-     *       and {@code classification} only for a {@link RenderStyle#SHARE_STACKED_COLUMN_CHART} cell (and only when the backing
-     *       indicator binds it for grouping — the other cells aggregate it away client-side);
+     *       and {@code classification} only for a cell with {@link PresetView#classificationBreakdown()} set
+     *       (and only when the backing indicator binds it for grouping);
      *   <li>otherwise it groups by country exactly when that view's
      *       {@link eu.openaire.observatory.indicator.model.RenderStyle#perCountryBreakdown()}.
      * </ul>
@@ -391,7 +346,7 @@ public record IndicatorPreset(
         if (matched.selector() != null) {
             List<String> groupBy = new ArrayList<>();
             groupBy.add(matched.selector().dimension());
-            if (matched.renderStyle() == RenderStyle.SHARE_STACKED_COLUMN_CHART
+            if (matched.classificationBreakdown()
                     && bindsForGrouping(indicator, IndicatorCodes.CLASSIFICATION_DIMENSION)) {
                 groupBy.add(IndicatorCodes.CLASSIFICATION_DIMENSION);
             }

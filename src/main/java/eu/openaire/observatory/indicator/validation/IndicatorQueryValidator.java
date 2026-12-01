@@ -99,18 +99,13 @@ public class IndicatorQueryValidator {
     /**
      * The requested aggregation, or the definition's default for the query's groupBy. With a
      * collapsed dimension, a query grouped by it must keep each member's value (NONE) and any other
-     * query must aggregate the members (not NONE). {@link AggregationType#OVERALL} is never an
-     * indicator query's aggregation.
+     * query must aggregate the members (not NONE).
      */
     private AggregationType resolveAggregation(IndicatorDefinition definition, IndicatorQuery query) {
         AggregationType aggregation = query.aggregation() != null
             ? query.aggregation()
             : definition.defaultAggregation(query.groupBy());
 
-        if (aggregation == AggregationType.OVERALL) {
-            throw new InvalidAggregationException(definition.code(), aggregation,
-                "OVERALL is only an all-countries aggregation of a preset indicator");
-        }
         if (definition.semanticType() != IndicatorSemanticType.RATIO
                 && !definition.aggregationPolicy().allowedAggregations().contains(aggregation)) {
             throw new InvalidAggregationException(definition.code(), aggregation);

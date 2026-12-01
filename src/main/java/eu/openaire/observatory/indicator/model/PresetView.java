@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * One or more selectable renderings of a preset indicator for the {@code countryScope}/{@code
@@ -33,6 +34,14 @@ import java.util.List;
  * indicator, pinned filters and {@code groupBy}) instead of the preset's, and carries no
  * {@code selector}. A {@code null} viewQuery is omitted from the wire.
  *
+ * <p>{@code classificationBreakdown}, when set, also groups this cell's data by {@code classification}
+ * where its indicator binds that dimension for grouping.
+ *
+ * <p>{@code statisticsFolded} names the dimensions the aggregations across all countries sum away per
+ * country: the per-country query never groups by them, and a country's rows that differ only in them
+ * are added up before the countries are aggregated. Empty for most cells. Neither of these two is
+ * serialized.
+ *
  * <p>{@code format} and {@code allowedSeriesAggregations} describe the payload this cell's query
  * returns. They are left unset in view templates and resolved by {@link #resolvedAgainst} from the
  * indicator the cell queries and the aggregation the cell runs: {@code format} is that
@@ -56,6 +65,8 @@ public record PresetView(
     @JsonInclude(JsonInclude.Include.NON_NULL) ViewSelector selector,
     boolean fullWidth,
     @JsonInclude(JsonInclude.Include.NON_NULL) ViewQuery viewQuery,
+    @JsonIgnore boolean classificationBreakdown,
+    @JsonIgnore Set<String> statisticsFolded,
     @JsonInclude(JsonInclude.Include.NON_NULL) IndicatorFormat format,
     @JsonIgnore List<SeriesAggregationType> allowedSeriesAggregations,
     @JsonIgnore List<AggregationType> allowedAllCountriesAggregations
@@ -73,6 +84,7 @@ public record PresetView(
             throw new IllegalArgumentException("renderStyles cannot be empty");
         }
         renderStyles = List.copyOf(renderStyles);
+        statisticsFolded = statisticsFolded == null ? Set.of() : Set.copyOf(statisticsFolded);
         allowedSeriesAggregations = allowedSeriesAggregations == null ? List.of() : List.copyOf(allowedSeriesAggregations);
         allowedAllCountriesAggregations = allowedAllCountriesAggregations == null
             ? List.of() : List.copyOf(allowedAllCountriesAggregations);
@@ -81,7 +93,7 @@ public record PresetView(
     /** A view with its own render styles and selector that runs its preset's query. */
     public PresetView(CountryScope countryScope, TimeScope timeScope, List<RenderStyleOption> renderStyles,
                       ViewSelector selector, boolean fullWidth) {
-        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, null, List.of(), List.of());
+        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, false, Set.of(), null, List.of(), List.of());
     }
 
     /** A single-style view with no selector, not full-width — the common case. */
@@ -97,32 +109,44 @@ public record PresetView(
     /** A copy with {@code fullWidth} set — used by the catalog to mark every view of a full-width preset. */
     public PresetView withFullWidth(boolean fullWidth) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
     /** A copy carrying a different set of switchable render styles — the cell and selector stay the same. */
     public PresetView withRenderStyles(List<RenderStyleOption> renderStyles) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
     /** A copy that runs {@code viewQuery} instead of its preset's query; the selector is dropped. */
     public PresetView withViewQuery(ViewQuery viewQuery) {
         return new PresetView(countryScope, timeScope, renderStyles, null, fullWidth, viewQuery,
-            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
     }
 
-    /** A copy whose cell computes {@code allowedAllCountriesAggregations} across all countries. */
-    public PresetView withAllowedAllCountriesAggregations(List<AggregationType> allowedAllCountriesAggregations) {
+    /** A copy whose data is also grouped by {@code classification} where its indicator binds it for grouping. */
+    public PresetView withClassificationBreakdown() {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            true, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+    }
+
+    /** A copy whose aggregations across all countries sum {@code dimensions} away per country. */
+    public PresetView withStatisticsFolded(String... dimensions) {
+        return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
+            classificationBreakdown, Set.of(dimensions), format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+    }
+
+    /** {@code groupBy} without {@link #statisticsFolded()}: the grouping the aggregations across all countries keep. */
+    public List<String> statisticsGroupBy(List<String> groupBy) {
+        return groupBy.stream().filter(dimension -> !statisticsFolded.contains(dimension)).toList();
     }
 
     /**
      * A copy describing the payload of {@code queried}, the indicator this cell queries, grouped by
      * {@code groupBy} and aggregated by that grouping's default aggregation: its result format, its
      * series aggregations (none for a single-year cell), its aggregations across all countries, and
-     * each render style's display format.
+     * each render style's display format. The aggregations across all countries are those of
+     * {@link #statisticsGroupBy}{@code (groupBy)}.
      */
     public PresetView resolvedAgainst(IndicatorDefinition queried, List<String> groupBy) {
         AggregationType aggregation = queried.defaultAggregation(groupBy);
@@ -133,7 +157,8 @@ public record PresetView(
             .map(RenderStyleOption::withDerivedDisplayFormat)
             .toList();
         return new PresetView(countryScope, timeScope, resolvedStyles, selector, fullWidth, viewQuery,
-            queried.resultShape(aggregation).format(), seriesAggregations, queried.allCountriesAggregations(groupBy));
+            classificationBreakdown, statisticsFolded, queried.resultShape(aggregation).format(), seriesAggregations,
+            queried.allCountriesAggregations(statisticsGroupBy(groupBy)));
     }
 
     /** The default style — the first entry of {@link #renderStyles()}, drawn before the actor picks a switcher tab. */

@@ -217,98 +217,106 @@ class PresetQueryServiceAllCountriesTest {
         assertThat(queries.applicableScope(PRESETS.get("inv-1"), requested).allCountriesAggregations()).isEqualTo(AVG_MAX);
     }
 
-    private static final double OVERALL_SHARE = 55.5;
+    @Test
+    void everyAllCountriesAggregationNotOnThePresetIndicatorsListIsRejected() {
+        for (AggregationType aggregation : List.of(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN,
+                AggregationType.MAX, AggregationType.SUM)) {
+            assertThatThrownBy(() -> queries.toIndicatorQuery(PRESETS.get("oa-2"),
+                    new PresetScope(List.of(), 2021, 2023, List.of(), List.of(aggregation))))
+                .as(aggregation.name())
+                .isInstanceOf(AllCountriesAggregationNotAllowedException.class)
+                .hasMessageContaining(aggregation.name());
+        }
+        assertThatThrownBy(() -> queries.toIndicatorQuery(PRESETS.get("oa-1"),
+                new PresetScope(List.of(), 2021, 2023, List.of(), List.of(AggregationType.AVG, AggregationType.SUM))))
+            .isInstanceOf(AllCountriesAggregationNotAllowedException.class)
+            .hasMessageContaining("SUM");
+    }
 
-    /** Per-country values when grouped by country; one overall value per period otherwise. */
-    private void answerPerCountryOrOverall() {
+    /**
+     * Answers a query grouped by country with per-country rows for every status and document type, and any other
+     * query with one row per status and document type.
+     */
+    private void answerByStatusAndType(String statusDimension) {
         when(queryService.execute(any(), any())).thenAnswer(invocation -> {
             IndicatorQuery query = invocation.getArgument(0);
-            if (query.groupBy().contains(IndicatorCodes.COUNTRY_DIMENSION)) {
-                return perCountryResult(query);
+            List<IndicatorDataPoint> data = new java.util.ArrayList<>();
+            for (String status : List.of("OA", "CLOSED")) {
+                if (query.groupBy().contains(IndicatorCodes.COUNTRY_DIMENSION)) {
+                    data.add(row(statusDimension, status, "GR", "Dataset", 10L));
+                    data.add(row(statusDimension, status, "GR", "Software", 5L));
+                    data.add(row(statusDimension, status, "IT", "Dataset", 30L));
+                    data.add(row(statusDimension, status, "IT", "Software", 15L));
+                } else {
+                    data.add(row(statusDimension, status, null, "Dataset", 100L));
+                    data.add(row(statusDimension, status, null, "Software", 50L));
+                }
             }
-            return new IndicatorResult(null, List.of("period"),
-                List.of(new IndicatorDataPoint(Map.of("period", "2023"), OVERALL_SHARE)), null);
+            return new IndicatorResult(null, List.of(), data, null);
         });
     }
 
-    private static boolean isOverall(IndicatorQuery query) {
-        return hasNoCountryFilter(query) && !query.groupBy().contains(IndicatorCodes.COUNTRY_DIMENSION);
+    private static IndicatorDataPoint row(String statusDimension, String status, String country, String type, long value) {
+        Map<String, Object> dimensions = new java.util.LinkedHashMap<>();
+        dimensions.put(statusDimension, status);
+        if (country != null) {
+            dimensions.put(IndicatorCodes.COUNTRY_DIMENSION, country);
+        }
+        dimensions.put(IndicatorCodes.CLASSIFICATION_DIMENSION, type);
+        dimensions.put("period", "2023");
+        return new IndicatorDataPoint(dimensions, value);
     }
 
     @Test
-    void theOverallQueryDropsTheCountryFilterAndTheCountryGrouping() {
-        IndicatorQuery selected = queries.toIndicatorQuery(PRESETS.get("oa-1"),
-            new PresetScope(List.of("GR", "FR"), 2021, 2023, List.of(SeriesAggregationType.AVG)));
-        assertThat(selected.groupBy()).contains(IndicatorCodes.COUNTRY_DIMENSION);
+    void aDistributionPresetAveragesPerStatusWhileItsDataIsPerStatusAndType() {
+        for (PresetScope scope : List.of(
+                new PresetScope(List.of(), 2019, 2023, List.of(), List.of(AggregationType.AVG)),
+                new PresetScope(List.of(), 2023, 2023, List.of(), List.of(AggregationType.AVG)))) {
+            org.mockito.Mockito.reset(queryService);
+            answerByStatusAndType("accessStatus");
 
-        IndicatorQuery overall = PresetQueryService.overallQuery(selected);
+            IndicatorResult result = queries.run(PRESETS.get("od-8"), scope, ACTOR);
 
-        assertThat(isOverall(overall)).isTrue();
-        assertThat(overall.indicatorCode()).isEqualTo(selected.indicatorCode());
-        assertThat(overall.filters()).hasSize(selected.filters().size() - 1);
-        assertThat(overall.seriesAggregations()).isEmpty();
-        assertThat(overall.timeSeries()).isEqualTo(selected.timeSeries());
-        assertThat(overall).usingRecursiveComparison().ignoringFields("seriesAggregations")
-            .isEqualTo(queries.toIndicatorQuery(PRESETS.get("oa-1"), new PresetScope(List.of(), 2021, 2023, List.of())));
+            var captor = ArgumentCaptor.forClass(IndicatorQuery.class);
+            verify(queryService, times(2)).execute(captor.capture(), any());
+            assertThat(captor.getAllValues()).extracting(IndicatorQuery::groupBy).containsExactlyInAnyOrder(
+                List.of("accessStatus", "classification"), List.of("accessStatus", "country"));
+            assertThat(result.allCountries()).filteredOn(point -> "AVG".equals(point.dimensions().get("aggregation")))
+                .extracting(point -> point.dimensions().get("accessStatus"), IndicatorDataPoint::value)
+                .containsExactlyInAnyOrder(
+                    org.assertj.core.groups.Tuple.tuple("OA", 30.0), org.assertj.core.groups.Tuple.tuple("CLOSED", 30.0));
+            assertThat(result.allCountries()).hasSize(2)
+                .allSatisfy(point -> assertThat(point.dimensions()).doesNotContainKey("classification"));
+            assertThat(result.data()).allSatisfy(point -> assertThat(point.dimensions()).containsKey("classification"));
+        }
     }
 
     @Test
-    void theOverallValueReusesTheMainResultWhenNoCountryIsSelected() {
-        answerPerCountryOrOverall();
+    void theOpenAccessDistributionSumsTheDocumentTypesOfEachCountryBeforeAveraging() {
+        answerByStatusAndType("oaLicenseStatus");
 
-        IndicatorResult result = queries.run(PRESETS.get("oa-1"),
-            new PresetScope(List.of(), 2021, 2023, List.of(), List.of(AggregationType.OVERALL)), ACTOR);
+        IndicatorResult result = queries.run(PRESETS.get("oa-9"),
+            new PresetScope(List.of("GR", "IT"), 2023, 2023, List.of(), List.of(AggregationType.AVG)), ACTOR);
 
-        verify(queryService, times(1)).execute(any(), any());
-        assertThat(result.allCountries()).singleElement().satisfies(point -> {
-            assertThat(point.dimensions()).isEqualTo(Map.of("period", "2023", "aggregation", "OVERALL"));
-            assertThat(point.value()).isEqualTo(OVERALL_SHARE);
-            assertThat(point.memberCount()).isNull();
-        });
+        assertThat(result.allCountries())
+            .extracting(point -> point.dimensions().get("oaLicenseStatus"), IndicatorDataPoint::value, IndicatorDataPoint::memberCount)
+            .containsExactlyInAnyOrder(
+                org.assertj.core.groups.Tuple.tuple("OA", 30.0, 2), org.assertj.core.groups.Tuple.tuple("CLOSED", 30.0, 2));
     }
 
     @Test
-    void theOverallValueComesFromItsOwnQueryNextToTheAverageForASelection() {
-        answerPerCountryOrOverall();
+    void compileValidatesTheStatisticsQueryWithoutTheFoldedDimension() {
+        var validator = mock(eu.openaire.observatory.indicator.validation.IndicatorQueryValidator.class);
+        var compiling = new PresetQueryService(
+            new CatalogIndicatorDefinitionLookup(DEFINITIONS), validator, queryService, new PresetValueLabeler());
 
-        IndicatorResult result = queries.run(PRESETS.get("oa-1"), new PresetScope(List.of("GR", "FR"), 2021, 2023,
-            List.of(), List.of(AggregationType.OVERALL, AggregationType.AVG)), ACTOR);
+        compiling.compile(PRESETS.get("od-8"),
+            new PresetScope(List.of(), 2019, 2023, List.of(), List.of(AggregationType.AVG)), ACTOR);
 
         var captor = ArgumentCaptor.forClass(IndicatorQuery.class);
-        verify(queryService, times(3)).execute(captor.capture(), any());
-        assertThat(captor.getAllValues()).filteredOn(PresetQueryServiceAllCountriesTest::isOverall).hasSize(1);
-        assertThat(result.data()).hasSize(2);
-        assertThat(result.allCountries())
-            .extracting(point -> point.dimensions().get("aggregation"), IndicatorDataPoint::value)
-            .containsExactly(
-                org.assertj.core.groups.Tuple.tuple("AVG", 30.0),
-                org.assertj.core.groups.Tuple.tuple("OVERALL", OVERALL_SHARE));
-    }
-
-    @Test
-    void anOverallQueryFailingUpstreamFailsTheRequestWithItsException() {
-        when(queryService.execute(any(), any())).thenAnswer(invocation -> {
-            IndicatorQuery query = invocation.getArgument(0);
-            if (isOverall(query)) {
-                throw new OpenAireQueryException("stats-tool unavailable");
-            }
-            return perCountryResult(query);
-        });
-
-        assertThatThrownBy(() -> queries.run(PRESETS.get("oa-1"), new PresetScope(List.of("GR", "FR"), 2021, 2023,
-                List.of(), List.of(AggregationType.AVG, AggregationType.OVERALL)), ACTOR))
-            .isInstanceOf(OpenAireQueryException.class)
-            .hasMessage("stats-tool unavailable");
-    }
-
-    @Test
-    void aPresetIndicatorThatIsNotAShareRejectsTheOverallValue() {
-        assertThatThrownBy(() -> queries.run(PRESETS.get("ost-3"),
-            new PresetScope(List.of(), 2021, 2023, List.of(), List.of(AggregationType.OVERALL)), ACTOR))
-            .isInstanceOf(AllCountriesAggregationNotAllowedException.class);
-        assertThatThrownBy(() -> queries.run(PRESETS.get("inv-1"),
-            new PresetScope(List.of(), 2021, 2023, List.of(), List.of(AggregationType.OVERALL)), ACTOR))
-            .isInstanceOf(AllCountriesAggregationNotAllowedException.class);
+        verify(validator, times(2)).compile(captor.capture(), any());
+        assertThat(captor.getAllValues()).extracting(IndicatorQuery::groupBy).containsExactly(
+            List.of("accessStatus", "classification"), List.of("accessStatus", "country"));
     }
 
     private static final PresetScope GR_FR_AVG_MAX = new PresetScope(List.of("GR", "FR"), 2021, 2023, List.of(), AVG_MAX);

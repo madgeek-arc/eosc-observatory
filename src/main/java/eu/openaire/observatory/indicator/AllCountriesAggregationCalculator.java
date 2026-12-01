@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Collapses a result grouped by country into one value per group of its other dimensions (period
@@ -21,6 +22,10 @@ import java.util.Map;
  * {@code memberCount}, and, for MIN and MAX, the country holding the value in {@code extremeMember}
  * (the lowest country code on a tie). A group with no numeric value gets a null value and a
  * {@code memberCount} of 0.
+ *
+ * <p>Dimensions passed as {@code folded} are summed away per country: a country's points that differ only
+ * in them make up one value, their sum, so those dimensions must be additive. A country whose points
+ * there carry no numeric value is left out.
  */
 public final class AllCountriesAggregationCalculator {
 
@@ -29,9 +34,15 @@ public final class AllCountriesAggregationCalculator {
     private AllCountriesAggregationCalculator() {
     }
 
-    /** @throws IllegalArgumentException if a point of {@code byCountry} has no country */
+    /** {@link #aggregate(IndicatorResult, Set, List)} with no dimension folded. */
     public static List<IndicatorDataPoint> aggregate(IndicatorResult byCountry, List<AggregationType> types) {
-        Map<Map<String, Object>, Map<String, Number>> valuesByGroup = new LinkedHashMap<>();
+        return aggregate(byCountry, Set.of(), types);
+    }
+
+    /** @throws IllegalArgumentException if a point of {@code byCountry} has no country */
+    public static List<IndicatorDataPoint> aggregate(
+            IndicatorResult byCountry, Set<String> folded, List<AggregationType> types) {
+        Map<Map<String, Object>, Map<String, List<Number>>> valuesByGroup = new LinkedHashMap<>();
         for (IndicatorDataPoint point : byCountry.data()) {
             Object country = point.dimensions().get(COUNTRY);
             if (country == null) {
@@ -39,14 +50,18 @@ public final class AllCountriesAggregationCalculator {
             }
             Map<String, Object> group = new LinkedHashMap<>(point.dimensions());
             group.remove(COUNTRY);
-            Map<String, Number> values = valuesByGroup.computeIfAbsent(group, k -> new LinkedHashMap<>());
+            group.keySet().removeAll(folded);
+            Map<String, List<Number>> values = valuesByGroup.computeIfAbsent(group, k -> new LinkedHashMap<>());
             if (point.value() instanceof Number value) {
-                values.put(country.toString(), value);
+                values.computeIfAbsent(country.toString(), k -> new ArrayList<>()).add(value);
             }
         }
 
         List<IndicatorDataPoint> aggregated = new ArrayList<>();
-        valuesByGroup.forEach((group, values) -> {
+        valuesByGroup.forEach((group, valuesByCountry) -> {
+            Map<String, Number> values = new LinkedHashMap<>();
+            valuesByCountry.forEach((country, parts) -> values.put(country,
+                parts.size() == 1 ? parts.get(0) : (Number) NumericAggregation.apply(AggregationType.SUM, parts)));
             List<Number> numbers = List.copyOf(values.values());
             for (AggregationType type : types) {
                 Object value = NumericAggregation.apply(type, numbers);

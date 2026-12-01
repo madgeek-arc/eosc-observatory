@@ -19,9 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "How values are aggregated. As an indicator query's aggregation: SUM, AVG, MEDIAN, MIN, MAX, "
     + "FIRST and LAST collapse numbers; SHARE_TRUE, WEIGHTED_SHARE_TRUE and COUNT_TRUE collapse yes/no values; NONE "
     + "returns the values as they are. As a preset indicator's all-countries aggregation: AVG, MEDIAN, MIN and MAX "
-    + "are statistics over the per-country values, one per period; OVERALL is the value of the whole country scope "
-    + "per period, computed in one query in which a result linked to several countries counts once, so it is not "
-    + "the sum of the country values. OVERALL is never an indicator query's aggregation.")
+    + "are statistics over the per-country values, one per period.")
 public enum AggregationType {
     SUM,
     AVG,
@@ -40,12 +38,6 @@ public enum AggregationType {
     WEIGHTED_SHARE_TRUE,
     /** Number of the collapsed members whose value is true. */
     COUNT_TRUE,
-    /**
-     * All-countries aggregation of a preset indicator only, never an indicator's own aggregation: the value
-     * of the whole country scope per period, computed in one query in which a result linked to several
-     * countries counts once, so it is not the sum of the country values.
-     */
-    OVERALL,
     NONE;
 
     /** Whether this aggregation collapses boolean values rather than numbers. */

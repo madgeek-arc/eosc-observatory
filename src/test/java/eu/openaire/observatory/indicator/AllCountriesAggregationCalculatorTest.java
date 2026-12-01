@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static eu.openaire.observatory.indicator.model.AggregationType.AVG;
 import static eu.openaire.observatory.indicator.model.AggregationType.MAX;
@@ -102,6 +103,48 @@ class AllCountriesAggregationCalculatorTest {
         assertThat(aggregated).extracting(p -> p.dimensions().get("investmentArea"), IndicatorDataPoint::value)
             .containsExactlyInAnyOrder(
                 org.assertj.core.groups.Tuple.tuple("SERVICES", 6.0), org.assertj.core.groups.Tuple.tuple("TRAINING", 1.0));
+    }
+
+    private static IndicatorDataPoint typed(String period, String country, String classification, Object value) {
+        Map<String, Object> dimensions = new LinkedHashMap<>();
+        dimensions.put(IndicatorResult.PERIOD_DIMENSION, period);
+        dimensions.put("country", country);
+        dimensions.put("accessStatus", "OA");
+        dimensions.put("classification", classification);
+        return new IndicatorDataPoint(dimensions, value);
+    }
+
+    @Test
+    void sumsAFoldedDimensionPerCountryBeforeAggregating() {
+        var aggregated = AllCountriesAggregationCalculator.aggregate(result(
+            typed("2022", "GR", "Article", 10L), typed("2022", "GR", "Book", 5L),
+            typed("2022", "DE", "Article", 20L), typed("2022", "DE", "Book", 40L),
+            typed("2023", "GR", "Article", 1L)), Set.of("classification"), List.of(AVG, MIN, MAX));
+
+        assertThat(aggregated).hasSize(6);
+        assertThat(find(aggregated, "2022", AVG).value()).isEqualTo(37.5);
+        assertThat(find(aggregated, "2022", AVG).memberCount()).isEqualTo(2);
+        assertThat(find(aggregated, "2022", AVG).dimensions())
+            .isEqualTo(Map.of("period", "2022", "accessStatus", "OA", "aggregation", "AVG"));
+        assertThat(find(aggregated, "2022", MIN).value()).isEqualTo(15L);
+        assertThat(find(aggregated, "2022", MIN).extremeMember()).isEqualTo("GR");
+        assertThat(find(aggregated, "2022", MAX).value()).isEqualTo(60L);
+        assertThat(find(aggregated, "2022", MAX).extremeMember()).isEqualTo("DE");
+        assertThat(find(aggregated, "2023", AVG).value()).isEqualTo(1.0);
+        assertThat(find(aggregated, "2023", AVG).memberCount()).isEqualTo(1);
+    }
+
+    @Test
+    void aCountryWithNoNumberAcrossTheFoldedDimensionIsLeftOut() {
+        var aggregated = AllCountriesAggregationCalculator.aggregate(result(
+            typed("2022", "GR", "Article", 10L), typed("2022", "GR", "Book", null),
+            typed("2022", "DE", "Article", null), typed("2022", "DE", "Book", null),
+            typed("2023", "DE", "Article", null)), Set.of("classification"), List.of(AVG));
+
+        assertThat(find(aggregated, "2022", AVG).value()).isEqualTo(10.0);
+        assertThat(find(aggregated, "2022", AVG).memberCount()).isEqualTo(1);
+        assertThat(find(aggregated, "2023", AVG).value()).isNull();
+        assertThat(find(aggregated, "2023", AVG).memberCount()).isZero();
     }
 
     @Test

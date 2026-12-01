@@ -399,7 +399,7 @@ class UserDashboardServiceTest {
         IndicatorPreset distributionPreset = new IndicatorPreset(
                 "widget-distribution", "Distribution Widget", IndicatorGroup.OPEN_ACCESS_PUBLICATIONS,
                 List.of(new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SHARE_STACKED_COLUMN_CHART, selector)
-                        .withFullWidth(true)),
+                        .withClassificationBreakdown().withFullWidth(true)),
                 null, "indicator.distribution", Map.of(), PresetValueLabels.NONE, 40);
         IndicatorDefinition distributionIndicator = indicatorDefinition("indicator.distribution", true, Set.of(
                 new IndicatorDimensionBinding(IndicatorCodes.OA_LICENSE_STATUS_DIMENSION,

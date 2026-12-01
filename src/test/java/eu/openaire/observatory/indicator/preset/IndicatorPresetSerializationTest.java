@@ -42,7 +42,7 @@ class IndicatorPresetSerializationTest {
         assertThat(json.get("presetFilters").get("accessStatus").get(0).asText()).isEqualTo("OA");
         assertThat(json.get("allowedSeriesAggregations").get(0).asText()).isEqualTo("AVG");
         assertThat(json.get("allowedAllCountriesAggregations")).extracting(JsonNode::asText)
-            .containsExactly("AVG", "MEDIAN", "MIN", "MAX", "OVERALL");
+            .containsExactly("AVG", "MEDIAN", "MIN", "MAX");
         assertThat(json.has("order")).isFalse();
         assertThat(json.has("source")).isFalse();
         assertThat(json.has("chartType")).isFalse();
@@ -72,6 +72,13 @@ class IndicatorPresetSerializationTest {
 
         assertThat(fieldNames(view)).containsExactlyInAnyOrder(
             "countryScope", "timeScope", "renderStyles", "fullWidth");
+    }
+
+    @Test
+    void aViewsGroupingAndStatisticsSettingsStayOffTheWire() {
+        JsonNode views = objectMapper.valueToTree(catalog.get("od-8")).get("views");
+
+        views.forEach(view -> assertThat(fieldNames(view)).doesNotContain("classificationBreakdown", "statisticsFolded"));
     }
 
     @Test

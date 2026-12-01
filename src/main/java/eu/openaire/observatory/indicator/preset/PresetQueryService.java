@@ -1,15 +1,14 @@
 package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.AllCountriesAggregationCalculator;
-import eu.openaire.observatory.indicator.TimeSeriesAggregationCalculator;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.model.PresetView;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
-import eu.openaire.observatory.indicator.result.IndicatorDataPoint;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorDefinitionLookup;
@@ -21,9 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -51,7 +48,7 @@ public class PresetQueryService {
     private final Duration slotWait;
 
     /**
-     * Runs each all-countries and overall query on its own virtual thread. At most {@code parallelism} of them
+     * Runs each all-countries query on its own virtual thread. At most {@code parallelism} of them
      * are in flight at once across all requests; the others wait up to {@code slotWait} for a slot. The cap
      * applies to these queries only, not to the main queries.
      */
@@ -64,7 +61,7 @@ public class PresetQueryService {
             new Semaphore(Math.max(1, parallelism), true), slotWait, true);
     }
 
-    /** Runs the all-countries and overall queries on {@code allCountriesExecutor}, with no cap. */
+    /** Runs the all-countries queries on {@code allCountriesExecutor}, with no cap. */
     public PresetQueryService(IndicatorDefinitionLookup definitions, IndicatorQueryValidator validator,
                               IndicatorQueryService queryService, PresetValueLabeler valueLabeler,
                               Executor allCountriesExecutor) {
@@ -72,13 +69,13 @@ public class PresetQueryService {
             new Semaphore(Integer.MAX_VALUE), Duration.ZERO);
     }
 
-    /** Runs the all-countries and overall queries on the calling thread, before the main query. */
+    /** Runs the all-countries queries on the calling thread, before the main query. */
     public PresetQueryService(IndicatorDefinitionLookup definitions, IndicatorQueryValidator validator,
                               IndicatorQueryService queryService, PresetValueLabeler valueLabeler) {
         this(definitions, validator, queryService, valueLabeler, Runnable::run);
     }
 
-    /** Runs the all-countries and overall queries on {@code allCountriesExecutor}, each holding one of {@code slots}. */
+    /** Runs the all-countries queries on {@code allCountriesExecutor}, each holding one of {@code slots}. */
     PresetQueryService(IndicatorDefinitionLookup definitions, IndicatorQueryValidator validator,
                        IndicatorQueryService queryService, PresetValueLabeler valueLabeler,
                        Executor allCountriesExecutor, Semaphore slots, Duration slotWait) {
@@ -116,8 +113,8 @@ public class PresetQueryService {
      *
      * @throws SeriesAggregationNotAllowedException       if a requested series aggregation is not on the
      *                                                    preset indicator's list
-     * @throws AllCountriesAggregationNotAllowedException if a requested all-countries aggregation is not
-     *                                                    on the preset indicator's list
+     * @throws AllCountriesAggregationNotAllowedException if a requested all-countries aggregation is not on the
+     *                                                    preset indicator's list
      * @throws InvalidPresetScopeException                if {@code yearTo} is null, {@code yearFrom} is
      *                                                    null for a time-series indicator, or
      *                                                    {@code yearFrom > yearTo}
@@ -135,18 +132,15 @@ public class PresetQueryService {
     }
 
     /**
-     * Validates the preset's query for {@code actor} without running it, and the all-countries and overall
-     * queries too when the matched view computes a requested all-countries aggregation that needs them.
+     * Validates the preset's query for {@code actor} without running it, and the all-countries query too
+     * when the matched view computes a requested all-countries aggregation.
      */
     public IndicatorExecutionPlan compile(IndicatorPreset preset, PresetScope scope, ActorContext actor) {
         PresetScope resolved = resolve(preset, scope);
         IndicatorQuery query = queryFor(preset, resolved);
         IndicatorExecutionPlan plan = validator.compile(query, actor);
-        if (!acrossCountries(resolved).isEmpty()) {
-            validator.compile(allCountriesQuery(query), actor);
-        }
-        if (overall(resolved)) {
-            validator.compile(overallQuery(query), actor);
+        if (!resolved.allCountriesAggregations().isEmpty()) {
+            validator.compile(allCountriesQuery(query, folded(preset, resolved)), actor);
         }
         return plan;
     }
@@ -154,51 +148,34 @@ public class PresetQueryService {
     /**
      * Runs the preset's query for {@code actor}, with values relabelled for the preset. Requested
      * aggregations the matched view can't compute are skipped. The remaining all-countries aggregations
-     * fill {@link IndicatorResult#allCountries()}:
-     * <ul>
-     *   <li>AVG, MEDIAN, MIN and MAX collapse the per-country values of {@link #allCountriesQuery};</li>
-     *   <li>{@link AggregationType#OVERALL} takes the values of {@link #overallQuery} as they are.</li>
-     * </ul>
-     * Either query reuses the preset's own result when it returns the same values.
+     * fill {@link IndicatorResult#allCountries()}: they collapse the per-country values of
+     * {@link #allCountriesQuery}, after summing away the dimensions the matched view folds
+     * ({@link PresetView#statisticsFolded()}). That query reuses the preset's own result when it returns
+     * the same values.
      *
-     * <p>Separate queries run concurrently with the main one, each once a slot is free. If any of them fails,
+     * <p>A separate all-countries query runs concurrently with the main one, once a slot is free. If it fails,
      * or no slot frees up in time, the request fails with that query's exception: a requested aggregation is
      * never left out silently.
      */
     public IndicatorResult run(IndicatorPreset preset, PresetScope scope, ActorContext actor) {
         PresetScope resolved = resolve(preset, scope);
         IndicatorQuery query = queryFor(preset, resolved);
-        List<AggregationType> acrossCountries = acrossCountries(resolved);
-        boolean overall = overall(resolved);
-        if (acrossCountries.isEmpty() && !overall) {
+        List<AggregationType> acrossCountries = resolved.allCountriesAggregations();
+        if (acrossCountries.isEmpty()) {
             return valueLabeler.relabel(preset, queryService.execute(query, actor));
         }
-        CompletableFuture<IndicatorResult> byCountryPending = acrossCountries.isEmpty()
-            ? null : startUnlessSame(query, allCountriesQuery(query), actor);
-        CompletableFuture<IndicatorResult> overallPending = overall
-            ? startUnlessSame(query, overallQuery(query), actor) : null;
+        Set<String> folded = folded(preset, resolved);
+        CompletableFuture<IndicatorResult> byCountryPending = startUnlessSame(query, allCountriesQuery(query, folded), actor);
         IndicatorResult result = queryService.execute(query, actor);
-        IndicatorResult byCountry = acrossCountries.isEmpty() ? null : await(byCountryPending, result);
-        IndicatorResult overallResult = overall ? await(overallPending, result) : null;
-
-        List<IndicatorDataPoint> allCountries = new ArrayList<>();
-        if (byCountry != null) {
-            allCountries.addAll(AllCountriesAggregationCalculator.aggregate(byCountry, acrossCountries));
-        }
-        if (overallResult != null) {
-            allCountries.addAll(overallPoints(overallResult));
-        }
-        result = result.withAllCountries(allCountries);
+        IndicatorResult byCountry = await(byCountryPending, result);
+        result = result.withAllCountries(AllCountriesAggregationCalculator.aggregate(byCountry, folded, acrossCountries));
         return valueLabeler.relabel(preset, result);
     }
 
-    /** The requested aggregations over the per-country values, i.e. all but {@link AggregationType#OVERALL}. */
-    private static List<AggregationType> acrossCountries(PresetScope resolved) {
-        return resolved.allCountriesAggregations().stream().filter(type -> type != AggregationType.OVERALL).toList();
-    }
-
-    private static boolean overall(PresetScope resolved) {
-        return resolved.allCountriesAggregations().contains(AggregationType.OVERALL);
+    /** The dimensions the view {@code resolved} selects sums away before aggregating across countries. */
+    private static Set<String> folded(IndicatorPreset preset, PresetScope resolved) {
+        PresetView view = preset.viewFor(resolved.countries(), resolved.yearFrom(), resolved.yearTo());
+        return view == null ? Set.of() : view.statisticsFolded();
     }
 
     /**
@@ -236,17 +213,6 @@ public class PresetQueryService {
         return pending == null ? own : join(pending);
     }
 
-    /** Each point of {@code overallResult}, marked as the {@link AggregationType#OVERALL} aggregation. */
-    private static List<IndicatorDataPoint> overallPoints(IndicatorResult overallResult) {
-        return overallResult.data().stream()
-            .map(point -> {
-                Map<String, Object> dimensions = new LinkedHashMap<>(point.dimensions());
-                dimensions.put(TimeSeriesAggregationCalculator.AGGREGATION_DIMENSION, AggregationType.OVERALL.name());
-                return new IndicatorDataPoint(dimensions, point.value());
-            })
-            .toList();
-    }
-
     /** {@code pending}'s result; its failure is rethrown as the query's own exception. */
     private static IndicatorResult join(CompletableFuture<IndicatorResult> pending) {
         try {
@@ -276,34 +242,25 @@ public class PresetQueryService {
             definition, resolved.countries(), resolved.yearFrom(), resolved.yearTo(), resolved.seriesAggregations());
     }
 
+    /** {@link #allCountriesQuery(IndicatorQuery, Set)} with no dimension folded. */
+    static IndicatorQuery allCountriesQuery(IndicatorQuery query) {
+        return allCountriesQuery(query, Set.of());
+    }
+
     /**
      * {@code query} over every country, one value per country: without its country filter, grouped by
-     * country as well, with the default aggregation and no series aggregations.
+     * country as well and not by {@code folded}, with the default aggregation and no series aggregations.
      */
-    static IndicatorQuery allCountriesQuery(IndicatorQuery query) {
+    static IndicatorQuery allCountriesQuery(IndicatorQuery query, Set<String> folded) {
         List<IndicatorFilter> filters = query.filters().stream()
             .filter(filter -> !filter.dimension().equals(IndicatorCodes.COUNTRY_DIMENSION))
             .toList();
         List<String> groupBy = new ArrayList<>(query.groupBy());
+        groupBy.removeAll(folded);
         if (!groupBy.contains(IndicatorCodes.COUNTRY_DIMENSION)) {
             groupBy.add(IndicatorCodes.COUNTRY_DIMENSION);
         }
         return new IndicatorQuery(query.indicatorCode(), null, filters, List.copyOf(groupBy), query.timeSeries(),
-            null, List.of(), null, List.of());
-    }
-
-    /**
-     * {@code query} over every country as one: without its country filter and without grouping by
-     * country, with the default aggregation and no series aggregations.
-     */
-    static IndicatorQuery overallQuery(IndicatorQuery query) {
-        List<IndicatorFilter> filters = query.filters().stream()
-            .filter(filter -> !filter.dimension().equals(IndicatorCodes.COUNTRY_DIMENSION))
-            .toList();
-        List<String> groupBy = query.groupBy().stream()
-            .filter(dimension -> !dimension.equals(IndicatorCodes.COUNTRY_DIMENSION))
-            .toList();
-        return new IndicatorQuery(query.indicatorCode(), null, filters, groupBy, query.timeSeries(),
             null, List.of(), null, List.of());
     }
 

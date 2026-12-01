@@ -145,10 +145,6 @@ public enum RenderStyle {
     /**
      * {@link #STACKED_COLUMN_CHART} normalised so each column sums to 100%, with each segment's
      * percentage printed on it. Computed client-side from the same response.
-     *
-     * <p>When the backing indicator binds {@code classification} for grouping, the preset query for
-     * this style as a view's default also groups by classification, giving one 100% column per
-     * classification (the "Distribution of … Types" single-year cell).
      */
     SHARE_STACKED_COLUMN_CHART,
 
