@@ -26,10 +26,12 @@ public interface CSVConverter {
     /**
      * Creates a csv with only the external questions of a model, filled with the values of their external source.
      *
-     * @param modelId the survey model
-     * @param year    the data year of the values
+     * @param modelId       the survey model
+     * @param year          the data year of the values
+     * @param validatedOnly keep only the stakeholders whose latest answer to the model is validated,
+     *                      as in {@link #convertToCSV}; otherwise every stakeholder, answered or not
      */
-    String convertExternalToCSV(String modelId, String year);
+    String convertExternalToCSV(String modelId, String year, boolean validatedOnly);
 
     List<?> ingestFromCSV(String modelId, String data);
 

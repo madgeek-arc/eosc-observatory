@@ -449,7 +449,7 @@ class SurveyCSVConverterTest {
         Model model = externalModel();
         mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"), stakeholder("sh-country-FR", "France", "FR"));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(headerRow(csv)).contains("Stakeholder Id", "Stakeholder Names", "Country", PUBLICATIONS_HEADER, SERVICES_HEADER);
         assertThat(csv).doesNotContain("21. Is there a national policy?");
@@ -469,7 +469,7 @@ class SurveyCSVConverterTest {
         Model model = externalModel();
         mockStakeholders(model, stakeholder("sh-country-IT", "Italy", "IT"), stakeholder("sh-other", "Other", null));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(cellValue(csv, PUBLICATIONS_HEADER, 1)).isEmpty();
         assertThat(cellValue(csv, "Country", 2)).isEmpty();
@@ -483,7 +483,7 @@ class SurveyCSVConverterTest {
         Model model = externalModel();
         mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(csv.split("\n")).hasSize(2);
         assertThat(cellValue(csv, "Country", 1)).isEqualTo("GR");
@@ -497,7 +497,7 @@ class SurveyCSVConverterTest {
         Model model = externalModel();
         mockStakeholders(model, stakeholder("sh-country-gr", "Greece", "gr"));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(cellValue(csv, "Country", 1)).isEqualTo("gr");
         assertThat(cellValue(csv, SERVICES_HEADER, 1)).isEqualTo("58");
@@ -514,7 +514,7 @@ class SurveyCSVConverterTest {
         Model model = model(question1);
         mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(cellValue(csv, "Practices->1. How many researchers (FTE)?->(External) 1. How many researchers (FTE)?", 1))
                 .isEqualTo("35000");
@@ -529,7 +529,7 @@ class SurveyCSVConverterTest {
         Model model = model(question10);
         mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"));
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(cellValue(csv, "Practices->Question10->(External) How many?", 1)).isEqualTo("Question10-0");
         assertThat(cellValue(csv, "Practices->Question10->(External) How many? (Question10-1)", 1)).isEqualTo("Question10-1");
@@ -541,10 +541,62 @@ class SurveyCSVConverterTest {
         Model model = externalModel();
         mockStakeholders(model);
 
-        String csv = converter.convertExternalToCSV(model.getId(), "2024");
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", false);
 
         assertThat(csv.split("\n")).hasSize(1);
         assertThat(headerRow(csv)).contains(PUBLICATIONS_HEADER);
+    }
+
+    @Test
+    void convertExternalToCSVKeepsOnlyStakeholdersWithValidatedLatestAnswerWhenValidatedOnly() {
+        setUp((fieldName, year) -> Map.of("GR", "1200", "FR", "5300", "IT", "4100"));
+        Model model = externalModel();
+        mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"),
+                stakeholder("sh-country-FR", "France", "FR"), stakeholder("sh-country-IT", "Italy", "IT"));
+        SurveyAnswer validated = answer("sh-country-GR", new JSONObject());
+        validated.setValidated(true);
+        when(surveyService.getLatest(model.getId(), "sh-country-GR")).thenReturn(validated);
+        when(surveyService.getLatest(model.getId(), "sh-country-FR")).thenReturn(answer("sh-country-FR", new JSONObject()));
+        // Italy has not answered
+        when(surveyService.getLatest(model.getId(), "sh-country-IT")).thenReturn(null);
+
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", true);
+
+        assertThat(csv.split("\n")).hasSize(2);
+        assertThat(cellValue(csv, "Stakeholder Names", 1)).isEqualTo("Greece");
+        assertThat(cellValue(csv, PUBLICATIONS_HEADER, 1)).isEqualTo("1200");
+    }
+
+    @Test
+    void convertExternalToCSVHasOnlyHeadersWhenValidatedOnlyAndNothingIsValidated() {
+        setUp();
+        Model model = externalModel();
+        mockStakeholders(model, stakeholder("sh-country-GR", "Greece", "GR"));
+
+        String csv = converter.convertExternalToCSV(model.getId(), "2024", true);
+
+        assertThat(csv.split("\n")).hasSize(1);
+        assertThat(headerRow(csv)).contains(PUBLICATIONS_HEADER);
+    }
+
+    @Test
+    void convertToCSVKeepsOnlyValidatedAnswersWhenValidatedOnly() {
+        setUp();
+        Model model = model(field("Question2-0", "2. How many?", FieldType.number, false, null));
+        Stakeholder first = stakeholder("sh-1", "First", "GR");
+        Stakeholder second = stakeholder("sh-2", "Second", "FR");
+        when(modelService.get(model.getId())).thenReturn(model);
+        when(stakeholderService.getWithFilter("type", model.getType())).thenReturn(new HashSet<>(List.of(first, second)));
+        SurveyAnswer validated = answer("sh-1", new JSONObject());
+        validated.setValidated(true);
+        when(surveyService.getLatest(model.getId(), "sh-1")).thenReturn(validated);
+        when(surveyService.getLatest(model.getId(), "sh-2")).thenReturn(answer("sh-2", new JSONObject()));
+        when(stakeholderService.get("sh-1")).thenReturn(first);
+
+        String csv = converter.convertToCSV(model.getId(), false, true, null, null);
+
+        assertThat(csv.split("\n")).hasSize(2);
+        assertThat(cellValue(csv, "Stakeholder Id")).isEqualTo("sh-1");
     }
 
     private static List<String> headerRow(String csv) {
