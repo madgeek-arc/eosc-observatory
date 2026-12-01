@@ -4,7 +4,7 @@ import eu.openaire.observatory.domain.DashboardItem;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserDashboard;
-import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.preset.IndicatorPreset;
 import eu.openaire.observatory.indicator.preset.IndicatorPresetCatalog;

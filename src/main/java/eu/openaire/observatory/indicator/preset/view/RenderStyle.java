@@ -1,4 +1,4 @@
-package eu.openaire.observatory.indicator.model;
+package eu.openaire.observatory.indicator.preset.view;
 
 /**
  * The canonical palette of chart/render styles the observatory UI can draw for a preset view.
@@ -162,8 +162,7 @@ public enum RenderStyle {
      * single aggregate (for RATIO indicators the true EU value can't be recovered from per-country
      * rows, so it must be computed without the grouping).
      *
-     * <p>{@code COLUMN_CHART} counts as per-country — {@code OUTPUT_COUNT_VIEWS} uses it for
-     * "most-active-countries" charts. The stacked-column styles ({@code STACKED_COLUMN_CHART},
+     * <p>{@code COLUMN_CHART} counts as per-country, for "most-active-countries" charts. The stacked-column styles ({@code STACKED_COLUMN_CHART},
      * {@code SHARE_STACKED_COLUMN_CHART}) are category-over-time, not per-country; so are the
      * EU-aggregate / by-area styles ({@code BAR_CHART}, {@code STACKED_BAR_CHART_WITH_PROGRESS_BARS},
      * {@code PIE_CHART_WITH_PROGRESS_BARS}, {@code COUNT_BY_AREA_WITH_AVERAGE}, …) that draw one mark per

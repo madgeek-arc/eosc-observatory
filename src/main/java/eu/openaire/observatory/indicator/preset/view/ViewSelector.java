@@ -1,4 +1,7 @@
-package eu.openaire.observatory.indicator.model;
+package eu.openaire.observatory.indicator.preset.view;
+
+import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.model.DimensionUsage;
 
 import java.util.List;
 

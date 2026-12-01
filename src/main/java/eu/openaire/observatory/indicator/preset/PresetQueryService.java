@@ -5,7 +5,7 @@ import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
-import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;

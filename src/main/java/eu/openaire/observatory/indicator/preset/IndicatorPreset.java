@@ -4,17 +4,17 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import eu.openaire.observatory.indicator.model.AggregationType;
-import eu.openaire.observatory.indicator.model.CountryScope;
+import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.FilterOperator;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
-import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
-import eu.openaire.observatory.indicator.model.TimeScope;
-import eu.openaire.observatory.indicator.model.ViewQuery;
+import eu.openaire.observatory.indicator.preset.view.TimeScope;
+import eu.openaire.observatory.indicator.preset.view.ViewQuery;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.query.TimeSeriesRequest;
@@ -280,7 +280,7 @@ public record IndicatorPreset(
      *       and {@code classification} only for a cell with {@link PresetView#classificationBreakdown()} set
      *       (and only when the backing indicator binds it for grouping);
      *   <li>otherwise it groups by country exactly when that view's
-     *       {@link eu.openaire.observatory.indicator.model.RenderStyle#perCountryBreakdown()}.
+     *       {@link eu.openaire.observatory.indicator.preset.view.RenderStyle#perCountryBreakdown()}.
      * </ul>
      */
     public IndicatorQuery toIndicatorQuery(

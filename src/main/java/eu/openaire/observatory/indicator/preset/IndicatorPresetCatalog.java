@@ -2,17 +2,17 @@ package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.OpenScienceArea;
-import eu.openaire.observatory.indicator.model.CountryScope;
+import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.model.DimensionUsage;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.model.IndicatorGroup;
-import eu.openaire.observatory.indicator.model.PresetView;
-import eu.openaire.observatory.indicator.model.RenderStyle;
-import eu.openaire.observatory.indicator.model.RenderStyleOption;
-import eu.openaire.observatory.indicator.model.TimeScope;
-import eu.openaire.observatory.indicator.model.ViewQuery;
-import eu.openaire.observatory.indicator.model.ViewSelector;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
+import eu.openaire.observatory.indicator.preset.view.RenderStyle;
+import eu.openaire.observatory.indicator.preset.view.RenderStyleOption;
+import eu.openaire.observatory.indicator.preset.view.TimeScope;
+import eu.openaire.observatory.indicator.preset.view.ViewQuery;
+import eu.openaire.observatory.indicator.preset.view.ViewSelector;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

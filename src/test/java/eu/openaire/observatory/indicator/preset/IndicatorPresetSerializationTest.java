@@ -3,11 +3,11 @@ package eu.openaire.observatory.indicator.preset;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
-import eu.openaire.observatory.indicator.model.CountryScope;
-import eu.openaire.observatory.indicator.model.PresetView;
-import eu.openaire.observatory.indicator.model.RenderStyle;
-import eu.openaire.observatory.indicator.model.TimeScope;
-import eu.openaire.observatory.indicator.model.ViewSelector;
+import eu.openaire.observatory.indicator.preset.view.CountryScope;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
+import eu.openaire.observatory.indicator.preset.view.RenderStyle;
+import eu.openaire.observatory.indicator.preset.view.TimeScope;
+import eu.openaire.observatory.indicator.preset.view.ViewSelector;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

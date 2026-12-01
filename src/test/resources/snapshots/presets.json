@@ -1,0 +1,3416 @@
+{
+  "indicatorPresets" : [ {
+    "id" : "oa-1",
+    "label" : "OA Publication in Europe (OA vs Closed)",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "publications.access_status_share",
+    "presetFilters" : {
+      "accessStatus" : [ "OA" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-2",
+    "label" : "EU Countries with Policy on OA Publication",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-3",
+    "label" : "Financial investments in OA Publication",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "OA_PUBLICATION" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-4",
+    "label" : "EU countries with Policy on Immediate OA Publications",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "IMMEDIATE_OA_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-5",
+    "label" : "EU Countries with Financial Strategy on OA Publication",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-6",
+    "label" : "EU Countries with National OA Publication Monitoring Initiatives",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "oa-7",
+    "label" : "National Policy on Open Access Publications",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "oa-8",
+    "label" : "National Monitoring on Open Access Publications",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "oa-9",
+    "label" : "Distribution of Open Access Types by Different Scholarly Publication Outputs",
+    "group" : "Open Access Publications",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SHARE_STACKED_COLUMN_CHART",
+        "displayFormat" : "percentage"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_LINE_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_LINE_CHARTS"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "publications.oa_license_status_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-1",
+    "label" : "Open Data in Europe (Open vs Closed)",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "datasets.access_status_share",
+    "presetFilters" : {
+      "accessStatus" : [ "OA" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-2",
+    "label" : "EU Countries with Policy on Open Data",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OPEN_DATA_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-3",
+    "label" : "Financial investments in Open Data",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "OPEN_DATA" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-4",
+    "label" : "EU Countries with Financial Strategy on Open Data",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OPEN_DATA_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-5",
+    "label" : "EU Countries with National Open Data Monitoring Initiatives",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OPEN_DATA_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "od-6",
+    "label" : "National Policy on Open Data",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OPEN_DATA_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "od-7",
+    "label" : "National Monitoring on Open Data",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OPEN_DATA_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "od-8",
+    "label" : "Distribution of Open Data Types by Different Document Type",
+    "group" : "Open Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SHARE_STACKED_COLUMN_CHART",
+        "displayFormat" : "percentage"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_LINE_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_LINE_CHARTS"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "datasets.count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "fair-1",
+    "label" : "EU Countries with Policy on FAIR Data",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "FAIR_DATA_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "fair-2",
+    "label" : "Financial investments in FAIR Data",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "FAIR_DATA" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "fair-3",
+    "label" : "EU Countries with Financial Strategy on FAIR Data",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "FAIR_DATA_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "fair-4",
+    "label" : "EU Countries with National FAIR Data Monitoring Initiatives",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "FAIR_DATA_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "fair-5",
+    "label" : "National Policy on FAIR Data",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "FAIR_DATA_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "fair-6",
+    "label" : "National Monitoring on FAIR Data",
+    "group" : "FAIR Data",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "FAIR_DATA_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "dm-1",
+    "label" : "EU Countries with Policy on Data Management",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "DATA_MANAGEMENT_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "dm-2",
+    "label" : "Financial investments in Data Management",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "DATA_MANAGEMENT" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "dm-3",
+    "label" : "EU Countries with Financial Strategy on Data Management",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "DATA_MANAGEMENT_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "dm-4",
+    "label" : "EU Countries with National Data Management Monitoring Initiatives",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "DATA_MANAGEMENT_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "dm-5",
+    "label" : "National Policy on Data Management",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "DATA_MANAGEMENT_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "dm-6",
+    "label" : "National Monitoring on Data Management",
+    "group" : "Data Management",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "DATA_MANAGEMENT_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "cs-1",
+    "label" : "New Citizen Science projects in EU Countries",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "CHOROPLETH_MAP_WITH_TOP_5"
+      } ],
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_COLUMN_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "citizen_science.new_projects_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "cs-2",
+    "label" : "EU Countries with Policy on Citizen Science",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "CITIZEN_SCIENCE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "cs-3",
+    "label" : "Financial investments in Citizen Science",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "CITIZEN_SCIENCE" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "cs-4",
+    "label" : "EU Countries with Financial Strategy on Citizen Science",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "cs-5",
+    "label" : "EU Countries with Citizen Science Monitoring Initiatives",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "cs-6",
+    "label" : "National Policy on Citizen Science",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "CITIZEN_SCIENCE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "cs-7",
+    "label" : "National Monitoring on Citizen Science",
+    "group" : "Citizen Science",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "repo-1",
+    "label" : "Repositories offering long-term preservation in EU Countries",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "repositories.long_term_preservation_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "repo-2",
+    "label" : "EU Countries with Policy on Connecting Repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_CONNECT_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "repo-3",
+    "label" : "Financial investments in connecting repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "REPOSITORIES_CONNECT" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "repo-4",
+    "label" : "EU Countries with Financial Strategy on Connecting Repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "repo-5",
+    "label" : "EU Countries with Monitoring Initiatives on Connecting Repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_CONNECT_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "repo-6",
+    "label" : "National Policy on Connecting Repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_CONNECT_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "repo-7",
+    "label" : "National Monitoring on Connecting Repositories to EOSC",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_CONNECT_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "repo-8",
+    "label" : "National Policy on Long-term Data Preservation",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_PRESERVATION_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "repo-9",
+    "label" : "National Monitoring on Long-term Data Preservation",
+    "group" : "Repositories",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "REPOSITORIES_PRESERVATION_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "train-1",
+    "label" : "EU Countries with Policy on skills/training for Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "TRAINING_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "train-2",
+    "label" : "Financial investments in skills/training for Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "TRAINING" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "train-3",
+    "label" : "EU Countries with Financial Strategy on skills/training in Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "TRAINING_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "train-4",
+    "label" : "EU Countries with Monitoring Initiatives on skills/training in Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "TRAINING_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "train-5",
+    "label" : "National Policy on Skills/Training in Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "TRAINING_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "train-6",
+    "label" : "National Monitoring on Skills/Training in Open Science",
+    "group" : "Open Science Training",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "TRAINING_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "sw-1",
+    "label" : "Open Software sets published in EU Countries",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "CHOROPLETH_MAP_WITH_TOP_5"
+      } ],
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_COLUMN_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "software.open_source_sets_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "sw-2",
+    "label" : "EU Countries with Policy on Open Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "SOFTWARE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "sw-3",
+    "label" : "Financial investments in Open Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : {
+      "investmentArea" : [ "SOFTWARE" ]
+    },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "sw-4",
+    "label" : "EU Countries with Financial Strategy on Open Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "SOFTWARE_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "sw-5",
+    "label" : "EU Countries with Monitoring Initiatives on Open Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "LINE_CHART"
+      } ],
+      "fullWidth" : false,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "SOFTWARE_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "sw-6",
+    "label" : "National Policy on Open Source Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "category"
+    } ],
+    "format" : "category",
+    "indicatorCode" : "oa.country_policy_status",
+    "presetFilters" : {
+      "initiativeType" : [ "SOFTWARE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "sw-7",
+    "label" : "National Monitoring on Open Source Software",
+    "group" : "Open Software",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MAP"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MAP_WITH_CHANGE_COUNT"
+      } ],
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TIMELINE"
+      } ],
+      "fullWidth" : false,
+      "format" : "yes-no"
+    } ],
+    "format" : "yes-no",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "SOFTWARE_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ ],
+    "valueLabels" : {
+      "true" : "Has national monitoring",
+      "false" : "Does not have national monitoring"
+    },
+    "missingValueLabel" : "N/A"
+  }, {
+    "id" : "ost-1",
+    "label" : "Trends in National Open Science Policies by Areas",
+    "group" : "Open Science Trends",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "COVERAGE_TREND",
+        "label" : "Coverage trend"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "ost-2",
+    "label" : "Trends in Financial Strategy on EOSC and Open Science by Areas",
+    "group" : "Open Science Trends",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "COVERAGE_TREND",
+        "label" : "Coverage trend"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY", "FAIR_DATA_FINANCIAL_STRATEGY", "DATA_MANAGEMENT_FINANCIAL_STRATEGY", "OPEN_DATA_FINANCIAL_STRATEGY", "SOFTWARE_FINANCIAL_STRATEGY", "SERVICES_FINANCIAL_STRATEGY", "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY", "DATA_STEWARDSHIP_FINANCIAL_STRATEGY", "REPOSITORIES_PRESERVATION_FINANCIAL_STRATEGY", "TRAINING_FINANCIAL_STRATEGY", "ASSESSMENT_FINANCIAL_STRATEGY", "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "ost-3",
+    "label" : "Trend of Open Access Publications",
+    "group" : "Open Science Trends",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "STACKED_BAR_CHART_WITH_PROGRESS_BARS"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART_WITH_VALUE_LABELS"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MULTI_STACKED_BAR_CHARTS"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "SHARE_MULTI_STACKED_COLUMN_CHARTS",
+        "label" : "Composition",
+        "displayFormat" : "percentage"
+      }, {
+        "style" : "MULTI_SERIES_LINE_CHART",
+        "label" : "Open Access share",
+        "displayFormat" : "percentage"
+      } ],
+      "selector" : {
+        "dimension" : "oaLicenseStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "publications.count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "ost-4",
+    "label" : "Trend of Open Data",
+    "group" : "Open Science Trends",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "STACKED_BAR_CHART_WITH_PROGRESS_BARS"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART_WITH_VALUE_LABELS"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MULTI_STACKED_BAR_CHARTS"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "SHARE_MULTI_STACKED_COLUMN_CHARTS",
+        "label" : "Composition",
+        "displayFormat" : "percentage"
+      }, {
+        "style" : "MULTI_SERIES_LINE_CHART",
+        "label" : "Open Access share",
+        "displayFormat" : "percentage"
+      } ],
+      "selector" : {
+        "dimension" : "accessStatus",
+        "label" : "Access type",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "datasets.count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "inv-1",
+    "label" : "Total amount of investments in EOSC and Open Science",
+    "group" : "Investments in EOSC",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "SCALAR"
+      } ],
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART"
+      } ],
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS_NUM_PERCENTAGE"
+      } ],
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_LINE_CHART",
+        "label" : "Per Year"
+      }, {
+        "style" : "CUMULATIVE_MULTI_SERIES_LINE_CHART",
+        "label" : "Cumulative"
+      } ],
+      "fullWidth" : true,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "inv-2",
+    "label" : "Investments in EOSC and Open Science (by Open Science area)",
+    "group" : "Investments in EOSC",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PIE_CHART_WITH_PROGRESS_BARS"
+      } ],
+      "selector" : {
+        "dimension" : "investmentArea",
+        "label" : "Open Science Area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "STACKED_COLUMN_CHART",
+        "label" : "Amount"
+      }, {
+        "style" : "SHARE_STACKED_COLUMN_CHART",
+        "label" : "Share",
+        "displayFormat" : "percentage"
+      } ],
+      "selector" : {
+        "dimension" : "investmentArea",
+        "label" : "Open Science Area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "MULTI_STACKED_BAR_CHARTS"
+      } ],
+      "selector" : {
+        "dimension" : "investmentArea",
+        "label" : "Open Science Area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "currency"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "SHARE_MULTI_STACKED_COLUMN_CHARTS",
+        "label" : "Composition",
+        "displayFormat" : "percentage"
+      }, {
+        "style" : "TABBED_MULTI_SERIES_LINE_CHARTS",
+        "label" : "Single Area"
+      } ],
+      "selector" : {
+        "dimension" : "investmentArea",
+        "label" : "Open Science Area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "currency"
+    } ],
+    "format" : "currency",
+    "indicatorCode" : "oa.financial_investment",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "nm-1",
+    "label" : "National Monitoring of Open Science by Areas",
+    "group" : "National Monitoring",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE", "FAIR_DATA_MONITORING_INITIATIVE", "DATA_MANAGEMENT_MONITORING_INITIATIVE", "OPEN_DATA_MONITORING_INITIATIVE", "SOFTWARE_MONITORING_INITIATIVE", "SERVICES_MONITORING_INITIATIVE", "REPOSITORIES_CONNECT_MONITORING_INITIATIVE", "DATA_STEWARDSHIP_MONITORING_INITIATIVE", "REPOSITORIES_PRESERVATION_MONITORING_INITIATIVE", "TRAINING_MONITORING_INITIATIVE", "ASSESSMENT_MONITORING_INITIATIVE", "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "nm-2",
+    "label" : "National Monitoring (number of monitored areas per country)",
+    "group" : "National Monitoring",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "COUNT_BY_AREA_WITH_AVERAGE"
+      } ],
+      "fullWidth" : true,
+      "viewQuery" : {
+        "indicatorCode" : "oa.country_initiative_status",
+        "presetFilters" : {
+          "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE", "FAIR_DATA_MONITORING_INITIATIVE", "DATA_MANAGEMENT_MONITORING_INITIATIVE", "OPEN_DATA_MONITORING_INITIATIVE", "SOFTWARE_MONITORING_INITIATIVE", "SERVICES_MONITORING_INITIATIVE", "REPOSITORIES_CONNECT_MONITORING_INITIATIVE", "DATA_STEWARDSHIP_MONITORING_INITIATIVE", "REPOSITORIES_PRESERVATION_MONITORING_INITIATIVE", "TRAINING_MONITORING_INITIATIVE", "ASSESSMENT_MONITORING_INITIATIVE", "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
+        },
+        "groupBy" : [ "country", "initiativeType" ]
+      },
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART_WITH_VALUE_LABELS"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS_NUM_PERCENTAGE"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COVERAGE_TREND"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "oa.monitored_areas_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "osp-1",
+    "label" : "National Open Science Policies by Areas",
+    "group" : "Open Science Policies",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "COVERAGE_TREND",
+        "label" : "Coverage trend"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "osp-2",
+    "label" : "Financial Strategy on EOSC and Open Science by Areas",
+    "group" : "Open Science Policies",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "COVERAGE_TREND",
+        "label" : "Coverage trend"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.country_initiative_status",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY", "FAIR_DATA_FINANCIAL_STRATEGY", "DATA_MANAGEMENT_FINANCIAL_STRATEGY", "OPEN_DATA_FINANCIAL_STRATEGY", "SOFTWARE_FINANCIAL_STRATEGY", "SERVICES_FINANCIAL_STRATEGY", "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY", "DATA_STEWARDSHIP_FINANCIAL_STRATEGY", "REPOSITORIES_PRESERVATION_FINANCIAL_STRATEGY", "TRAINING_FINANCIAL_STRATEGY", "ASSESSMENT_FINANCIAL_STRATEGY", "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "osp-3",
+    "label" : "National Policies (number of policy areas per country)",
+    "group" : "Open Science Policies",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "COUNT_BY_AREA_WITH_AVERAGE"
+      } ],
+      "fullWidth" : true,
+      "viewQuery" : {
+        "indicatorCode" : "oa.country_initiative_status",
+        "presetFilters" : {
+          "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
+        },
+        "groupBy" : [ "country", "initiativeType" ]
+      },
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COLUMN_CHART_WITH_VALUE_LABELS"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "PROGRESS_BARS_NUM_PERCENTAGE"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "COVERAGE_TREND"
+      } ],
+      "fullWidth" : false,
+      "format" : "number"
+    } ],
+    "format" : "number",
+    "indicatorCode" : "oa.policy_areas_count",
+    "presetFilters" : { },
+    "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  }, {
+    "id" : "osp-5",
+    "label" : "Coverage of Researchers by National Open Science Policies in Europe",
+    "group" : "Open Science Policies",
+    "views" : [ {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "ALL_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "MULTI_SERIES_BAR_CHART"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "percentage"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "SINGLE_YEAR",
+      "renderStyles" : [ {
+        "style" : "YES_NO_TABLE"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    }, {
+      "countryScope" : "SELECTED_COUNTRIES",
+      "timeScope" : "TIME_RANGE",
+      "renderStyles" : [ {
+        "style" : "YEAR_ADOPTED_TABLE",
+        "label" : "Year adopted"
+      }, {
+        "style" : "COVERAGE_TREND",
+        "label" : "Coverage trend"
+      }, {
+        "style" : "LATEST_YEAR_YES_NO_TABLE",
+        "label" : "Latest year"
+      } ],
+      "selector" : {
+        "dimension" : "initiativeType",
+        "label" : "Open Science area",
+        "members" : [ ]
+      },
+      "fullWidth" : true,
+      "format" : "yes-no"
+    } ],
+    "format" : "percentage",
+    "indicatorCode" : "oa.researcher_policy_coverage",
+    "presetFilters" : {
+      "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
+    },
+    "allowedAllCountriesAggregations" : [ ],
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+  } ]
+}

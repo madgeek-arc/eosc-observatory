@@ -1,6 +1,8 @@
-package eu.openaire.observatory.indicator.model;
+package eu.openaire.observatory.indicator.preset.view;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import eu.openaire.observatory.indicator.model.IndicatorFormat;
 
 /**
  * One entry in a {@link PresetView#renderStyles()} switcher: the {@link RenderStyle} to draw,

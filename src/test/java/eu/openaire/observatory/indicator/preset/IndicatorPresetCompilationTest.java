@@ -10,7 +10,7 @@ import eu.openaire.observatory.indicator.dimension.GreenOaDimensionMemberProvide
 import eu.openaire.observatory.indicator.dimension.InitiativeTypeDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.InvestmentAreaDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.OaLicenseStatusDimensionMemberProvider;
-import eu.openaire.observatory.indicator.model.PresetView;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import eu.openaire.observatory.indicator.validation.ActorContext;
