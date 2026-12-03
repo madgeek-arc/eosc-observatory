@@ -821,6 +821,16 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
+    void theInvestmentByAreaPresetComputesItsStatisticsAcrossEveryArea() {
+        for (PresetView view : catalog.get("inv-2").views()) {
+            String cell = view.countryScope() + "/" + view.timeScope();
+            assertThat(view.statisticsFolded()).as(cell).containsExactly(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
+            assertThat(view.allowedAllCountriesAggregations()).as(cell)
+                .containsExactly(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
+        }
+    }
+
+    @Test
     void thePresetListsAreWhatEveryViewThatComputesAnyComputes() {
         for (IndicatorPreset preset : catalog.getAll()) {
             for (PresetView view : preset.views()) {

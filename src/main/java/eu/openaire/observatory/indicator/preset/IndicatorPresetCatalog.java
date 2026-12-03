@@ -263,22 +263,28 @@ public class IndicatorPresetCatalog {
      * "Investments in EOSC and Open Science (by Open Science area)" ({@code inv-2}). Every cell
      * carries the {@code investmentArea} selector so the preset-query endpoint groups by
      * {@code investmentArea} and one series comes back per area.
+     *
+     * <p>On every cell the aggregations across all countries are one value per year across every area:
+     * a country's investments are summed over {@code investmentArea} first, which holds because the
+     * indicator is a SUM over a flow, so areas add up.
      */
     private static List<PresetView> investmentByAreaViews() {
         ViewSelector selector = new ViewSelector(INVESTMENT_AREA_DIMENSION, "Open Science Area", List.of());
-        return List.of(
-            new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PIE_CHART_WITH_PROGRESS_BARS, selector),
-            new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE,
-                List.of(
-                    new RenderStyleOption(RenderStyle.STACKED_COLUMN_CHART, "Amount"),
-                    new RenderStyleOption(RenderStyle.SHARE_STACKED_COLUMN_CHART, "Share")),
-                selector, false),
-            new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.MULTI_STACKED_BAR_CHARTS, selector),
+        return Stream.of(
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PIE_CHART_WITH_PROGRESS_BARS, selector),
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE,
+                    List.of(
+                        new RenderStyleOption(RenderStyle.STACKED_COLUMN_CHART, "Amount"),
+                        new RenderStyleOption(RenderStyle.SHARE_STACKED_COLUMN_CHART, "Share")),
+                    selector, false),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.MULTI_STACKED_BAR_CHARTS, selector),
                 new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE,
-                        List.of(
-                                new RenderStyleOption(RenderStyle.SHARE_MULTI_STACKED_COLUMN_CHARTS, "Composition"),
-                                new RenderStyleOption(RenderStyle.TABBED_MULTI_SERIES_LINE_CHARTS, "Single Area")),
-                        selector, false));
+                    List.of(
+                        new RenderStyleOption(RenderStyle.SHARE_MULTI_STACKED_COLUMN_CHARTS, "Composition"),
+                        new RenderStyleOption(RenderStyle.TABBED_MULTI_SERIES_LINE_CHARTS, "Single Area")),
+                    selector, false))
+            .map(view -> view.withStatisticsFolded(INVESTMENT_AREA_DIMENSION))
+            .toList();
     }
 
     private static final List<String> POLICY_AREA_TYPES = OpenScienceArea.initiativeTypes(OpenScienceArea.InitiativeKind.POLICY);
