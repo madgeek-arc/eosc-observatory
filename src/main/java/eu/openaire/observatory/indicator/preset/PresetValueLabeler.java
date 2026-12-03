@@ -11,8 +11,9 @@ import java.util.List;
  * ({@link IndicatorPreset#labels()}), so the UI can use them straight as chart legend labels. Runs
  * after the whole {@code IndicatorQueryService.execute} pipeline — that is where
  * {@code TimeSeriesNormalizer} adds the gap-filled {@code null}s this also relabels — and only on
- * the {@code POST /indicators/presets/{id}/query} path; the generic {@code POST /indicators/query}
- * contract keeps the raw values.
+ * the preset paths ({@code POST /indicators/presets/{id}/query} and the whole-scope values of
+ * {@code GET /indicators/presets/{id}/statistics}); the generic {@code POST /indicators/query} contract
+ * keeps the raw values.
  */
 @Component
 public class PresetValueLabeler {
@@ -23,6 +24,12 @@ public class PresetValueLabeler {
             return result;
         }
         return result.withDataAndSummary(relabel(labels, result.data()), relabel(labels, result.summary()));
+    }
+
+    /** {@code points} with their values relabelled for {@code preset}, e.g. a statistics block's values. */
+    public List<IndicatorDataPoint> relabel(IndicatorPreset preset, List<IndicatorDataPoint> points) {
+        PresetValueLabels labels = preset.labels();
+        return labels.isEmpty() ? points : relabel(labels, points);
     }
 
     private List<IndicatorDataPoint> relabel(PresetValueLabels labels, List<IndicatorDataPoint> points) {

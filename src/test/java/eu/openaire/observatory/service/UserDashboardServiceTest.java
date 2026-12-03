@@ -518,19 +518,33 @@ class UserDashboardServiceTest {
     }
 
     @Test
-    void save_persistsAllCountriesAggregationsAndSkipsThemForAViewThatDoesNotAllowThem() {
+    void save_storesTheStatisticsPreferencesWithoutCompilingAnyStatisticsQuery() {
         doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
         doReturn(new UserDashboard()).when(service).add(any());
         UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)), null, 2022, 2023, null);
         request.setAllCountriesAggregations(List.of(AggregationType.AVG));
+        request.setWholeScope(true);
 
         service.save(authentication, request);
 
-        // The trend indicator can't be grouped by country, so only the preset's own query is compiled.
         verify(indicatorQueryValidator).compile(any(IndicatorQuery.class), eq(actorContext));
         var saved = org.mockito.ArgumentCaptor.forClass(UserDashboard.class);
         verify(service).add(saved.capture());
         assertEquals(List.of(AggregationType.AVG), saved.getValue().getAllCountriesAggregations());
+        assertEquals(Boolean.TRUE, saved.getValue().getWholeScope());
+    }
+
+    @Test
+    void save_leavesWholeScopeUnsetWhenTheRequestOmitsIt() {
+        doThrow(new ResourceNotFoundException(EMAIL, "user_dashboard")).when(service).get(EMAIL);
+        doReturn(new UserDashboard()).when(service).add(any());
+        UserDashboard request = dashboardRequest(List.of(dashboardItem("i-1", TREND_WIDGET_ID)), null, 2022, 2023, null);
+
+        service.save(authentication, request);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(UserDashboard.class);
+        verify(service).add(saved.capture());
+        assertNull(saved.getValue().getWholeScope());
     }
 
     // --- validation: item ids ---

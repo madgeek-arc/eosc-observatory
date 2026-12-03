@@ -6,9 +6,9 @@ import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import java.util.List;
 
 /**
- * The rules a preset indicator's use-time {@link PresetScope} must satisfy. Shared by
- * {@code POST /indicators/presets/{id}/query} and the {@code PUT /dashboard} save path so both
- * accept and reject the same inputs.
+ * The rules a preset indicator's use-time {@link PresetScope} and its statistics requests must satisfy.
+ * Shared by {@code POST /indicators/presets/{id}/query}, {@code GET /indicators/presets/{id}/statistics}
+ * and the {@code PUT /dashboard} save path so all of them accept and reject the same inputs.
  */
 public final class PresetScopeValidation {
 
@@ -16,14 +16,12 @@ public final class PresetScopeValidation {
     }
 
     /**
-     * Checks the requested aggregations against the preset indicator's lists, whatever view the scope
-     * selects. A listed aggregation the matched view can't compute is not an error: it is skipped (see
-     * {@link IndicatorPreset#computable}).
+     * Checks the requested series aggregations against the preset indicator's list, whatever view the
+     * scope selects. A listed aggregation the matched view can't compute is not an error: it is skipped
+     * (see {@link IndicatorPreset#computable}).
      *
-     * @throws SeriesAggregationNotAllowedException       a requested series aggregation is not in
-     *                                                    {@link IndicatorPreset#allowedSeriesAggregations()}
-     * @throws AllCountriesAggregationNotAllowedException a requested all-countries aggregation is not in
-     *                                                    {@link IndicatorPreset#allowedAllCountriesAggregations()}
+     * @throws SeriesAggregationNotAllowedException a requested series aggregation is not in
+     *                                              {@link IndicatorPreset#allowedSeriesAggregations()}
      */
     public static void validateAggregations(IndicatorPreset preset, PresetScope scope) {
         List<SeriesAggregationType> series = preset.allowedSeriesAggregations();
@@ -32,11 +30,35 @@ public final class PresetScopeValidation {
                 throw new SeriesAggregationNotAllowedException(preset.id(), aggregation, series);
             }
         }
-        List<AggregationType> allCountries = preset.allowedAllCountriesAggregations();
-        for (AggregationType aggregation : scope.allCountriesAggregations()) {
-            if (!allCountries.contains(aggregation)) {
-                throw new AllCountriesAggregationNotAllowedException(preset.id(), aggregation, allCountries);
+    }
+
+    /**
+     * Checks a statistics request against the preset indicator's lists, whatever cell it selects: it
+     * must ask for something, and only for what some view computes. What the selected cell can't compute
+     * is skipped, not rejected.
+     *
+     * @throws InvalidPresetScopeException                no country scope, or neither aggregations nor
+     *                                                    the whole-scope value requested
+     * @throws AllCountriesAggregationNotAllowedException a requested aggregation is not in
+     *                                                    {@link IndicatorPreset#allowedAllCountriesAggregations()}
+     * @throws WholeScopeNotAvailableException            the whole-scope value is requested and no view
+     *                                                    has one ({@link IndicatorPreset#wholeScopeAvailable()})
+     */
+    public static void validateStatistics(IndicatorPreset preset, PresetStatisticsScope scope) {
+        if (scope.countryScope() == null) {
+            throw new InvalidPresetScopeException("countryScope must not be null");
+        }
+        if (scope.aggregations().isEmpty() && !scope.wholeScope()) {
+            throw new InvalidPresetScopeException("Request at least one of aggregations or wholeScope");
+        }
+        List<AggregationType> allowed = preset.allowedAllCountriesAggregations();
+        for (AggregationType aggregation : scope.aggregations()) {
+            if (!allowed.contains(aggregation)) {
+                throw new AllCountriesAggregationNotAllowedException(preset.id(), aggregation, allowed);
             }
+        }
+        if (scope.wholeScope() && !preset.wholeScopeAvailable()) {
+            throw new WholeScopeNotAvailableException(preset.id());
         }
     }
 

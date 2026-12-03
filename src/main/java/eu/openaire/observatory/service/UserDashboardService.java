@@ -116,8 +116,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         Integer yearFrom = request.getYearFrom();
         Integer yearTo = request.getYearTo();
         List<SeriesAggregationType> seriesAggregations = presetSeriesAggregations(request.getSeriesAggregations());
-        PresetScope scope = new PresetScope(countries, yearFrom, yearTo, seriesAggregations,
-                request.getAllCountriesAggregations());
+        PresetScope scope = new PresetScope(countries, yearFrom, yearTo, seriesAggregations);
 
         List<IndicatorPreset> presets = new ArrayList<>();
         for (DashboardItem item : items) {
@@ -136,7 +135,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         for (int i = 0; i < items.size(); i++) {
             DashboardItem item = items.get(i);
             IndicatorPreset preset = presets.get(i);
-            // One list is shared by every item: each computes the aggregations its view allows and skips the rest.
+            // One list is shared by every item: each computes the series aggregations its view allows and skips the rest.
             presetQueries.compile(preset, presetQueries.applicableScope(preset, scope), actorContext);
 
             String itemId = (item.getId() == null || item.getId().isBlank())
@@ -156,6 +155,7 @@ public class UserDashboardService extends AbstractCrudService<UserDashboard> {
         dashboard.setYearTo(yearTo);
         dashboard.setSeriesAggregations(seriesAggregations);
         dashboard.setAllCountriesAggregations(request.getAllCountriesAggregations());
+        dashboard.setWholeScope(request.getWholeScope());
         return dashboard;
     }
 

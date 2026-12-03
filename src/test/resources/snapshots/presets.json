@@ -41,8 +41,9 @@
     "presetFilters" : {
       "accessStatus" : [ "OA" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-2",
     "label" : "EU Countries with Policy on OA Publication",
@@ -85,8 +86,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-3",
     "label" : "Financial investments in OA Publication",
@@ -129,8 +131,9 @@
     "presetFilters" : {
       "investmentArea" : [ "OA_PUBLICATION" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-4",
     "label" : "EU countries with Policy on Immediate OA Publications",
@@ -173,8 +176,9 @@
     "presetFilters" : {
       "initiativeType" : [ "IMMEDIATE_OA_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-5",
     "label" : "EU Countries with Financial Strategy on OA Publication",
@@ -217,8 +221,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-6",
     "label" : "EU Countries with National OA Publication Monitoring Initiatives",
@@ -261,8 +266,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "oa-7",
     "label" : "National Policy on Open Access Publications",
@@ -305,8 +311,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "oa-8",
@@ -350,11 +357,12 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -418,8 +426,9 @@
     "format" : "number",
     "indicatorCode" : "publications.oa_license_status_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-1",
     "label" : "Open Data in Europe (Open vs Closed)",
@@ -462,8 +471,9 @@
     "presetFilters" : {
       "accessStatus" : [ "OA" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-2",
     "label" : "EU Countries with Policy on Open Data",
@@ -506,8 +516,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OPEN_DATA_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-3",
     "label" : "Financial investments in Open Data",
@@ -550,8 +561,9 @@
     "presetFilters" : {
       "investmentArea" : [ "OPEN_DATA" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-4",
     "label" : "EU Countries with Financial Strategy on Open Data",
@@ -594,8 +606,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OPEN_DATA_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-5",
     "label" : "EU Countries with National Open Data Monitoring Initiatives",
@@ -638,8 +651,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OPEN_DATA_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "od-6",
     "label" : "National Policy on Open Data",
@@ -682,8 +696,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OPEN_DATA_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "od-7",
@@ -727,11 +742,12 @@
     "presetFilters" : {
       "initiativeType" : [ "OPEN_DATA_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -795,8 +811,9 @@
     "format" : "number",
     "indicatorCode" : "datasets.count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "fair-1",
     "label" : "EU Countries with Policy on FAIR Data",
@@ -839,8 +856,9 @@
     "presetFilters" : {
       "initiativeType" : [ "FAIR_DATA_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "fair-2",
     "label" : "Financial investments in FAIR Data",
@@ -883,8 +901,9 @@
     "presetFilters" : {
       "investmentArea" : [ "FAIR_DATA" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "fair-3",
     "label" : "EU Countries with Financial Strategy on FAIR Data",
@@ -927,8 +946,9 @@
     "presetFilters" : {
       "initiativeType" : [ "FAIR_DATA_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "fair-4",
     "label" : "EU Countries with National FAIR Data Monitoring Initiatives",
@@ -971,8 +991,9 @@
     "presetFilters" : {
       "initiativeType" : [ "FAIR_DATA_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "fair-5",
     "label" : "National Policy on FAIR Data",
@@ -1015,8 +1036,9 @@
     "presetFilters" : {
       "initiativeType" : [ "FAIR_DATA_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "fair-6",
@@ -1060,11 +1082,12 @@
     "presetFilters" : {
       "initiativeType" : [ "FAIR_DATA_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -1109,8 +1132,9 @@
     "presetFilters" : {
       "initiativeType" : [ "DATA_MANAGEMENT_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "dm-2",
     "label" : "Financial investments in Data Management",
@@ -1153,8 +1177,9 @@
     "presetFilters" : {
       "investmentArea" : [ "DATA_MANAGEMENT" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "dm-3",
     "label" : "EU Countries with Financial Strategy on Data Management",
@@ -1197,8 +1222,9 @@
     "presetFilters" : {
       "initiativeType" : [ "DATA_MANAGEMENT_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "dm-4",
     "label" : "EU Countries with National Data Management Monitoring Initiatives",
@@ -1241,8 +1267,9 @@
     "presetFilters" : {
       "initiativeType" : [ "DATA_MANAGEMENT_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "dm-5",
     "label" : "National Policy on Data Management",
@@ -1285,8 +1312,9 @@
     "presetFilters" : {
       "initiativeType" : [ "DATA_MANAGEMENT_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "dm-6",
@@ -1330,11 +1358,12 @@
     "presetFilters" : {
       "initiativeType" : [ "DATA_MANAGEMENT_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -1377,8 +1406,9 @@
     "format" : "number",
     "indicatorCode" : "citizen_science.new_projects_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "cs-2",
     "label" : "EU Countries with Policy on Citizen Science",
@@ -1421,8 +1451,9 @@
     "presetFilters" : {
       "initiativeType" : [ "CITIZEN_SCIENCE_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "cs-3",
     "label" : "Financial investments in Citizen Science",
@@ -1465,8 +1496,9 @@
     "presetFilters" : {
       "investmentArea" : [ "CITIZEN_SCIENCE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "cs-4",
     "label" : "EU Countries with Financial Strategy on Citizen Science",
@@ -1509,8 +1541,9 @@
     "presetFilters" : {
       "initiativeType" : [ "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "cs-5",
     "label" : "EU Countries with Citizen Science Monitoring Initiatives",
@@ -1553,8 +1586,9 @@
     "presetFilters" : {
       "initiativeType" : [ "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "cs-6",
     "label" : "National Policy on Citizen Science",
@@ -1597,8 +1631,9 @@
     "presetFilters" : {
       "initiativeType" : [ "CITIZEN_SCIENCE_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "cs-7",
@@ -1642,11 +1677,12 @@
     "presetFilters" : {
       "initiativeType" : [ "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -1689,8 +1725,9 @@
     "format" : "number",
     "indicatorCode" : "repositories.long_term_preservation_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "repo-2",
     "label" : "EU Countries with Policy on Connecting Repositories to EOSC",
@@ -1733,8 +1770,9 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_CONNECT_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "repo-3",
     "label" : "Financial investments in connecting repositories to EOSC",
@@ -1777,8 +1815,9 @@
     "presetFilters" : {
       "investmentArea" : [ "REPOSITORIES_CONNECT" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "repo-4",
     "label" : "EU Countries with Financial Strategy on Connecting Repositories to EOSC",
@@ -1821,8 +1860,9 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "repo-5",
     "label" : "EU Countries with Monitoring Initiatives on Connecting Repositories to EOSC",
@@ -1865,8 +1905,9 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_CONNECT_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "repo-6",
     "label" : "National Policy on Connecting Repositories to EOSC",
@@ -1909,8 +1950,9 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_CONNECT_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "repo-7",
@@ -1954,11 +1996,12 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_CONNECT_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -2003,8 +2046,9 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_PRESERVATION_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "repo-9",
@@ -2048,11 +2092,12 @@
     "presetFilters" : {
       "initiativeType" : [ "REPOSITORIES_PRESERVATION_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -2097,8 +2142,9 @@
     "presetFilters" : {
       "initiativeType" : [ "TRAINING_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "train-2",
     "label" : "Financial investments in skills/training for Open Science",
@@ -2141,8 +2187,9 @@
     "presetFilters" : {
       "investmentArea" : [ "TRAINING" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "train-3",
     "label" : "EU Countries with Financial Strategy on skills/training in Open Science",
@@ -2185,8 +2232,9 @@
     "presetFilters" : {
       "initiativeType" : [ "TRAINING_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "train-4",
     "label" : "EU Countries with Monitoring Initiatives on skills/training in Open Science",
@@ -2229,8 +2277,9 @@
     "presetFilters" : {
       "initiativeType" : [ "TRAINING_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "train-5",
     "label" : "National Policy on Skills/Training in Open Science",
@@ -2273,8 +2322,9 @@
     "presetFilters" : {
       "initiativeType" : [ "TRAINING_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "train-6",
@@ -2318,11 +2368,12 @@
     "presetFilters" : {
       "initiativeType" : [ "TRAINING_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -2365,8 +2416,9 @@
     "format" : "number",
     "indicatorCode" : "software.open_source_sets_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "sw-2",
     "label" : "EU Countries with Policy on Open Software",
@@ -2409,8 +2461,9 @@
     "presetFilters" : {
       "initiativeType" : [ "SOFTWARE_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "sw-3",
     "label" : "Financial investments in Open Software",
@@ -2453,8 +2506,9 @@
     "presetFilters" : {
       "investmentArea" : [ "SOFTWARE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "sw-4",
     "label" : "EU Countries with Financial Strategy on Open Software",
@@ -2497,8 +2551,9 @@
     "presetFilters" : {
       "initiativeType" : [ "SOFTWARE_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "sw-5",
     "label" : "EU Countries with Monitoring Initiatives on Open Software",
@@ -2541,8 +2596,9 @@
     "presetFilters" : {
       "initiativeType" : [ "SOFTWARE_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "sw-6",
     "label" : "National Policy on Open Source Software",
@@ -2585,8 +2641,9 @@
     "presetFilters" : {
       "initiativeType" : [ "SOFTWARE_POLICY" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : false,
     "missingValueLabel" : "N/A"
   }, {
     "id" : "sw-7",
@@ -2630,11 +2687,12 @@
     "presetFilters" : {
       "initiativeType" : [ "SOFTWARE_MONITORING_INITIATIVE" ]
     },
-    "allowedAllCountriesAggregations" : [ ],
     "allowedSeriesAggregations" : [ ],
+    "allowedAllCountriesAggregations" : [ ],
+    "wholeScopeAvailable" : true,
     "valueLabels" : {
-      "true" : "Has national monitoring",
-      "false" : "Does not have national monitoring"
+      "false" : "Does not have national monitoring",
+      "true" : "Has national monitoring"
     },
     "missingValueLabel" : "N/A"
   }, {
@@ -2706,8 +2764,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "ost-2",
     "label" : "Trends in Financial Strategy on EOSC and Open Science by Areas",
@@ -2777,8 +2836,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY", "FAIR_DATA_FINANCIAL_STRATEGY", "DATA_MANAGEMENT_FINANCIAL_STRATEGY", "OPEN_DATA_FINANCIAL_STRATEGY", "SOFTWARE_FINANCIAL_STRATEGY", "SERVICES_FINANCIAL_STRATEGY", "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY", "DATA_STEWARDSHIP_FINANCIAL_STRATEGY", "REPOSITORIES_PRESERVATION_FINANCIAL_STRATEGY", "TRAINING_FINANCIAL_STRATEGY", "ASSESSMENT_FINANCIAL_STRATEGY", "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "ost-3",
     "label" : "Trend of Open Access Publications",
@@ -2845,8 +2905,9 @@
     "format" : "number",
     "indicatorCode" : "publications.count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "ost-4",
     "label" : "Trend of Open Data",
@@ -2913,8 +2974,9 @@
     "format" : "number",
     "indicatorCode" : "datasets.count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "inv-1",
     "label" : "Total amount of investments in EOSC and Open Science",
@@ -2959,8 +3021,9 @@
     "format" : "currency",
     "indicatorCode" : "oa.financial_investment",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "inv-2",
     "label" : "Investments in EOSC and Open Science (by Open Science area)",
@@ -3031,8 +3094,9 @@
     "format" : "currency",
     "indicatorCode" : "oa.financial_investment",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "nm-1",
     "label" : "National Monitoring of Open Science by Areas",
@@ -3099,8 +3163,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_MONITORING_INITIATIVE", "FAIR_DATA_MONITORING_INITIATIVE", "DATA_MANAGEMENT_MONITORING_INITIATIVE", "OPEN_DATA_MONITORING_INITIATIVE", "SOFTWARE_MONITORING_INITIATIVE", "SERVICES_MONITORING_INITIATIVE", "REPOSITORIES_CONNECT_MONITORING_INITIATIVE", "DATA_STEWARDSHIP_MONITORING_INITIATIVE", "REPOSITORIES_PRESERVATION_MONITORING_INITIATIVE", "TRAINING_MONITORING_INITIATIVE", "ASSESSMENT_MONITORING_INITIATIVE", "CITIZEN_SCIENCE_MONITORING_INITIATIVE" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "nm-2",
     "label" : "National Monitoring (number of monitored areas per country)",
@@ -3148,8 +3213,9 @@
     "format" : "number",
     "indicatorCode" : "oa.monitored_areas_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "osp-1",
     "label" : "National Open Science Policies by Areas",
@@ -3219,8 +3285,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "osp-2",
     "label" : "Financial Strategy on EOSC and Open Science by Areas",
@@ -3290,8 +3357,9 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_FINANCIAL_STRATEGY", "FAIR_DATA_FINANCIAL_STRATEGY", "DATA_MANAGEMENT_FINANCIAL_STRATEGY", "OPEN_DATA_FINANCIAL_STRATEGY", "SOFTWARE_FINANCIAL_STRATEGY", "SERVICES_FINANCIAL_STRATEGY", "REPOSITORIES_CONNECT_FINANCIAL_STRATEGY", "DATA_STEWARDSHIP_FINANCIAL_STRATEGY", "REPOSITORIES_PRESERVATION_FINANCIAL_STRATEGY", "TRAINING_FINANCIAL_STRATEGY", "ASSESSMENT_FINANCIAL_STRATEGY", "CITIZEN_SCIENCE_FINANCIAL_STRATEGY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "osp-3",
     "label" : "National Policies (number of policy areas per country)",
@@ -3339,8 +3407,9 @@
     "format" : "number",
     "indicatorCode" : "oa.policy_areas_count",
     "presetFilters" : { },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   }, {
     "id" : "osp-5",
     "label" : "Coverage of Researchers by National Open Science Policies in Europe",
@@ -3410,7 +3479,8 @@
     "presetFilters" : {
       "initiativeType" : [ "OA_PUBLICATION_POLICY", "FAIR_DATA_POLICY", "DATA_MANAGEMENT_POLICY", "OPEN_DATA_POLICY", "SOFTWARE_POLICY", "SERVICES_POLICY", "REPOSITORIES_CONNECT_POLICY", "DATA_STEWARDSHIP_POLICY", "REPOSITORIES_PRESERVATION_POLICY", "TRAINING_POLICY", "ASSESSMENT_POLICY", "CITIZEN_SCIENCE_POLICY" ]
     },
+    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allowedAllCountriesAggregations" : [ ],
-    "allowedSeriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ]
+    "wholeScopeAvailable" : true
   } ]
 }

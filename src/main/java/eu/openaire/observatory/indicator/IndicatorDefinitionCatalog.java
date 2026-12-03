@@ -21,6 +21,7 @@ import eu.openaire.observatory.indicator.model.MissingPeriodHandling;
 import eu.openaire.observatory.indicator.model.NullHandling;
 import eu.openaire.observatory.indicator.model.RatioPolicy;
 import eu.openaire.observatory.indicator.model.RenderHint;
+import eu.openaire.observatory.indicator.model.ScopeRollup;
 import eu.openaire.observatory.indicator.model.TimePolicy;
 import eu.openaire.observatory.indicator.model.TemporalNature;
 import eu.openaire.observatory.indicator.model.UnitType;
@@ -263,7 +264,7 @@ public class IndicatorDefinitionCatalog {
                 filterOnlyBinding(GOLD_OA_DIMENSION),
                 filterOnlyBinding(GREEN_OA_DIMENSION)
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -301,7 +302,7 @@ public class IndicatorDefinitionCatalog {
                 new IndicatorDimensionBinding(CLASSIFICATION_DIMENSION, Set.of(DimensionUsage.GROUP), Set.of(), false),
                 countryBinding()
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -327,7 +328,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding().withGroupExclusiveWith(CLASSIFICATION_DIMENSION),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -353,7 +354,7 @@ public class IndicatorDefinitionCatalog {
                 countryBinding().withGroupExclusiveWith(CLASSIFICATION_DIMENSION),
                 filterableGroupableBinding(CLASSIFICATION_DIMENSION)
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.FLOW, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -383,7 +384,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.STOCK, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.STOCK, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -409,7 +410,7 @@ public class IndicatorDefinitionCatalog {
                 ),
                 countryBinding()
             ),
-            COMPARABLE_TIME_POLICY, TemporalNature.STOCK, HandlerKeys.OPENAIRE_STATS_TOOL
+            COMPARABLE_TIME_POLICY, TemporalNature.STOCK, HandlerKeys.OPENAIRE_STATS_TOOL, ScopeRollup.DEDUPLICATED_SCOPE
         );
     }
 
@@ -442,7 +443,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), filterableGroupableBinding(INVESTMENT_AREA_DIMENSION)),
-            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESPONDENT_SUM
         );
     }
 
@@ -475,7 +476,7 @@ public class IndicatorDefinitionCatalog {
             BOOLEAN_BY_COUNTRY_AGGREGATION_POLICY,
             null,
             Set.of(initiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESPONDENT_SHARE
         );
     }
 
@@ -518,7 +519,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(policyInitiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.NONE
         );
     }
 
@@ -544,7 +545,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding(), initiativeTypeGroupOnlyBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.NONE
         );
     }
 
@@ -568,7 +569,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding(), initiativeTypeGroupOnlyBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.NONE
         );
     }
 
@@ -596,7 +597,7 @@ public class IndicatorDefinitionCatalog {
             RESEARCHER_WEIGHTED_BY_COUNTRY_AGGREGATION_POLICY,
             null,
             Set.of(policyInitiativeTypeFilterGroupBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION), countryBinding()),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESEARCHER_WEIGHTED_SHARE
         );
     }
 
@@ -616,7 +617,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.STOCK, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESPONDENT_SUM
         );
     }
 
@@ -636,7 +637,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESPONDENT_SUM
         );
     }
 
@@ -662,7 +663,7 @@ public class IndicatorDefinitionCatalog {
             SUM_AGGREGATION_POLICY,
             null,
             Set.of(countryBinding(), filterOnlyBinding(SURVEY_YEAR_DIMENSION)),
-            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL
+            TIME_POLICY, TemporalNature.FLOW, HandlerKeys.SURVEY_STATS_TOOL, ScopeRollup.RESPONDENT_SUM
         );
     }
 
@@ -685,7 +686,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(requiredEqFilterBinding(SURVEY_ID_DIMENSION), countryFilterOnlyBinding()),
-            NON_TIME_SERIES_POLICY, TemporalNature.STOCK, HandlerKeys.LOCAL_REGISTRY
+            NON_TIME_SERIES_POLICY, TemporalNature.STOCK, HandlerKeys.LOCAL_REGISTRY, ScopeRollup.NONE
         );
     }
 
@@ -705,7 +706,7 @@ public class IndicatorDefinitionCatalog {
             NO_AGGREGATION_POLICY,
             null,
             Set.of(countryFilterOnlyBinding()),
-            NON_TIME_SERIES_POLICY, TemporalNature.STOCK, HandlerKeys.LOCAL_REGISTRY
+            NON_TIME_SERIES_POLICY, TemporalNature.STOCK, HandlerKeys.LOCAL_REGISTRY, ScopeRollup.NONE
         );
     }
 
@@ -792,13 +793,13 @@ public class IndicatorDefinitionCatalog {
             IndicatorValueType valueType, IndicatorSemanticType semanticType, UnitType unit, IndicatorFormat format, RenderHint renderHint,
             AggregationPolicy aggregationPolicy, RatioPolicy ratioPolicy,
             Set<IndicatorDimensionBinding> dimensionBindings, TimePolicy timePolicy, TemporalNature temporalNature,
-            String handlerKey) {
+            String handlerKey, ScopeRollup scopeRollup) {
         return new IndicatorDefinition(
             UUID.randomUUID(), code, label, description,
             valueType, semanticType, unit, format, renderHint,
             aggregationPolicy, ratioPolicy, dimensionBindings, timePolicy, temporalNature,
             new IndicatorExecutionBinding(handlerKey, code),
-            IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1
+            IndicatorAccessLevel.PUBLIC, IndicatorStatus.ACTIVE, 1, scopeRollup
         );
     }
 }

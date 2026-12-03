@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import eu.openaire.observatory.indicator.CatalogIndicatorDefinitionLookup;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
+import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
@@ -60,8 +62,7 @@ class IndicatorPresetSnapshotTest {
             List<Object> cells = new ArrayList<>();
             for (List<String> countries : COUNTRIES) {
                 for (Integer[] years : YEARS) {
-                    PresetScope scope = new PresetScope(countries, years[0], years[1],
-                        preset.allowedSeriesAggregations(), preset.allowedAllCountriesAggregations());
+                    PresetScope scope = new PresetScope(countries, years[0], years[1], preset.allowedSeriesAggregations());
                     cells.add(cell(preset, scope));
                 }
             }
@@ -77,13 +78,17 @@ class IndicatorPresetSnapshotTest {
         cell.put("yearTo", scope.yearTo());
         try {
             IndicatorQuery main = queries.toIndicatorQuery(preset, scope);
-            PresetScope computable = preset.computable(scope);
-            Set<String> folded = preset.viewFor(scope.countries(), scope.yearFrom(), scope.yearTo()).statisticsFolded();
+            PresetView view = preset.viewFor(scope.countries(), scope.yearFrom(), scope.yearTo());
+            IndicatorDefinition queried = DEFINITIONS.get(preset.indicatorCodeFor(scope.countries(), scope.yearFrom(), scope.yearTo()));
+            IndicatorQuery cellQuery = preset.toCellQuery(queried, scope.countryScope(), scope.yearFrom(), scope.yearTo());
+            Set<String> folded = view.statisticsFolded();
             cell.put("query", main);
-            cell.put("seriesAggregations", computable.seriesAggregations());
-            cell.put("allCountriesAggregations", computable.allCountriesAggregations());
+            cell.put("seriesAggregations", preset.computable(scope).seriesAggregations());
+            cell.put("allCountriesAggregations", view.allowedAllCountriesAggregations());
             cell.put("folded", folded.stream().sorted().toList());
-            cell.put("allCountriesQuery", PresetQueryService.allCountriesQuery(main, folded));
+            cell.put("allCountriesQuery", PresetStatisticsService.allCountriesQuery(cellQuery, folded));
+            cell.put("wholeScopeQuery", view.wholeScopeAvailable()
+                ? PresetStatisticsService.wholeScopeQuery(cellQuery, queried) : null);
         } catch (RuntimeException e) {
             cell.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
         }

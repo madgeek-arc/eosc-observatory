@@ -10,6 +10,8 @@ import eu.openaire.observatory.indicator.dimension.GreenOaDimensionMemberProvide
 import eu.openaire.observatory.indicator.dimension.InitiativeTypeDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.InvestmentAreaDimensionMemberProvider;
 import eu.openaire.observatory.indicator.dimension.OaLicenseStatusDimensionMemberProvider;
+import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
@@ -39,20 +41,20 @@ class IndicatorPresetCompilationTest {
     private static final IndicatorPresetCatalog PRESETS = new IndicatorPresetCatalog(DEFINITIONS);
     private static final ActorContext ALLOW_ALL = level -> true;
 
-    private static final PresetQueryService QUERIES = new PresetQueryService(
+    private static final IndicatorQueryValidator VALIDATOR = new IndicatorQueryValidator(
         new CatalogIndicatorDefinitionLookup(DEFINITIONS),
-        new IndicatorQueryValidator(
-            new CatalogIndicatorDefinitionLookup(DEFINITIONS),
-            new CatalogDimensionDefinitionLookup(DEFINITIONS),
-            new AllowAllIndicatorAuthorizationService(),
-            new DimensionMemberProviderRegistry(List.of(
-                new InitiativeTypeDimensionMemberProvider(),
-                new InvestmentAreaDimensionMemberProvider(),
-                new AccessStatusDimensionMemberProvider(),
-                new OaLicenseStatusDimensionMemberProvider(),
-                new GoldOaDimensionMemberProvider(),
-                new GreenOaDimensionMemberProvider()))),
-        null, null);
+        new CatalogDimensionDefinitionLookup(DEFINITIONS),
+        new AllowAllIndicatorAuthorizationService(),
+        new DimensionMemberProviderRegistry(List.of(
+            new InitiativeTypeDimensionMemberProvider(),
+            new InvestmentAreaDimensionMemberProvider(),
+            new AccessStatusDimensionMemberProvider(),
+            new OaLicenseStatusDimensionMemberProvider(),
+            new GoldOaDimensionMemberProvider(),
+            new GreenOaDimensionMemberProvider())));
+
+    private static final PresetQueryService QUERIES = new PresetQueryService(
+        new CatalogIndicatorDefinitionLookup(DEFINITIONS), VALIDATOR, null, null);
 
     private static final List<List<String>> COUNTRY_SCOPES = List.of(List.of(), List.of("GR"), List.of("GR", "FR"));
     private static final List<int[]> YEAR_SCOPES = List.of(new int[]{2023, 2023}, new int[]{2021, 2023});
@@ -77,8 +79,27 @@ class IndicatorPresetCompilationTest {
         IndicatorPreset preset = PRESETS.get(presetId);
 
         assertThatCode(() -> QUERIES.compile(preset, new PresetScope(countries, yearFrom, yearTo,
-                preset.allowedSeriesAggregations(), preset.allowedAllCountriesAggregations()), ALLOW_ALL))
+                preset.allowedSeriesAggregations()), ALLOW_ALL))
             .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest(name = "{0} countries={1} {2}-{3}")
+    @MethodSource("presetCells")
+    void compilesTheStatisticsQueriesOfEveryCell(String presetId, List<String> countries, int yearFrom, int yearTo) {
+        IndicatorPreset preset = PRESETS.get(presetId);
+        PresetView view = preset.viewFor(countries, yearFrom, yearTo);
+        IndicatorDefinition queried = DEFINITIONS.get(preset.indicatorCodeFor(countries, yearFrom, yearTo));
+        IndicatorQuery cell = preset.toCellQuery(queried, CountryScope.of(countries), yearFrom, yearTo);
+
+        if (!view.allowedAllCountriesAggregations().isEmpty()) {
+            assertThatCode(() -> VALIDATOR.compile(
+                PresetStatisticsService.allCountriesQuery(cell, view.statisticsFolded()), ALLOW_ALL))
+                .doesNotThrowAnyException();
+        }
+        if (view.wholeScopeAvailable()) {
+            assertThatCode(() -> VALIDATOR.compile(PresetStatisticsService.wholeScopeQuery(cell, queried), ALLOW_ALL))
+                .doesNotThrowAnyException();
+        }
     }
 
     @Test

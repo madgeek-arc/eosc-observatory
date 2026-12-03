@@ -24,10 +24,15 @@ import gr.uoa.di.madgik.catalogue.exception.ValidationException;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import eu.openaire.observatory.indicator.validation.IndicatorNotYetImplementedException;
 import io.sentry.Sentry;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.core.convert.ConversionFailedException;
+import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
@@ -54,6 +59,54 @@ public class ExceptionControllerAdvice extends GenericExceptionController {
     @ExceptionHandler(exception = HttpMessageNotReadableException.class, produces = MediaType.APPLICATION_JSON_VALUE)
     protected ResponseEntity<ServerError> handleUnreadableBody(HttpServletRequest req, HttpMessageNotReadableException ex) {
         return super.handleException(req, new ValidationException(unreadableBodyMessage(ex)));
+    }
+
+    /** Query parameters that can't be bound, such as an unknown enum value, are a client error: HTTP 400 naming them. */
+    @ExceptionHandler(exception = BindException.class, produces = MediaType.APPLICATION_JSON_VALUE)
+    protected ResponseEntity<ServerError> handleBindException(HttpServletRequest req, BindException ex) {
+        return super.handleException(req, new ValidationException(bindingMessage(ex)));
+    }
+
+    static String bindingMessage(BindException ex) {
+        if (ex.getFieldErrors().isEmpty()) {
+            return "Invalid request parameters";
+        }
+        return ex.getFieldErrors().stream()
+            .map(ExceptionControllerAdvice::fieldErrorMessage)
+            .collect(Collectors.joining("; "));
+    }
+
+    private static String fieldErrorMessage(FieldError error) {
+        Class<?> enumType = error.contains(TypeMismatchException.class)
+            ? enumTarget(error.unwrap(TypeMismatchException.class)) : null;
+        if (enumType != null) {
+            String allowed = Arrays.stream(enumType.getEnumConstants())
+                .map(Object::toString)
+                .collect(Collectors.joining(", ", "[", "]"));
+            return "Invalid value '%s' for %s: allowed values are %s"
+                .formatted(rejectedValue(error), error.getField(), allowed);
+        }
+        return "Invalid value '%s' for %s".formatted(rejectedValue(error), error.getField());
+    }
+
+    /** The enum a parameter, or each element of a list parameter, converts to; null when it is no enum. */
+    private static Class<?> enumTarget(TypeMismatchException mismatch) {
+        if (mismatch.getRequiredType() != null && mismatch.getRequiredType().isEnum()) {
+            return mismatch.getRequiredType();
+        }
+        if (mismatch.getCause() instanceof ConversionFailedException conversion) {
+            TypeDescriptor target = conversion.getTargetType();
+            TypeDescriptor element = target.isCollection() || target.isArray() ? target.getElementTypeDescriptor() : target;
+            if (element != null && element.getType().isEnum()) {
+                return element.getType();
+            }
+        }
+        return null;
+    }
+
+    private static String rejectedValue(FieldError error) {
+        Object value = error.getRejectedValue();
+        return value instanceof String[] values ? String.join(",", values) : String.valueOf(value);
     }
 
     static String unreadableBodyMessage(HttpMessageNotReadableException ex) {

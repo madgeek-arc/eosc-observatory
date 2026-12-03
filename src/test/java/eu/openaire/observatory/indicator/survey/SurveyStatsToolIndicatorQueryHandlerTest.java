@@ -183,6 +183,8 @@ class SurveyStatsToolIndicatorQueryHandlerTest {
         // calculatePercentage(count / result.length), not a fixed EU-membership population.
         assertThat(result.data()).hasSize(1);
         assertThat(result.data().get(0).value()).isEqualTo(2 * 100.0 / 3);
+        assertThat(result.data().get(0).dimensions()).doesNotContainKey(IndicatorCodes.COUNTRY_DIMENSION);
+        assertThat(result.execution().coveredScope().description()).isEqualTo("every country that answered the survey");
         assertThat(capturedRequests).hasSize(1);
     }
 

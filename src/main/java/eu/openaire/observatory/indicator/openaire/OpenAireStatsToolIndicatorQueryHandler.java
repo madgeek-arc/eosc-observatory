@@ -85,7 +85,7 @@ public class OpenAireStatsToolIndicatorQueryHandler implements IndicatorQueryHan
 
     @Override
     public IndicatorResult execute(IndicatorExecutionPlan plan) {
-        return routes.execute(plan);
+        return routes.execute(plan).withCoveredScope(scopeOf(plan).covered());
     }
 
     /**

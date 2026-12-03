@@ -9,4 +9,8 @@ public record IndicatorFilter(
     FilterOperator operator,
     List<Object> values
 ) {
+    /** A filter on {@code dimension} matching {@code values}: EQ for a single value, IN for several. */
+    public static IndicatorFilter of(String dimension, List<?> values) {
+        return new IndicatorFilter(dimension, values.size() == 1 ? FilterOperator.EQ : FilterOperator.IN, List.copyOf(values));
+    }
 }

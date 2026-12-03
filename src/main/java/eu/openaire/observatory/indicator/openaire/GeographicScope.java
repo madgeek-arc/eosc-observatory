@@ -1,5 +1,7 @@
 package eu.openaire.observatory.indicator.openaire;
 
+import eu.openaire.observatory.indicator.result.CoveredScope;
+
 import java.util.List;
 
 /**
@@ -24,6 +26,15 @@ public record GeographicScope(String continent, List<String> countryCodes) {
      */
     public List<String> knownCountries() {
         return continent == null ? countryCodes : List.of();
+    }
+
+    /** What this scope covers, e.g. "41 countries", "every country in Europe" or "3 countries in Europe". */
+    public CoveredScope covered() {
+        if (countryCodes.isEmpty()) {
+            return new CoveredScope("every country in " + continent, null);
+        }
+        String countries = countryCodes.size() == 1 ? "1 country" : countryCodes.size() + " countries";
+        return new CoveredScope(continent == null ? countries : countries + " in " + continent, countryCodes.size());
     }
 
     /** Europe, narrowed to {@code countryCodes} when any are given. */

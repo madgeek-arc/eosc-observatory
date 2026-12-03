@@ -8,5 +8,10 @@ package eu.openaire.observatory.indicator.preset.view;
  */
 public enum TimeScope {
     SINGLE_YEAR,
-    TIME_RANGE
+    TIME_RANGE;
+
+    /** {@link #SINGLE_YEAR} when {@code yearFrom} is null or equals {@code yearTo}, else {@link #TIME_RANGE}. */
+    public static TimeScope of(Integer yearFrom, Integer yearTo) {
+        return yearFrom == null || yearFrom.equals(yearTo) ? SINGLE_YEAR : TIME_RANGE;
+    }
 }

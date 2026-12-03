@@ -57,7 +57,10 @@ import java.util.Set;
  * values across every country, one value per period (see
  * {@link IndicatorDefinition#allCountriesAggregations}); resolved the same way.
  *
- * <p>The two aggregation lists say what this cell computes. They are not serialized: the wire carries
+ * <p>{@code wholeScopeAvailable} says whether this cell's indicator has a value over the whole geographic
+ * scope (see {@link eu.openaire.observatory.indicator.model.ScopeRollup}); resolved the same way.
+ *
+ * <p>The two aggregation lists and {@code wholeScopeAvailable} say what this cell computes. They are not serialized: the wire carries
  * their union per preset indicator instead (see
  * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#allowedSeriesAggregations()}).
  */
@@ -72,7 +75,8 @@ public record PresetView(
     @JsonIgnore Set<String> statisticsFolded,
     @JsonInclude(JsonInclude.Include.NON_NULL) IndicatorFormat format,
     @JsonIgnore List<SeriesAggregationType> allowedSeriesAggregations,
-    @JsonIgnore List<AggregationType> allowedAllCountriesAggregations
+    @JsonIgnore List<AggregationType> allowedAllCountriesAggregations,
+    @JsonIgnore boolean wholeScopeAvailable
 ) {
     /**
      * The series aggregations a preset indicator may offer: the averages over the years, the latest
@@ -96,7 +100,7 @@ public record PresetView(
     /** A view with its own render styles and selector that runs its preset's query. */
     public PresetView(CountryScope countryScope, TimeScope timeScope, List<RenderStyleOption> renderStyles,
                       ViewSelector selector, boolean fullWidth) {
-        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, false, Set.of(), null, List.of(), List.of());
+        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, false, Set.of(), null, List.of(), List.of(), false);
     }
 
     /** A single-style view with no selector, not full-width — the common case. */
@@ -112,31 +116,36 @@ public record PresetView(
     /** A copy with {@code fullWidth} set — used by the catalog to mark every view of a full-width preset. */
     public PresetView withFullWidth(boolean fullWidth) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            wholeScopeAvailable);
     }
 
     /** A copy carrying a different set of switchable render styles — the cell and selector stay the same. */
     public PresetView withRenderStyles(List<RenderStyleOption> renderStyles) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            wholeScopeAvailable);
     }
 
     /** A copy that runs {@code viewQuery} instead of its preset's query; the selector is dropped. */
     public PresetView withViewQuery(ViewQuery viewQuery) {
         return new PresetView(countryScope, timeScope, renderStyles, null, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            wholeScopeAvailable);
     }
 
     /** A copy whose data is also grouped by {@code classification} where its indicator binds it for grouping. */
     public PresetView withClassificationBreakdown() {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            true, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            true, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            wholeScopeAvailable);
     }
 
     /** A copy whose aggregations across all countries sum {@code dimensions} away per country. */
     public PresetView withStatisticsFolded(String... dimensions) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, Set.of(dimensions), format, allowedSeriesAggregations, allowedAllCountriesAggregations);
+            classificationBreakdown, Set.of(dimensions), format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            wholeScopeAvailable);
     }
 
     /** {@code groupBy} without {@link #statisticsFolded()}: the grouping the aggregations across all countries keep. */
@@ -149,7 +158,8 @@ public record PresetView(
      * {@code groupBy} and aggregated by that grouping's default aggregation: its result format, its
      * series aggregations (none for a single-year cell), its aggregations across all countries, and
      * each render style's display format. The aggregations across all countries are those of
-     * {@link #statisticsGroupBy}{@code (groupBy)}.
+     * {@link #statisticsGroupBy}{@code (groupBy)}; a whole-scope value exists when {@code queried} has a
+     * {@link eu.openaire.observatory.indicator.model.ScopeRollup}.
      */
     public PresetView resolvedAgainst(IndicatorDefinition queried, List<String> groupBy) {
         AggregationType aggregation = queried.defaultAggregation(groupBy);
@@ -161,7 +171,7 @@ public record PresetView(
             .toList();
         return new PresetView(countryScope, timeScope, resolvedStyles, selector, fullWidth, viewQuery,
             classificationBreakdown, statisticsFolded, queried.resultShape(aggregation).format(), seriesAggregations,
-            queried.allCountriesAggregations(statisticsGroupBy(groupBy)));
+            queried.allCountriesAggregations(statisticsGroupBy(groupBy)), queried.scopeRollup().available());
     }
 
     /** The default style — the first entry of {@link #renderStyles()}, drawn before the actor picks a switcher tab. */

@@ -1,5 +1,7 @@
 package eu.openaire.observatory.indicator.preset.view;
 
+import java.util.List;
+
 /**
  * Whether a {@link PresetView} applies when the actor
  * looks at every country ({@link #ALL_COUNTRIES}, an EU-wide aggregate) or at a hand-picked
@@ -8,5 +10,10 @@ package eu.openaire.observatory.indicator.preset.view;
  */
 public enum CountryScope {
     ALL_COUNTRIES,
-    SELECTED_COUNTRIES
+    SELECTED_COUNTRIES;
+
+    /** {@link #ALL_COUNTRIES} when {@code countries} is null or empty, else {@link #SELECTED_COUNTRIES}. */
+    public static CountryScope of(List<String> countries) {
+        return countries == null || countries.isEmpty() ? ALL_COUNTRIES : SELECTED_COUNTRIES;
+    }
 }

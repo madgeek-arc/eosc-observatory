@@ -34,7 +34,7 @@ class IndicatorPresetSerializationTest {
 
         assertThat(fieldNames(json)).containsExactlyInAnyOrder(
             "id", "label", "group", "views", "format", "indicatorCode", "presetFilters",
-            "allowedSeriesAggregations", "allowedAllCountriesAggregations");
+            "allowedSeriesAggregations", "allowedAllCountriesAggregations", "wholeScopeAvailable");
 
         assertThat(json.get("id").asText()).isEqualTo("oa-1");
         assertThat(json.get("group").asText()).isEqualTo("Open Access Publications");

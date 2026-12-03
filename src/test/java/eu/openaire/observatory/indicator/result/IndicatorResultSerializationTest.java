@@ -15,21 +15,21 @@ class IndicatorResultSerializationTest {
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
     @Test
-    void allCountriesIsOmittedUnlessSetAndCarriesItsMemberFields() {
+    void memberFieldsAndTheCoveredScopeAreOmittedUnlessSet() {
         var plain = new IndicatorResult(null, List.of(), List.of(new IndicatorDataPoint(Map.of("period", "2021"), 3)),
             new QueryExecutionMetadata(Instant.EPOCH, false));
-        var withAllCountries = plain.withAllCountries(List.of(
-            new IndicatorDataPoint(Map.of("period", "2021", "aggregation", "MAX"), 9L, null, null, null, 4, "FR")));
+        var covered = plain.withCoveredScope(new CoveredScope("41 countries", 41));
 
         JsonNode plainJson = mapper.valueToTree(plain);
-        JsonNode point = mapper.valueToTree(withAllCountries).get("allCountries").get(0);
+        JsonNode coveredJson = mapper.valueToTree(covered);
 
         assertThat(plainJson.has("allCountries")).isFalse();
+        assertThat(plainJson.get("execution").has("coveredScope")).isFalse();
         assertThat(plainJson.get("data").get(0).has("memberCount")).isFalse();
         assertThat(plainJson.get("data").get(0).has("extremeMember")).isFalse();
-        assertThat(point.get("memberCount").asInt()).isEqualTo(4);
-        assertThat(point.get("extremeMember").asText()).isEqualTo("FR");
-        assertThat(withAllCountries.withSummary(List.of()).allCountries()).hasSize(1);
+        assertThat(coveredJson.get("execution").get("coveredScope").get("description").asText()).isEqualTo("41 countries");
+        assertThat(coveredJson.get("execution").get("coveredScope").get("memberCount").asInt()).isEqualTo(41);
+        assertThat(covered.withSummary(List.of()).execution().coveredScope()).isEqualTo(new CoveredScope("41 countries", 41));
     }
 
     @Test

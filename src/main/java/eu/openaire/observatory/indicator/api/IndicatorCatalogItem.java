@@ -2,6 +2,7 @@ package eu.openaire.observatory.indicator.api;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.model.ScopeRollup;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.validation.DimensionDefinitionLookup;
 
@@ -30,7 +31,8 @@ public record IndicatorCatalogItem(
     boolean supportsTimeRange,
     List<SeriesAggregationType> allowedSeriesAggregations, // seriesAggregations a time-series query may request
     AggregationType defaultAggregation,
-    List<IndicatorAggregationCapability> aggregations
+    List<IndicatorAggregationCapability> aggregations,
+    ScopeRollup scopeRollup // how the value over a whole set of countries is obtained; NONE when there is none
 ) {
     public static IndicatorCatalogItem from(IndicatorDefinition definition, DimensionDefinitionLookup dimensionLookup) {
         List<IndicatorDimensionCapability> dimensions = definition.dimensionBindings().stream()
@@ -44,7 +46,7 @@ public record IndicatorCatalogItem(
         return new IndicatorCatalogItem(
             definition.code(), definition.label(), definition.resultShape(defaultAggregation).format().wireValue(), definition.renderHint().name(),
             dimensions, definition.timePolicy().supported(), definition.seriesAggregations(),
-            defaultAggregation, aggregations
+            defaultAggregation, aggregations, definition.scopeRollup()
         );
     }
 }

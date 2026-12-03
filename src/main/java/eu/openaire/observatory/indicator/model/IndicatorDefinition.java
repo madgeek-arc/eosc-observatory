@@ -29,13 +29,32 @@ public record IndicatorDefinition(
     IndicatorExecutionBinding executionBinding,
     IndicatorAccessLevel accessLevel,
     IndicatorStatus status,
-    int version
+    int version,
+    ScopeRollup scopeRollup // how the value over a whole set of countries is obtained
 ) {
     public IndicatorDefinition {
         dimensionBindings = Set.copyOf(dimensionBindings);
         if (temporalNature == null) {
             throw new IllegalArgumentException("IndicatorDefinition.temporalNature cannot be null (" + code + ")");
         }
+        scopeRollup = scopeRollup == null ? ScopeRollup.NONE : scopeRollup;
+    }
+
+    /** A definition with no value over a whole set of countries ({@link ScopeRollup#NONE}). */
+    public IndicatorDefinition(
+            UUID id, String code, String label, String description, IndicatorValueType valueType,
+            IndicatorSemanticType semanticType, UnitType unit, IndicatorFormat format, RenderHint renderHint,
+            AggregationPolicy aggregationPolicy, RatioPolicy ratioPolicy, Set<IndicatorDimensionBinding> dimensionBindings,
+            TimePolicy timePolicy, TemporalNature temporalNature, IndicatorExecutionBinding executionBinding,
+            IndicatorAccessLevel accessLevel, IndicatorStatus status, int version) {
+        this(id, code, label, description, valueType, semanticType, unit, format, renderHint, aggregationPolicy,
+            ratioPolicy, dimensionBindings, timePolicy, temporalNature, executionBinding, accessLevel, status, version,
+            ScopeRollup.NONE);
+    }
+
+    /** The aggregation a query over the whole scope runs: {@link ScopeRollup#aggregation()}, or the default for no grouping. */
+    public AggregationType scopeAggregation(List<String> groupBy) {
+        return scopeRollup.aggregation() != null ? scopeRollup.aggregation() : defaultAggregation(groupBy);
     }
 
     /**
@@ -120,6 +139,11 @@ public record IndicatorDefinition(
 
     private static boolean excludes(IndicatorDimensionBinding binding, String dimensionCode) {
         return binding.exclusiveWith().contains(dimensionCode) || binding.groupExclusiveWith().contains(dimensionCode);
+    }
+
+    /** Whether this indicator binds {@code dimensionCode} for {@code usage}. */
+    public boolean binds(String dimensionCode, DimensionUsage usage) {
+        return binding(dimensionCode).map(binding -> binding.usages().contains(usage)).orElse(false);
     }
 
     /** This indicator's binding to {@code dimensionCode}, if it binds that dimension. */

@@ -3,6 +3,7 @@ package eu.openaire.observatory.indicator.preset;
 import eu.openaire.observatory.indicator.CatalogIndicatorDefinitionLookup;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
 import eu.openaire.observatory.indicator.model.AggregationType;
+import eu.openaire.observatory.indicator.model.ScopeRollup;
 import eu.openaire.observatory.indicator.model.SeriesAggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.preset.view.CountryScope;
@@ -587,7 +588,7 @@ class IndicatorPresetCatalogTest {
     private IndicatorPreset presetWithViewQuery(ViewQuery viewQuery, ViewSelector selector) {
         PresetView view = new PresetView(
             CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR,
-            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, false, Set.of(), null, List.of(), List.of());
+            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, false, Set.of(), null, List.of(), List.of(), false);
         return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }
@@ -867,15 +868,41 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
+    void everyIndicatorDeclaresHowItsWholeScopeValueIsObtained() {
+        var definitions = new eu.openaire.observatory.indicator.IndicatorDefinitionCatalog();
+        Map<String, ScopeRollup> expected = Map.ofEntries(
+            Map.entry("publications.access_status_share", ScopeRollup.DEDUPLICATED_SCOPE),
+            Map.entry("publications.count", ScopeRollup.DEDUPLICATED_SCOPE),
+            Map.entry("oa.financial_investment", ScopeRollup.RESPONDENT_SUM),
+            Map.entry("oa.country_initiative_status", ScopeRollup.RESPONDENT_SHARE),
+            Map.entry("oa.researcher_policy_coverage", ScopeRollup.RESEARCHER_WEIGHTED_SHARE),
+            Map.entry("oa.monitored_areas_count", ScopeRollup.NONE),
+            Map.entry("oa.country_policy_status", ScopeRollup.NONE));
+        expected.forEach((code, rollup) -> assertThat(definitions.get(code).scopeRollup()).as(code).isEqualTo(rollup));
+    }
+
+    @Test
+    void theWholeScopeValueIsAvailablePerCellFromTheIndicatorTheCellQueries() {
+        IndicatorPreset policyAreas = catalog.get("nm-2");
+        // the all-countries single-year cell is the yes/no matrix per area; every other cell counts areas
+        assertThat(policyAreas.viewAt(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR).wholeScopeAvailable()).isTrue();
+        assertThat(policyAreas.viewAt(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR).wholeScopeAvailable()).isFalse();
+        assertThat(policyAreas.wholeScopeAvailable()).isTrue();
+
+        for (CountryScope countryScope : CountryScope.values()) {
+            assertThat(catalog.get("oa-1").viewAt(countryScope, TimeScope.TIME_RANGE).wholeScopeAvailable())
+                .as("oa-1 %s", countryScope).isTrue();
+        }
+        assertThat(catalog.get("oa-7").wholeScopeAvailable()).isFalse();
+    }
+
+    @Test
     void computableKeepsOnlyWhatTheMatchedViewComputes() {
-        PresetScope selectedRange = new PresetScope(List.of("GR"), 2021, 2023,
-            List.of(SeriesAggregationType.AVG), List.of(AggregationType.AVG));
+        PresetScope selectedRange = new PresetScope(List.of("GR"), 2021, 2023, List.of(SeriesAggregationType.AVG));
 
         assertThat(catalog.get("oa-2").computable(selectedRange).seriesAggregations()).isEmpty();
         assertThat(catalog.get("oa-1").computable(selectedRange).seriesAggregations())
             .containsExactly(SeriesAggregationType.AVG);
-        assertThat(catalog.get("oa-1").computable(selectedRange).allCountriesAggregations())
-            .containsExactly(AggregationType.AVG);
         assertThat(catalog.get("oa-1").computable(PresetScope.of(List.of(), 2023, 2023)
                 .withSeriesAggregations(List.of(SeriesAggregationType.AVG))).seriesAggregations())
             .isEmpty();

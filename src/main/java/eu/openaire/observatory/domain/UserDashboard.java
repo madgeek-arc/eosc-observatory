@@ -14,7 +14,8 @@ public class UserDashboard implements Identifiable<String> {
     private Integer yearFrom; // required only if at least one item's indicator supports a time series
     private Integer yearTo; // required whenever items is non-empty
     private List<SeriesAggregationType> seriesAggregations; // nullable/empty = none requested; each item computes the ones its matched view computes and skips the rest
-    private List<AggregationType> allCountriesAggregations; // nullable/empty = none requested; each item computes the ones its matched view computes and skips the rest
+    private List<AggregationType> allCountriesAggregations; // display preference for the statistics requests; nullable/empty = none; each item asks for the ones its preset offers
+    private Boolean wholeScope; // display preference: whether items show the value over the whole scope; null = off
     private Metadata metadata;
 
     public UserDashboard() {
@@ -76,6 +77,14 @@ public class UserDashboard implements Identifiable<String> {
 
     public void setAllCountriesAggregations(List<AggregationType> allCountriesAggregations) {
         this.allCountriesAggregations = allCountriesAggregations;
+    }
+
+    public Boolean getWholeScope() {
+        return wholeScope;
+    }
+
+    public void setWholeScope(Boolean wholeScope) {
+        this.wholeScope = wholeScope;
     }
 
     public Metadata getMetadata() {

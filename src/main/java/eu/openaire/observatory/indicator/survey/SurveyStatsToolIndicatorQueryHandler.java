@@ -6,6 +6,7 @@ import eu.openaire.observatory.indicator.handler.IndicatorQueryHandler;
 import eu.openaire.observatory.indicator.handler.ProviderIndicatorRoutes;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.plan.IndicatorExecutionPlan;
+import eu.openaire.observatory.indicator.result.CoveredScope;
 import eu.openaire.observatory.indicator.result.IndicatorResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,9 @@ import java.util.Set;
  */
 @Service
 public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandler {
+
+    /** A survey query covers the countries that answered it, whichever they are. */
+    private static final CoveredScope RESPONDENTS = new CoveredScope("every country that answered the survey", null);
 
     public static final String HANDLER_KEY = HandlerKeys.SURVEY_STATS_TOOL;
 
@@ -75,6 +79,6 @@ public class SurveyStatsToolIndicatorQueryHandler implements IndicatorQueryHandl
 
     @Override
     public IndicatorResult execute(IndicatorExecutionPlan plan) {
-        return routes.execute(plan);
+        return routes.execute(plan).withCoveredScope(RESPONDENTS);
     }
 }

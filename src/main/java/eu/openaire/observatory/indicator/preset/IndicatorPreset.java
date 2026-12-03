@@ -43,8 +43,9 @@ import java.util.function.Function;
  * {@link ViewQuery}.
  *
  * <p>The wire carries the aggregations once per preset indicator, as the union over its views
- * ({@link #allowedSeriesAggregations()}, {@link #allowedAllCountriesAggregations()}): what a query may
- * request. A requested aggregation the matched view can't compute is skipped (see {@link #computable}).
+ * ({@link #allowedSeriesAggregations()}, {@link #allowedAllCountriesAggregations()},
+ * {@link #wholeScopeAvailable()}): what a query or a statistics request may ask for. A requested
+ * aggregation the matched view can't compute is skipped (see {@link #computable}).
  *
  * <p>{@code labels} ({@link PresetValueLabels}) lets a preset name the display strings its query
  * results carry — a raw per-country status value like {@code "YES"} maps to
@@ -89,17 +90,20 @@ public record IndicatorPreset(
             .toList();
     }
 
+    /** Whether some view has a value over the whole geographic scope: whether a statistics request may ask for it. */
+    @JsonProperty("wholeScopeAvailable")
+    public boolean wholeScopeAvailable() {
+        return views.stream().anyMatch(PresetView::wholeScopeAvailable);
+    }
+
     /**
-     * {@code scope} keeping only the aggregations the view it selects computes, in requested order;
-     * none when no view matches.
+     * {@code scope} keeping only the series aggregations the view it selects computes, in requested
+     * order; none when no view matches.
      */
     public PresetScope computable(PresetScope scope) {
         PresetView view = viewFor(scope.countries(), scope.yearFrom(), scope.yearTo());
         List<SeriesAggregationType> series = view == null ? List.of() : view.allowedSeriesAggregations();
-        List<AggregationType> allCountries = view == null ? List.of() : view.allowedAllCountriesAggregations();
-        return scope
-            .withSeriesAggregations(scope.seriesAggregations().stream().filter(series::contains).toList())
-            .withAllCountriesAggregations(scope.allCountriesAggregations().stream().filter(allCountries::contains).toList());
+        return scope.withSeriesAggregations(scope.seriesAggregations().stream().filter(series::contains).toList());
     }
 
     /** Raw data-point value -&gt; display label; empty when the raw values are already display-ready. */
@@ -247,10 +251,7 @@ public record IndicatorPreset(
     private IndicatorQuery toIndicatorQuery(
             IndicatorQuery request, String code, Map<String, List<String>> pinnedFilters) {
         List<IndicatorFilter> merged = new ArrayList<>();
-        pinnedFilters.forEach((dimensionCode, values) -> {
-            FilterOperator operator = values.size() == 1 ? FilterOperator.EQ : FilterOperator.IN;
-            merged.add(new IndicatorFilter(dimensionCode, operator, List.copyOf(values)));
-        });
+        pinnedFilters.forEach((dimensionCode, values) -> merged.add(IndicatorFilter.of(dimensionCode, values)));
         for (IndicatorFilter filter : request.filters()) {
             if (pinnedFilters.containsKey(filter.dimension())) {
                 throw new PresetFilterConflictException(id, filter.dimension());
@@ -286,10 +287,24 @@ public record IndicatorPreset(
     public IndicatorQuery toIndicatorQuery(
             IndicatorDefinition indicator, List<String> countries, Integer yearFrom, Integer yearTo,
             List<SeriesAggregationType> seriesAggregations) {
+        return toIndicatorQuery(indicator, CountryScope.of(countries), countries, yearFrom, yearTo, seriesAggregations);
+    }
+
+    /**
+     * The query of the {@code (countryScope, timeScope of yearFrom..yearTo)} cell with no country filter:
+     * the same grouping and pinned filters as {@link #toIndicatorQuery(IndicatorDefinition, List, Integer,
+     * Integer, List)} builds for any selection falling into that cell, over every country.
+     */
+    public IndicatorQuery toCellQuery(IndicatorDefinition indicator, CountryScope countryScope, Integer yearFrom, Integer yearTo) {
+        return toIndicatorQuery(indicator, countryScope, List.of(), yearFrom, yearTo, List.of());
+    }
+
+    private IndicatorQuery toIndicatorQuery(
+            IndicatorDefinition indicator, CountryScope countryScope, List<String> countries, Integer yearFrom,
+            Integer yearTo, List<SeriesAggregationType> seriesAggregations) {
         List<IndicatorFilter> filters = new ArrayList<>();
         if (countries != null && !countries.isEmpty()) {
-            filters.add(new IndicatorFilter(IndicatorCodes.COUNTRY_DIMENSION,
-                countries.size() == 1 ? FilterOperator.EQ : FilterOperator.IN, List.copyOf(countries)));
+            filters.add(IndicatorFilter.of(IndicatorCodes.COUNTRY_DIMENSION, countries));
         }
         TimeSeriesRequest timeSeries = null;
         if (indicator.timePolicy().supported()) {
@@ -298,7 +313,7 @@ public record IndicatorPreset(
             filters.add(new IndicatorFilter(IndicatorCodes.SURVEY_YEAR_DIMENSION, FilterOperator.EQ, List.of(yearTo)));
         }
         List<SeriesAggregationType> resolvedSeriesAggregations = seriesAggregations == null ? List.of() : seriesAggregations;
-        PresetView matched = viewFor(countries, yearFrom, yearTo);
+        PresetView matched = viewAt(countryScope, TimeScope.of(yearFrom, yearTo));
         if (matched != null && matched.viewQuery() != null) {
             ViewQuery viewQuery = matched.viewQuery();
             return toIndicatorQuery(new IndicatorQuery(
@@ -306,7 +321,7 @@ public record IndicatorPreset(
                 List.of(), null, resolvedSeriesAggregations), viewQuery.indicatorCode(), viewQuery.presetFilters());
         }
         return toIndicatorQuery(new IndicatorQuery(
-            indicatorCode, null, filters, groupByFor(indicator, matched, countryScopeOf(countries)), timeSeries, null,
+            indicatorCode, null, filters, groupByFor(indicator, matched, countryScope), timeSeries, null,
             List.of(), null, resolvedSeriesAggregations));
     }
 
@@ -315,13 +330,11 @@ public record IndicatorPreset(
      * {@code null} if the preset has none.
      */
     public PresetView viewFor(List<String> countries, Integer yearFrom, Integer yearTo) {
-        TimeScope timeScope = (yearFrom == null || yearFrom.equals(yearTo))
-            ? TimeScope.SINGLE_YEAR : TimeScope.TIME_RANGE;
-        return viewAt(countryScopeOf(countries), timeScope);
+        return viewAt(CountryScope.of(countries), TimeScope.of(yearFrom, yearTo));
     }
 
     /** The first view matching the {@code (countryScope, timeScope)} cell, or {@code null}. */
-    private PresetView viewAt(CountryScope countryScope, TimeScope timeScope) {
+    public PresetView viewAt(CountryScope countryScope, TimeScope timeScope) {
         return views.stream()
             .filter(view -> (view.countryScope() == null || view.countryScope() == countryScope)
                 && (view.timeScope() == null || view.timeScope() == timeScope))
@@ -331,12 +344,13 @@ public record IndicatorPreset(
 
     /** The indicator the matched cell queries: its {@link ViewQuery}'s if it has one, else the preset's. */
     public String indicatorCodeFor(List<String> countries, Integer yearFrom, Integer yearTo) {
-        PresetView matched = viewFor(countries, yearFrom, yearTo);
-        return matched != null && matched.viewQuery() != null ? matched.viewQuery().indicatorCode() : indicatorCode;
+        return indicatorCodeAt(CountryScope.of(countries), TimeScope.of(yearFrom, yearTo));
     }
 
-    private static CountryScope countryScopeOf(List<String> countries) {
-        return countries == null || countries.isEmpty() ? CountryScope.ALL_COUNTRIES : CountryScope.SELECTED_COUNTRIES;
+    /** The indicator the {@code (countryScope, timeScope)} cell queries: its {@link ViewQuery}'s if it has one, else the preset's. */
+    public String indicatorCodeAt(CountryScope countryScope, TimeScope timeScope) {
+        PresetView matched = viewAt(countryScope, timeScope);
+        return matched != null && matched.viewQuery() != null ? matched.viewQuery().indicatorCode() : indicatorCode;
     }
 
     private static List<String> groupByFor(IndicatorDefinition indicator, PresetView matched, CountryScope countryScope) {
@@ -347,7 +361,7 @@ public record IndicatorPreset(
             List<String> groupBy = new ArrayList<>();
             groupBy.add(matched.selector().dimension());
             if (matched.classificationBreakdown()
-                    && bindsForGrouping(indicator, IndicatorCodes.CLASSIFICATION_DIMENSION)) {
+                    && indicator.binds(IndicatorCodes.CLASSIFICATION_DIMENSION, DimensionUsage.GROUP)) {
                 groupBy.add(IndicatorCodes.CLASSIFICATION_DIMENSION);
             }
             if (countryScope == CountryScope.SELECTED_COUNTRIES) {
@@ -357,11 +371,5 @@ public record IndicatorPreset(
         }
         return matched.renderStyle().perCountryBreakdown()
             ? List.of(IndicatorCodes.COUNTRY_DIMENSION) : List.of();
-    }
-
-    private static boolean bindsForGrouping(IndicatorDefinition indicator, String dimensionCode) {
-        return indicator.dimensionBindings().stream()
-            .anyMatch(binding -> binding.dimensionCode().equals(dimensionCode)
-                && binding.usages().contains(DimensionUsage.GROUP));
     }
 }

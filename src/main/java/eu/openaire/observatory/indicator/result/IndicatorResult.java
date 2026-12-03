@@ -1,7 +1,5 @@
 package eu.openaire.observatory.indicator.result;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,10 +15,7 @@ public record IndicatorResult(
     // replaces `data`.
     List<IndicatorDataPoint> summary,
     // Dimension members left out of `data` for a period, e.g. because their survey question was paused.
-    List<IndicatorExclusion> exclusions,
-    // Values collapsed across every country, one per period and remaining group (e.g. the AVG of the
-    // countries' values in 2023) — see AllCountriesAggregationCalculator. Null unless requested.
-    @JsonInclude(JsonInclude.Include.NON_NULL) List<IndicatorDataPoint> allCountries
+    List<IndicatorExclusion> exclusions
 ) {
     /** The dimension key a time-series data point carries its period (the year, as a string) under. */
     public static final String PERIOD_DIMENSION = "period";
@@ -31,39 +26,34 @@ public record IndicatorResult(
     }
 
     public IndicatorResult(IndicatorMetadata metadata, List<String> dimensions, List<IndicatorDataPoint> data,
-                            QueryExecutionMetadata execution, List<IndicatorDataPoint> summary,
-                            List<IndicatorExclusion> exclusions) {
-        this(metadata, dimensions, data, execution, summary, exclusions, null);
-    }
-
-    public IndicatorResult(IndicatorMetadata metadata, List<String> dimensions, List<IndicatorDataPoint> data,
                             QueryExecutionMetadata execution, List<IndicatorDataPoint> summary) {
-        this(metadata, dimensions, data, execution, summary, List.of(), null);
+        this(metadata, dimensions, data, execution, summary, List.of());
     }
 
     public IndicatorResult(IndicatorMetadata metadata, List<String> dimensions, List<IndicatorDataPoint> data,
                             QueryExecutionMetadata execution) {
-        this(metadata, dimensions, data, execution, List.of(), List.of(), null);
+        this(metadata, dimensions, data, execution, List.of(), List.of());
     }
 
     public IndicatorResult withData(List<IndicatorDataPoint> data) {
-        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions, allCountries);
+        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions);
     }
 
     public IndicatorResult withDimensionsAndData(List<String> dimensions, List<IndicatorDataPoint> data) {
-        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions, allCountries);
+        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions);
     }
 
     public IndicatorResult withSummary(List<IndicatorDataPoint> summary) {
-        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions, allCountries);
+        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions);
     }
 
     public IndicatorResult withDataAndSummary(List<IndicatorDataPoint> data, List<IndicatorDataPoint> summary) {
-        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions, allCountries);
+        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions);
     }
 
-    public IndicatorResult withAllCountries(List<IndicatorDataPoint> allCountries) {
-        return new IndicatorResult(metadata, dimensions, data, execution, summary, exclusions, allCountries);
+    /** A copy whose execution metadata reports {@code coveredScope}. */
+    public IndicatorResult withCoveredScope(CoveredScope coveredScope) {
+        return new IndicatorResult(metadata, dimensions, data, execution.withCoveredScope(coveredScope), summary, exclusions);
     }
 
     /** A point's dimensions without {@link #PERIOD_DIMENSION}: the series it belongs to. */

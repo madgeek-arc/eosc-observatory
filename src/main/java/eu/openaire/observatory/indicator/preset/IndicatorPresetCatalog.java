@@ -435,9 +435,7 @@ public class IndicatorPresetCatalog {
 
     private static void requireBinding(
             IndicatorPreset preset, String cell, IndicatorDefinition definition, String dimension, DimensionUsage usage) {
-        boolean bound = definition.dimensionBindings().stream()
-            .anyMatch(binding -> binding.dimensionCode().equals(dimension) && binding.usages().contains(usage));
-        if (!bound) {
+        if (!definition.binds(dimension, usage)) {
             throw new IllegalStateException(
                 "Preset indicator '" + preset.id() + "' view " + cell + " uses dimension '" + dimension
                     + "' which " + definition.code() + " does not bind for " + usage);
@@ -448,10 +446,7 @@ public class IndicatorPresetCatalog {
         if (selector == null) {
             return;
         }
-        boolean groupable = definition.dimensionBindings().stream()
-            .anyMatch(binding -> binding.dimensionCode().equals(selector.dimension())
-                && binding.usages().contains(DimensionUsage.GROUP));
-        if (!groupable) {
+        if (!definition.binds(selector.dimension(), DimensionUsage.GROUP)) {
             throw new IllegalStateException(
                 "Preset indicator '" + preset.id() + "' has a view selector on dimension '"
                     + selector.dimension() + "' which " + preset.indicatorCode()
