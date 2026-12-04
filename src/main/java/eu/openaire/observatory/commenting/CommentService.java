@@ -117,5 +117,12 @@ public interface CommentService {
      */
     void deleteMessage(UUID messageId);
 
-
+    /**
+     * Checks whether a comment thread belongs to the specified target.
+     *
+     * @param threadId the comment thread id
+     * @param targetId the comment target id
+     * @return true if the thread exists and belongs to the target
+     */
+    boolean isOnTarget(UUID threadId, String targetId);
 }
