@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ExceptionControllerAdvice extends GenericExceptionController {
@@ -39,6 +42,19 @@ public class ExceptionControllerAdvice extends GenericExceptionController {
     @ExceptionHandler(exception = MissingServletRequestParameterException.class, produces = MediaType.APPLICATION_JSON_VALUE)
     protected ResponseEntity<ServerError> handleMissingParameter(HttpServletRequest req, MissingServletRequestParameterException ex) {
         String message = ex.getParameterName() + " is missing";
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ServerError(HttpStatus.BAD_REQUEST, req, message));
+    }
+
+    /**
+     * Answers 400 listing the violated constraints when a request parameter fails validation.
+     * Not forwarded to Sentry, since it is a client error.
+     */
+    @ExceptionHandler(exception = HandlerMethodValidationException.class, produces = MediaType.APPLICATION_JSON_VALUE)
+    protected ResponseEntity<ServerError> handleParameterValidation(HttpServletRequest req, HandlerMethodValidationException ex) {
+        String message = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
+                .collect(Collectors.joining(", "));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ServerError(HttpStatus.BAD_REQUEST, req, message));
     }
 
