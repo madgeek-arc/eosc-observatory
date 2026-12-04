@@ -48,6 +48,7 @@ public class DocumentAnalyzerController {
     }
 
     @GetMapping("survey-answers/{id}/extract-urls")
+    @PreAuthorize("hasAuthority('ADMIN')")
     public List<UrlReferences> extractUrlsFromAnswer(@PathVariable String id) {
         return registryService.extractUrlsFromSurveyAnswer(id);
     }
