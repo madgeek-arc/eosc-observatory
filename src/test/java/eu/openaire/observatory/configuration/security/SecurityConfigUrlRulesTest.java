@@ -86,7 +86,8 @@ class SecurityConfigUrlRulesTest {
     static class PathsController {
 
         @RequestMapping({"/version", "/version/**", "/schemaService/**", "/resourcesync/**",
-                "/request/default", "/ui/vocabularies/map", "/stakeholders"})
+                "/request/default", "/ui/vocabularies/map", "/stakeholders",
+                "/websocket/info", "/websocket/123/abc/websocket"})
         String ok() {
             return "ok";
         }
@@ -117,6 +118,14 @@ class SecurityConfigUrlRulesTest {
         mvc.perform(post("/request/default").with(csrf())).andExpect(status().is3xxRedirection());
         mvc.perform(post("/request/default").with(csrf()).with(user("user@example.org")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void sockJsTransportPathsRequireLogin() throws Exception {
+        for (String path : Set.of("/websocket/info", "/websocket/123/abc/websocket")) {
+            mvc.perform(get(path)).andExpect(status().is3xxRedirection());
+            mvc.perform(get(path).with(user("user@example.org"))).andExpect(status().isOk());
+        }
     }
 
     @Test

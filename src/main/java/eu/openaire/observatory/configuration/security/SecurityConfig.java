@@ -17,6 +17,8 @@
 package eu.openaire.observatory.configuration.security;
 
 import eu.openaire.observatory.configuration.ApplicationProperties;
+import eu.openaire.observatory.domain.User;
+import eu.openaire.observatory.service.SecurityService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -26,14 +28,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.socket.EnableWebSocketSecurity;
+import org.springframework.security.messaging.access.intercept.MessageAuthorizationContext;
 import org.springframework.security.messaging.access.intercept.MessageMatcherDelegatingAuthorizationManager;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
@@ -94,7 +101,7 @@ public class SecurityConfig {
                                 "/version/**",
                                 "/schemaService/**",
                                 "/resourcesync/**").hasAuthority("ADMIN")
-                        .requestMatchers("/websocket", "/request/**").authenticated()
+                        .requestMatchers("/websocket", "/websocket/**", "/request/**").authenticated()
                         .anyRequest().permitAll()
                 )
                 .oauth2Login(oauth2login -> oauth2login
@@ -153,12 +160,50 @@ public class SecurityConfig {
         return oidcLogoutSuccessHandler;
     }
 
+    /**
+     * Authorizes STOMP frames. Every frame needs an authenticated session, a subscription to a user's inbox topics
+     * is limited to that user, a subscription to a survey answer's topics needs read access to the answer, and any
+     * other destination is denied. Frames sent to {@code /app/**} are authorized per resource by their handlers.
+     */
     @Bean
-    AuthorizationManager<Message<?>> messageAuthorizationManager(MessageMatcherDelegatingAuthorizationManager.Builder messages) {
+    AuthorizationManager<Message<?>> messageAuthorizationManager(MessageMatcherDelegatingAuthorizationManager.Builder messages,
+                                                                 @Lazy SecurityService securityService) {
         messages
-                .simpTypeMatchers(SimpMessageType.DISCONNECT).permitAll()
-                .anyMessage().permitAll();
+                // These frames carry no destination, so they must be matched before nullDestMatcher.
+                .simpTypeMatchers(SimpMessageType.DISCONNECT, SimpMessageType.UNSUBSCRIBE, SimpMessageType.HEARTBEAT).permitAll()
+                .nullDestMatcher().authenticated()
+                .simpSubscribeDestMatchers("/topic/messages/inbox/**/{email}").access(ownInbox())
+                .simpSubscribeDestMatchers(
+                        "/topic/edit/{type}/{id}",
+                        "/topic/active-users/{type}/{id}",
+                        "/topic/comments/survey_answer/{id}",
+                        "/topic/comments/survey_answer/{id}/**").access(canReadSurveyAnswer(securityService))
+                .simpDestMatchers("/app/**").authenticated()
+                .anyMessage().denyAll();
         return messages.build();
+    }
+
+    private static AuthorizationManager<MessageAuthorizationContext<?>> ownInbox() {
+        return (authentication, context) -> {
+            Authentication auth = authentication.get();
+            if (!isLoggedIn(auth)) {
+                return new AuthorizationDecision(false);
+            }
+            String email = context.getVariables().get("email");
+            return new AuthorizationDecision(email != null && User.getId(auth).equalsIgnoreCase(email));
+        };
+    }
+
+    private static AuthorizationManager<MessageAuthorizationContext<?>> canReadSurveyAnswer(SecurityService securityService) {
+        return (authentication, context) -> {
+            Authentication auth = authentication.get();
+            String id = context.getVariables().get("id");
+            return new AuthorizationDecision(isLoggedIn(auth) && id != null && securityService.canRead(auth, id));
+        };
+    }
+
+    private static boolean isLoggedIn(Authentication auth) {
+        return auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
     }
 
     @Bean
