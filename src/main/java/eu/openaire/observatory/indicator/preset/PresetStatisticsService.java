@@ -10,6 +10,7 @@ import eu.openaire.observatory.indicator.preset.statistics.PresetStatistics;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsBlock;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsKind;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsNotes;
+import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.preset.view.PresetView;
 import eu.openaire.observatory.indicator.query.IndicatorFilter;
 import eu.openaire.observatory.indicator.query.IndicatorQuery;
@@ -40,17 +41,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
- * Computes the statistics of a preset indicator's cell ({@link PresetStatisticsScope}), whatever countries
- * are selected:
+ * Computes the statistics of a preset indicator over a year range ({@link PresetStatisticsScope}), whatever
+ * countries are selected. Each kind comes from the cell of that range it describes:
  * <ul>
- *   <li>{@link StatisticsKind#ACROSS_COUNTRIES}: AVG/MEDIAN/MIN/MAX over the per-country values of {@link #allCountriesQuery},
- *       after summing away the dimensions the cell folds ({@link PresetView#statisticsFolded()});
- *   <li>{@link StatisticsKind#WHOLE_SCOPE}: the cell's query over the whole geographic scope ({@link #wholeScopeQuery}), run
- *       with the aggregation of the queried indicator's
- *       {@link eu.openaire.observatory.indicator.model.ScopeRollup}.
+ *   <li>{@link StatisticsKind#ACROSS_COUNTRIES}: AVG/MEDIAN/MIN/MAX over the per-country values of
+ *       {@link #allCountriesQuery} of the selected-countries cell ({@link IndicatorPreset#acrossCountriesView}),
+ *       after summing away the dimensions that cell folds ({@link PresetView#statisticsFolded()});
+ *   <li>{@link StatisticsKind#WHOLE_SCOPE}: the all-countries cell's query ({@link IndicatorPreset#wholeScopeView})
+ *       over the whole geographic scope ({@link #wholeScopeQuery}), run with the aggregation of the queried
+ *       indicator's {@link eu.openaire.observatory.indicator.model.ScopeRollup}.
  * </ul>
- * What the request asks for and no view computes is rejected; what only the selected cell can't compute
- * is left out.
+ * What the request asks for and no cell computes is rejected; what only the cell of the requested range
+ * can't compute is left out.
  *
  * <p>The whole-scope query runs on the calling thread. The per-country query runs concurrently on its own
  * virtual thread, once one of at most {@code parallelism} slots shared by every request is free; a request
@@ -143,37 +145,57 @@ public class PresetStatisticsService {
     private PresetStatistics compute(IndicatorPreset preset, PresetStatisticsScope scope, ActorContext actor,
                                      boolean concurrent) {
         PresetScopeValidation.validateStatistics(preset, scope);
-        PresetView view = preset.viewAt(scope.countryScope(), scope.timeScope());
-        if (view == null) {
-            return PresetStatistics.none();
-        }
-        IndicatorDefinition queried = definitions.getRequired(preset.indicatorCodeAt(scope.countryScope(), scope.timeScope()));
-        PresetScopeValidation.validateYears(queried.timePolicy().supported(), scope.years());
-        List<AggregationType> aggregations = scope.aggregations().stream()
-            .filter(view.allowedAllCountriesAggregations()::contains)
+        Cell across = scope.aggregations().isEmpty() ? null
+            : cell(preset, preset.acrossCountriesView(scope.timeScope()), CountryScope.SELECTED_COUNTRIES, scope);
+        Cell whole = !scope.wholeScope() ? null
+            : cell(preset, preset.wholeScopeView(scope.timeScope()), CountryScope.ALL_COUNTRIES, scope);
+        List<AggregationType> aggregations = across == null ? List.of() : scope.aggregations().stream()
+            .filter(across.view().allowedAllCountriesAggregations()::contains)
             .toList();
-        boolean wholeScope = scope.wholeScope() && view.wholeScopeAvailable();
+        boolean wholeScope = whole != null && hasWholeScope(whole.view());
         if (aggregations.isEmpty() && !wholeScope) {
             return PresetStatistics.none();
         }
 
-        IndicatorQuery cell = preset.toCellQuery(queried, scope.countryScope(), scope.yearFrom(), scope.yearTo());
-        Set<String> folded = view.statisticsFolded();
-        IndicatorQuery byCountryQuery = allCountriesQuery(cell, folded);
+        Set<String> folded = aggregations.isEmpty() ? Set.of() : across.view().statisticsFolded();
+        IndicatorQuery byCountryQuery = aggregations.isEmpty() ? null : allCountriesQuery(across.query(), folded);
         AtomicBoolean abandoned = new AtomicBoolean();
-        CompletableFuture<IndicatorResult> byCountryPending = aggregations.isEmpty() ? null
+        CompletableFuture<IndicatorResult> byCountryPending = byCountryQuery == null ? null
             : start(() -> timed(allCountriesTimer, () -> queryService.execute(byCountryQuery, actor)), concurrent, abandoned);
         try {
-            StatisticsBlock whole = wholeScope
-                ? timed(wholeScopeTimer, () -> wholeScopeBlock(preset, queried, cell, actor))
+            StatisticsBlock wholeBlock = wholeScope
+                ? timed(wholeScopeTimer, () -> wholeScopeBlock(preset, whole.indicator(), whole.query(), actor))
                 : null;
-            StatisticsBlock acrossCountries = byCountryPending == null ? null
-                : acrossCountriesBlock(queried, byCountryQuery, join(byCountryPending), folded, aggregations,
-                    view.wholeScopeAvailable());
-            return PresetStatistics.of(acrossCountries, whole);
+            StatisticsBlock acrossBlock = byCountryPending == null ? null
+                : acrossCountriesBlock(across.indicator(), byCountryQuery, join(byCountryPending), folded, aggregations,
+                    hasWholeScope(preset.wholeScopeView(scope.timeScope())));
+            return PresetStatistics.of(acrossBlock, wholeBlock);
         } finally {
             abandoned.set(true); // a per-country task still waiting for a slot gives up instead of running
         }
+    }
+
+    /** A cell of the requested range with the indicator it queries and its query over every country. */
+    private record Cell(PresetView view, IndicatorDefinition indicator, IndicatorQuery query) {
+    }
+
+    /**
+     * {@code view} (the {@code countryScope} cell of the requested range) resolved for querying, or
+     * {@code null} when the preset has no such cell.
+     *
+     * @throws InvalidPresetScopeException the years don't suit the indicator the cell queries
+     */
+    private Cell cell(IndicatorPreset preset, PresetView view, CountryScope countryScope, PresetStatisticsScope scope) {
+        if (view == null) {
+            return null;
+        }
+        IndicatorDefinition queried = definitions.getRequired(preset.indicatorCodeAt(countryScope, scope.timeScope()));
+        PresetScopeValidation.validateYears(queried.timePolicy().supported(), scope.years());
+        return new Cell(view, queried, preset.toCellQuery(queried, countryScope, scope.yearFrom(), scope.yearTo()));
+    }
+
+    private static boolean hasWholeScope(PresetView view) {
+        return view != null && view.wholeScopeAvailable();
     }
 
     private StatisticsBlock acrossCountriesBlock(IndicatorDefinition queried, IndicatorQuery byCountryQuery,

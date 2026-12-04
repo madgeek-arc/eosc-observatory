@@ -74,10 +74,10 @@ public class IndicatorPresetController {
     }
 
     @Operation(summary = "Compute an indicator preset's statistics",
-        description = "The statistics of the cell the country scope and years select, whatever countries are"
-            + " selected: a list of blocks, one per kind: ACROSS_COUNTRIES (aggregations of the per-country values)"
-            + " and WHOLE_SCOPE (the value over the whole geographic scope). Each block says how it was computed in"
-            + " its note.")
+        description = "The statistics of the years, whatever countries are selected: a list of blocks, one per"
+            + " kind: ACROSS_COUNTRIES (aggregations of the per-country values, from the selected-countries cell)"
+            + " and WHOLE_SCOPE (the value over the whole geographic scope, from the all-countries cell). Each block"
+            + " says how it was computed in its note.")
     @GetMapping("{id}/statistics")
     public ResponseEntity<PresetStatistics> presetStatistics(
             @PathVariable String id, @ParameterObject PresetStatisticsRequest request) {

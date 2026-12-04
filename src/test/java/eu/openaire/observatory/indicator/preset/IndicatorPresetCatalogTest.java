@@ -847,6 +847,29 @@ class IndicatorPresetCatalogTest {
         }
     }
 
+    private IndicatorPreset presetWithCells(PresetView... views) {
+        return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
+            .views(List.of(views)).indicatorCode(catalog.get("oa-1").indicatorCode()).order(1).build();
+    }
+
+    @Test
+    void aPresetOfferingAggregationsAcrossCountriesHasASelectedCountriesCellForEveryTimeScope() {
+        assertCatalogRejects(presetWithCells(
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SCALAR),
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.LINE_CHART),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_SERIES_LINE_CHART)),
+            "no SELECTED_COUNTRIES/SINGLE_YEAR cell");
+    }
+
+    @Test
+    void aPresetOfferingTheWholeScopeValueHasAnAllCountriesCellForEveryTimeScope() {
+        assertCatalogRejects(presetWithCells(
+                new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SCALAR),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PROGRESS_BARS),
+                new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_SERIES_LINE_CHART)),
+            "no ALL_COUNTRIES/TIME_RANGE cell");
+    }
+
     @Test
     void noTimeRangeViewRunsAViewQuery() {
         for (IndicatorPreset preset : catalog.getAll()) {

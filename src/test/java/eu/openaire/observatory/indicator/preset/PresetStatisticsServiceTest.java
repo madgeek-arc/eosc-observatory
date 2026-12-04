@@ -72,12 +72,11 @@ class PresetStatisticsServiceTest {
             new PresetValueLabeler(), executor, slots, slotWait);
     }
 
-    private static PresetStatisticsScope scope(CountryScope countryScope, List<AggregationType> aggregations,
-                                               boolean wholeScope) {
-        return new PresetStatisticsScope(countryScope, 2021, 2023, aggregations, wholeScope);
+    private static PresetStatisticsScope scope(List<AggregationType> aggregations, boolean wholeScope) {
+        return new PresetStatisticsScope(2021, 2023, aggregations, wholeScope);
     }
 
-    private static final PresetStatisticsScope SELECTED_AVG_MAX_WHOLE = scope(CountryScope.SELECTED_COUNTRIES, AVG_MAX, true);
+    private static final PresetStatisticsScope AVG_MAX_WHOLE = scope(AVG_MAX, true);
 
     /** Answers a query grouped by country with GR, FR and DE in 2023, and any other with one 2023 value. */
     private void answer() {
@@ -163,7 +162,7 @@ class PresetStatisticsServiceTest {
     void computesTheStatisticsAcrossCountriesAndTheWholeScopeValueWithTheirNotes() {
         answer();
 
-        PresetStatistics statistics = service().compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR);
+        PresetStatistics statistics = service().compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR);
 
         assertThat(executedQueries(2)).allSatisfy(query ->
             assertThat(query.filters()).noneMatch(f -> f.dimension().equals(IndicatorCodes.COUNTRY_DIMENSION)));
@@ -195,7 +194,7 @@ class PresetStatisticsServiceTest {
         });
 
         PresetStatistics statistics = service().compute(PRESETS.get("od-8"),
-            new PresetStatisticsScope(CountryScope.ALL_COUNTRIES, 2019, 2023, List.of(AggregationType.AVG), true), ACTOR);
+            new PresetStatisticsScope(2019, 2023, List.of(AggregationType.AVG), true), ACTOR);
 
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().dimensions())
             .containsExactly("accessStatus", "period", "aggregation");
@@ -208,7 +207,7 @@ class PresetStatisticsServiceTest {
         answer();
 
         PresetStatistics statistics = service().compute(PRESETS.get("oa-2"),
-            scope(CountryScope.SELECTED_COUNTRIES, List.of(), true), ACTOR);
+            scope(List.of(), true), ACTOR);
 
         assertThat(executedQueries(1).get(0).aggregation()).isEqualTo(AggregationType.SHARE_TRUE);
         assertThat(statistics.block(ACROSS_COUNTRIES)).isEmpty();
@@ -221,7 +220,7 @@ class PresetStatisticsServiceTest {
     void runsOnlyTheRequestedPart() {
         answer();
         PresetStatistics aggregationsOnly = service().compute(PRESETS.get("inv-1"),
-            scope(CountryScope.SELECTED_COUNTRIES, AVG_MAX, false), ACTOR);
+            scope(AVG_MAX, false), ACTOR);
 
         assertThat(aggregationsOnly.block(WHOLE_SCOPE)).isEmpty();
         assertThat(executedQueries(1)).allSatisfy(query -> assertThat(groupsByCountry(query)).isTrue());
@@ -229,7 +228,7 @@ class PresetStatisticsServiceTest {
         org.mockito.Mockito.reset(queryService);
         answer();
         PresetStatistics wholeScopeOnly = service().compute(PRESETS.get("inv-1"),
-            scope(CountryScope.SELECTED_COUNTRIES, List.of(), true), ACTOR);
+            scope(List.of(), true), ACTOR);
 
         assertThat(wholeScopeOnly.block(ACROSS_COUNTRIES)).isEmpty();
         assertThat(executedQueries(1)).allSatisfy(query -> assertThat(groupsByCountry(query)).isFalse());
@@ -240,58 +239,65 @@ class PresetStatisticsServiceTest {
         answer();
 
         PresetStatistics statistics = service().compute(PRESETS.get("inv-1"),
-            scope(CountryScope.SELECTED_COUNTRIES, List.of(AggregationType.MEDIAN), false), ACTOR);
+            scope(List.of(AggregationType.MEDIAN), false), ACTOR);
 
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().note().median()).isEqualTo(StatisticsNote.MedianMethod.MEAN_OF_TWO_MIDDLE_VALUES);
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().note().text()).contains("mean of the two middle values");
     }
 
     @Test
-    void skipsWhatTheSelectedCellCantComputeAndRunsNothingWhenThatIsEverything() {
+    void takesTheStatisticsAcrossCountriesAndTheWholeScopeValueFromTheirOwnCells() {
         answer();
 
-        // nm-2's all-countries single-year cell is the per-area matrix: a whole-scope value, no statistics
-        PresetStatistics matrix = service().compute(PRESETS.get("nm-2"),
-            new PresetStatisticsScope(CountryScope.ALL_COUNTRIES, 2023, 2023, List.of(AggregationType.AVG), true), ACTOR);
-        assertThat(matrix.block(ACROSS_COUNTRIES)).isEmpty();
-        assertThat(matrix.block(WHOLE_SCOPE)).isPresent();
-        assertThat(executedQueries(1).get(0).groupBy()).containsExactly(IndicatorCodes.INITIATIVE_TYPE_DIMENSION);
+        // nm-2, single year: the per-country cell counts areas per country, the all-countries cell is the
+        // per-area matrix with a share of respondents over the whole scope
+        PresetStatistics statistics = service().compute(PRESETS.get("nm-2"),
+            new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), true), ACTOR);
 
-        org.mockito.Mockito.reset(queryService);
-        // its other cells count areas per country: statistics, no whole-scope value
-        PresetStatistics areaCounts = service().compute(PRESETS.get("nm-2"),
-            new PresetStatisticsScope(CountryScope.SELECTED_COUNTRIES, 2023, 2023, List.of(), true), ACTOR);
-        assertThat(areaCounts.block(ACROSS_COUNTRIES)).isEmpty();
-        assertThat(areaCounts.block(WHOLE_SCOPE)).isEmpty();
+        assertThat(statistics.statistics()).extracting(StatisticsBlock::kind).containsExactly(ACROSS_COUNTRIES, WHOLE_SCOPE);
+        assertThat(executedQueries(2)).extracting(IndicatorQuery::indicatorCode, IndicatorQuery::groupBy)
+            .containsExactlyInAnyOrder(
+                tuple(PRESETS.get("nm-2").indicatorCode(), List.of(IndicatorCodes.COUNTRY_DIMENSION)),
+                tuple(PRESETS.get("nm-2").indicatorCodeAt(CountryScope.ALL_COUNTRIES,
+                    eu.openaire.observatory.indicator.preset.view.TimeScope.SINGLE_YEAR),
+                    List.of(IndicatorCodes.INITIATIVE_TYPE_DIMENSION)));
+    }
+
+    @Test
+    void skipsWhatTheCellsOfTheRequestedYearsCantComputeAndRunsNothingWhenThatIsEverything() {
+        answer();
+
+        // nm-2's all-countries time-range cell counts areas per country: no whole-scope value
+        PresetStatistics statistics = service().compute(PRESETS.get("nm-2"),
+            new PresetStatisticsScope(2021, 2023, List.of(), true), ACTOR);
+
+        assertThat(statistics.statistics()).isEmpty();
         verify(queryService, times(0)).execute(any(), any());
     }
 
     @Test
     void rejectsWhatNoViewOfThePresetComputes() {
         assertThatThrownBy(() -> service().compute(PRESETS.get("oa-2"),
-                scope(CountryScope.ALL_COUNTRIES, List.of(AggregationType.AVG), false), ACTOR))
+                scope(List.of(AggregationType.AVG), false), ACTOR))
             .isInstanceOf(AllCountriesAggregationNotAllowedException.class)
             .hasMessageContaining("oa-2").hasMessageContaining("AVG");
         assertThatThrownBy(() -> service().compute(PRESETS.get("oa-1"),
-                scope(CountryScope.ALL_COUNTRIES, List.of(AggregationType.AVG, AggregationType.SUM), false), ACTOR))
+                scope(List.of(AggregationType.AVG, AggregationType.SUM), false), ACTOR))
             .isInstanceOf(AllCountriesAggregationNotAllowedException.class)
             .hasMessageContaining("SUM");
         assertThatThrownBy(() -> service().compute(PRESETS.get("oa-7"),
-                scope(CountryScope.ALL_COUNTRIES, List.of(), true), ACTOR))
+                scope(List.of(), true), ACTOR))
             .isInstanceOf(WholeScopeNotAvailableException.class)
             .hasMessageContaining("oa-7");
     }
 
     @Test
-    void rejectsARequestForNothingOrWithoutACountryScope() {
-        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), scope(CountryScope.ALL_COUNTRIES, List.of(), false), ACTOR))
+    void rejectsARequestForNothingOrWithoutYears() {
+        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), scope(List.of(), false), ACTOR))
             .isInstanceOf(InvalidPresetScopeException.class)
             .hasMessageContaining("aggregations or wholeScope");
-        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), scope(null, AVG_MAX, false), ACTOR))
-            .isInstanceOf(InvalidPresetScopeException.class)
-            .hasMessageContaining("countryScope");
         assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"),
-                new PresetStatisticsScope(CountryScope.ALL_COUNTRIES, 2023, null, AVG_MAX, false), ACTOR))
+                new PresetStatisticsScope(2023, null, AVG_MAX, false), ACTOR))
             .isInstanceOf(InvalidPresetScopeException.class)
             .hasMessageContaining("yearTo");
     }
@@ -334,7 +340,7 @@ class PresetStatisticsServiceTest {
         answerByStatusAndType("accessStatus");
 
         PresetStatistics statistics = service().compute(PRESETS.get("od-8"),
-            new PresetStatisticsScope(CountryScope.ALL_COUNTRIES, 2019, 2023, List.of(AggregationType.AVG), true), ACTOR);
+            new PresetStatisticsScope(2019, 2023, List.of(AggregationType.AVG), true), ACTOR);
 
         assertThat(executedQueries(2)).extracting(IndicatorQuery::groupBy).containsExactlyInAnyOrder(
             List.of("accessStatus", "classification"), List.of("accessStatus", "country"));
@@ -355,7 +361,7 @@ class PresetStatisticsServiceTest {
         answerByStatusAndType("oaLicenseStatus");
 
         PresetStatistics statistics = service().compute(PRESETS.get("oa-9"),
-            new PresetStatisticsScope(CountryScope.SELECTED_COUNTRIES, 2023, 2023, List.of(AggregationType.AVG), false), ACTOR);
+            new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), false), ACTOR);
 
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().data())
             .extracting(point -> point.dimensions().get("oaLicenseStatus"), IndicatorDataPoint::value, IndicatorDataPoint::memberCount)
@@ -374,7 +380,7 @@ class PresetStatisticsServiceTest {
             return result(query);
         });
 
-        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR))
+        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR))
             .isInstanceOf(SurveyStatsToolQueryException.class)
             .hasMessage("stats-tool unavailable");
     }
@@ -389,7 +395,7 @@ class PresetStatisticsServiceTest {
             return result(query);
         });
 
-        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR))
+        assertThatThrownBy(() -> service().compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage("bug");
     }
@@ -419,10 +425,10 @@ class PresetStatisticsServiceTest {
         try {
             PresetStatisticsService service = capped(executor, slots, Duration.ofSeconds(5));
             CompletableFuture<PresetStatistics> first = CompletableFuture.supplyAsync(
-                () -> service.compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR), executor);
+                () -> service.compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR), executor);
             assertThat(firstPerCountryIn.await(5, TimeUnit.SECONDS)).isTrue();
             CompletableFuture<PresetStatistics> second = CompletableFuture.supplyAsync(
-                () -> service.compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR), executor);
+                () -> service.compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR), executor);
 
             assertThat(wholeScopeDone.await(5, TimeUnit.SECONDS)).as("both whole-scope queries ran, uncapped").isTrue();
             assertThat(perCountryEntered).hasValue(1);
@@ -446,7 +452,7 @@ class PresetStatisticsServiceTest {
         try {
             PresetStatisticsService service = capped(executor, new Semaphore(0), Duration.ofMillis(50));
 
-            assertThatThrownBy(() -> service.compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR))
+            assertThatThrownBy(() -> service.compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR))
                 .isInstanceOf(AllCountriesQueryBusyException.class);
             assertThat(executedQueries(1)).as("only the whole-scope query ran")
                 .allSatisfy(query -> assertThat(groupsByCountry(query)).isFalse());
@@ -468,7 +474,7 @@ class PresetStatisticsServiceTest {
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
             assertThatThrownBy(() -> capped(executor, slots, Duration.ofSeconds(5))
-                    .compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR))
+                    .compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR))
                 .isInstanceOf(OpenAireQueryException.class);
             assertThat(slots.availablePermits()).isEqualTo(2);
         } finally {
@@ -490,7 +496,7 @@ class PresetStatisticsServiceTest {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             assertThatThrownBy(() -> capped(executor, slots, Duration.ofSeconds(5))
-                    .compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR))
+                    .compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR))
                 .isInstanceOf(OpenAireQueryException.class);
 
             slots.release(); // the waiting task now gets the slot, after its request has failed
@@ -510,7 +516,7 @@ class PresetStatisticsServiceTest {
         answer();
 
         PresetStatistics statistics = capped(Runnable::run, new Semaphore(0), Duration.ofMillis(1))
-            .computeSequentially(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR);
+            .computeSequentially(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR);
 
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().data()).hasSize(2);
         assertThat(statistics.block(WHOLE_SCOPE).orElseThrow().data()).hasSize(1);
@@ -530,7 +536,7 @@ class PresetStatisticsServiceTest {
         PresetStatisticsService service = new PresetStatisticsService(new CatalogIndicatorDefinitionLookup(DEFINITIONS),
             queryService, new PresetValueLabeler(), 8, Duration.ofSeconds(5), mock(ObjectProvider.class));
         try {
-            service.compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR);
+            service.compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR);
 
             assertThat(virtual).isTrue();
         } finally {
@@ -548,7 +554,7 @@ class PresetStatisticsServiceTest {
         PresetStatisticsService service = new PresetStatisticsService(new CatalogIndicatorDefinitionLookup(DEFINITIONS),
             queryService, new PresetValueLabeler(), 8, Duration.ofSeconds(5), provider);
         try {
-            service.compute(PRESETS.get("inv-1"), SELECTED_AVG_MAX_WHOLE, ACTOR);
+            service.compute(PRESETS.get("inv-1"), AVG_MAX_WHOLE, ACTOR);
 
             assertThat(registry.get("indicator.preset.statistics").tag("part", "acrossCountries").timer().count()).isEqualTo(1);
             assertThat(registry.get("indicator.preset.statistics").tag("part", "wholeScope").timer().count()).isEqualTo(1);

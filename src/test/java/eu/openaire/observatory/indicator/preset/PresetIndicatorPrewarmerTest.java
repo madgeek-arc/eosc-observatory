@@ -2,7 +2,6 @@ package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.CatalogIndicatorDefinitionLookup;
 import eu.openaire.observatory.indicator.IndicatorDefinitionCatalog;
-import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.service.StakeholderService;
 import org.junit.jupiter.api.Test;
@@ -59,7 +58,7 @@ class PresetIndicatorPrewarmerTest {
     }
 
     @Test
-    void warmsEveryStatisticOncePerCellOnItsOwnThread() {
+    void warmsEveryStatisticOncePerTimeScopeOnItsOwnThread() {
         when(stakeholders.getAllCountryCodes()).thenReturn(List.of("DE", "GR"));
 
         prewarmer(2018, 2023).warm("test");
@@ -67,14 +66,12 @@ class PresetIndicatorPrewarmerTest {
         var presets = ArgumentCaptor.forClass(IndicatorPreset.class);
         var scopes = ArgumentCaptor.forClass(PresetStatisticsScope.class);
         verify(presetStatistics, atLeastOnce()).computeSequentially(presets.capture(), scopes.capture(), eq(ACTOR));
-        assertThat(presets.getAllValues()).hasSize(6 * 4);
-        assertThat(scopes.getAllValues().subList(0, 4))
-            .extracting(PresetStatisticsScope::countryScope, PresetStatisticsScope::yearFrom, PresetStatisticsScope::yearTo)
+        assertThat(presets.getAllValues()).hasSize(6 * 2);
+        assertThat(scopes.getAllValues().subList(0, 2))
+            .extracting(PresetStatisticsScope::yearFrom, PresetStatisticsScope::yearTo)
             .containsExactly(
-                org.assertj.core.groups.Tuple.tuple(CountryScope.ALL_COUNTRIES, 2018, 2023),
-                org.assertj.core.groups.Tuple.tuple(CountryScope.ALL_COUNTRIES, 2023, 2023),
-                org.assertj.core.groups.Tuple.tuple(CountryScope.SELECTED_COUNTRIES, 2018, 2023),
-                org.assertj.core.groups.Tuple.tuple(CountryScope.SELECTED_COUNTRIES, 2023, 2023));
+                org.assertj.core.groups.Tuple.tuple(2018, 2023),
+                org.assertj.core.groups.Tuple.tuple(2023, 2023));
         assertThat(scopes.getAllValues()).allSatisfy(scope -> {
             assertThat(scope.aggregations()).isNotEmpty();
             assertThat(scope.wholeScope()).isTrue();
@@ -93,6 +90,6 @@ class PresetIndicatorPrewarmerTest {
         var presets = ArgumentCaptor.forClass(IndicatorPreset.class);
         verify(presetQueries, atLeastOnce()).run(presets.capture(), any(), any());
         assertThat(Set.copyOf(presets.getAllValues())).hasSize(6);
-        verify(presetStatistics, times(6 * 2)).computeSequentially(any(), any(), any());
+        verify(presetStatistics, times(6)).computeSequentially(any(), any(), any());
     }
 }

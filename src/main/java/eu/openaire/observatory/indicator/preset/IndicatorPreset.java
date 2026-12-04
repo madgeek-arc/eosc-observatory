@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * One dashboard-ready preset indicator: a generic {@link IndicatorDefinition} with filter values
@@ -42,10 +43,12 @@ import java.util.function.Function;
  * {@link PresetView#resolvedAgainst}); the indicator is the preset's own unless the view has a
  * {@link ViewQuery}.
  *
- * <p>The wire carries the aggregations once per preset indicator, as the union over its views
- * ({@link #allowedSeriesAggregations()}, {@link #allowedAllCountriesAggregations()},
- * {@link #wholeScopeAvailable()}): what a query or a statistics request may ask for. A requested
- * aggregation the matched view can't compute is skipped (see {@link #computable}).
+ * <p>The wire carries the aggregations once per preset indicator, each as a union over the cells that
+ * compute it: {@link #allowedSeriesAggregations()} over every view, what a query may ask for;
+ * {@link #allowedAllCountriesAggregations()} over the selected-countries cells and
+ * {@link #wholeScopeAvailable()} over the all-countries cells, what a statistics request may ask for
+ * (see {@link #acrossCountriesView} and {@link #wholeScopeView}). A requested aggregation the matched
+ * view can't compute is skipped (see {@link #computable}).
  *
  * <p>{@code labels} ({@link PresetValueLabels}) lets a preset name the display strings its query
  * results carry — a raw per-country status value like {@code "YES"} maps to
@@ -80,20 +83,44 @@ public record IndicatorPreset(
     }
 
     /**
-     * The all-countries aggregations some view computes, in {@link IndicatorDefinition#ALL_COUNTRIES_AGGREGATIONS}
-     * order: what a preset query may request.
+     * The aggregations across all countries some selected-countries cell computes, in
+     * {@link IndicatorDefinition#ALL_COUNTRIES_AGGREGATIONS} order: what a statistics request may ask for.
      */
     @JsonProperty("allowedAllCountriesAggregations")
     public List<AggregationType> allowedAllCountriesAggregations() {
         return IndicatorDefinition.ALL_COUNTRIES_AGGREGATIONS.stream()
-            .filter(type -> views.stream().anyMatch(view -> view.allowedAllCountriesAggregations().contains(type)))
+            .filter(type -> viewsAt(CountryScope.SELECTED_COUNTRIES)
+                .anyMatch(view -> view.allowedAllCountriesAggregations().contains(type)))
             .toList();
     }
 
-    /** Whether some view has a value over the whole geographic scope: whether a statistics request may ask for it. */
+    /**
+     * Whether some all-countries cell has a value over the whole geographic scope: whether a statistics
+     * request may ask for it.
+     */
     @JsonProperty("wholeScopeAvailable")
     public boolean wholeScopeAvailable() {
-        return views.stream().anyMatch(PresetView::wholeScopeAvailable);
+        return viewsAt(CountryScope.ALL_COUNTRIES).anyMatch(PresetView::wholeScopeAvailable);
+    }
+
+    private Stream<PresetView> viewsAt(CountryScope countryScope) {
+        return views.stream().filter(view -> view.countryScope() == null || view.countryScope() == countryScope);
+    }
+
+    /**
+     * The cell the statistics across all countries of {@code timeScope} are computed on: the
+     * selected-countries one, whose query returns one value per country.
+     */
+    public PresetView acrossCountriesView(TimeScope timeScope) {
+        return viewAt(CountryScope.SELECTED_COUNTRIES, timeScope);
+    }
+
+    /**
+     * The cell the whole-scope value of {@code timeScope} is computed on: the all-countries one, whose
+     * query covers the countries taken together.
+     */
+    public PresetView wholeScopeView(TimeScope timeScope) {
+        return viewAt(CountryScope.ALL_COUNTRIES, timeScope);
     }
 
     /**

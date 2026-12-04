@@ -1,7 +1,6 @@
 package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.handler.HandlerKeys;
-import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import eu.openaire.observatory.indicator.validation.IndicatorDefinitionLookup;
 import eu.openaire.observatory.service.StakeholderService;
@@ -176,7 +175,7 @@ public class PresetIndicatorPrewarmer {
     }
 
     /**
-     * Every statistic the preset offers, once per cell: the statistics don't depend on the selection.
+     * Every statistic the preset offers, once per time scope: the statistics don't depend on the selection.
      * Empty when it offers none.
      */
     private List<PresetStatisticsScope> statisticsScopes(IndicatorPreset preset) {
@@ -186,11 +185,9 @@ public class PresetIndicatorPrewarmer {
             return List.of();
         }
         List<PresetStatisticsScope> scopes = new ArrayList<>();
-        for (CountryScope countryScope : CountryScope.values()) {
-            scopes.add(new PresetStatisticsScope(countryScope, yearFrom, yearTo, aggregations, wholeScope));
-            if (yearFrom != yearTo) {
-                scopes.add(new PresetStatisticsScope(countryScope, yearTo, yearTo, aggregations, wholeScope));
-            }
+        scopes.add(new PresetStatisticsScope(yearFrom, yearTo, aggregations, wholeScope));
+        if (yearFrom != yearTo) {
+            scopes.add(new PresetStatisticsScope(yearTo, yearTo, aggregations, wholeScope));
         }
         return scopes;
     }
@@ -200,7 +197,7 @@ public class PresetIndicatorPrewarmer {
     }
 
     private static String describe(PresetStatisticsScope scope) {
-        return "statistics " + scope.countryScope() + " " + scope.yearFrom() + "-" + scope.yearTo();
+        return "statistics " + scope.yearFrom() + "-" + scope.yearTo();
     }
 
     private static String describe(PresetScope scope) {

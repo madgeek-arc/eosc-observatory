@@ -60,9 +60,9 @@ import java.util.Set;
  * <p>{@code wholeScopeAvailable} says whether this cell's indicator has a value over the whole geographic
  * scope (see {@link eu.openaire.observatory.indicator.model.ScopeRollup}); resolved the same way.
  *
- * <p>The two aggregation lists and {@code wholeScopeAvailable} say what this cell computes. They are not serialized: the wire carries
- * their union per preset indicator instead (see
- * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset#allowedSeriesAggregations()}).
+ * <p>The two aggregation lists and {@code wholeScopeAvailable} say what this cell computes. They are not
+ * serialized: the wire carries a union of each per preset indicator instead (see
+ * {@link eu.openaire.observatory.indicator.preset.IndicatorPreset}).
  */
 public record PresetView(
     CountryScope countryScope,

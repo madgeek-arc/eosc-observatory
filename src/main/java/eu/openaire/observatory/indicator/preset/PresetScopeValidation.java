@@ -33,21 +33,18 @@ public final class PresetScopeValidation {
     }
 
     /**
-     * Checks a statistics request against the preset indicator's lists, whatever cell it selects: it
-     * must ask for something, and only for what some view computes. What the selected cell can't compute
-     * is skipped, not rejected.
+     * Checks a statistics request against the preset indicator's lists, whatever years it covers: it
+     * must ask for something, and only for what some cell computes. What the cells of the requested
+     * years can't compute is skipped, not rejected.
      *
-     * @throws InvalidPresetScopeException                no country scope, or neither aggregations nor
-     *                                                    the whole-scope value requested
+     * @throws InvalidPresetScopeException                neither aggregations nor the whole-scope value
+     *                                                    requested
      * @throws AllCountriesAggregationNotAllowedException a requested aggregation is not in
      *                                                    {@link IndicatorPreset#allowedAllCountriesAggregations()}
-     * @throws WholeScopeNotAvailableException            the whole-scope value is requested and no view
+     * @throws WholeScopeNotAvailableException            the whole-scope value is requested and no cell
      *                                                    has one ({@link IndicatorPreset#wholeScopeAvailable()})
      */
     public static void validateStatistics(IndicatorPreset preset, PresetStatisticsScope scope) {
-        if (scope.countryScope() == null) {
-            throw new InvalidPresetScopeException("countryScope must not be null");
-        }
         if (scope.aggregations().isEmpty() && !scope.wholeScope()) {
             throw new InvalidPresetScopeException("Request at least one of aggregations or wholeScope");
         }

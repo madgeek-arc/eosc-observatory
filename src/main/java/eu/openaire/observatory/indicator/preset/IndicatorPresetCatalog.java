@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -324,7 +325,9 @@ public class IndicatorPresetCatalog {
             }
             validateViews(preset, definition);
             validateValueLabels(preset, definition);
-            if (byId.putIfAbsent(preset.id(), preset.resolvedAgainst(definition, definitionCatalog::get)) != null) {
+            IndicatorPreset resolved = preset.resolvedAgainst(definition, definitionCatalog::get);
+            validateStatisticsCells(resolved);
+            if (byId.putIfAbsent(preset.id(), resolved) != null) {
                 throw new IllegalStateException("Duplicate preset indicator id: " + preset.id());
             }
         }
@@ -356,6 +359,26 @@ public class IndicatorPresetCatalog {
             validateViewQuery(preset, view);
             validateRenderStyles(preset, view);
         }
+    }
+
+    /**
+     * Every time scope the preset has views for must have the cell each statistic it offers is computed
+     * on: a selected-countries cell for the aggregations across all countries, an all-countries cell for
+     * the whole-scope value. Without it a statistics request for that time scope returns nothing.
+     */
+    static void validateStatisticsCells(IndicatorPreset preset) {
+        boolean acrossCountries = !preset.allowedAllCountriesAggregations().isEmpty();
+        boolean wholeScope = preset.wholeScopeAvailable();
+        preset.views().stream().map(PresetView::timeScope).filter(Objects::nonNull).distinct().forEach(timeScope -> {
+            if (acrossCountries && preset.acrossCountriesView(timeScope) == null) {
+                throw new IllegalStateException("Preset indicator '" + preset.id() + "' offers aggregations across"
+                    + " all countries but has no SELECTED_COUNTRIES/" + timeScope + " cell to compute them on");
+            }
+            if (wholeScope && preset.wholeScopeView(timeScope) == null) {
+                throw new IllegalStateException("Preset indicator '" + preset.id() + "' offers the whole-scope value"
+                    + " but has no ALL_COUNTRIES/" + timeScope + " cell to compute it on");
+            }
+        });
     }
 
     /**

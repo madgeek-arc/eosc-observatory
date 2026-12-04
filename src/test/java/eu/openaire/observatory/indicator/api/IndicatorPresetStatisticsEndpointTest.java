@@ -9,7 +9,6 @@ import eu.openaire.observatory.indicator.preset.PresetStatisticsScope;
 import eu.openaire.observatory.indicator.preset.PresetStatisticsService;
 import eu.openaire.observatory.indicator.preset.WholeScopeNotAvailableException;
 import eu.openaire.observatory.indicator.preset.statistics.PresetStatistics;
-import eu.openaire.observatory.indicator.preset.view.CountryScope;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,37 +60,40 @@ class IndicatorPresetStatisticsEndpointTest {
     @Test
     void bindsTheParametersWithACommaSeparatedListAndCachesPrivately() throws Exception {
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "SELECTED_COUNTRIES").param("yearFrom", "2021").param("yearTo", "2023")
+                .param("yearFrom", "2021").param("yearTo", "2023")
                 .param("aggregations", "AVG,MEDIAN").param("wholeScope", "true"))
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "max-age=300, private"))
             .andExpect(jsonPath("$.statistics").isArray());
 
-        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(CountryScope.SELECTED_COUNTRIES, 2021, 2023,
+        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(2021, 2023,
             List.of(AggregationType.AVG, AggregationType.MEDIAN), true));
     }
 
     @Test
     void bindsARepeatedListAndAnOmittedWholeScopeAsFalse() throws Exception {
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "ALL_COUNTRIES").param("yearTo", "2023")
+                .param("yearTo", "2023")
                 .param("aggregations", "MIN").param("aggregations", "MAX"))
             .andExpect(status().isOk());
 
-        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(CountryScope.ALL_COUNTRIES, null, 2023,
+        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(null, 2023,
             List.of(AggregationType.MIN, AggregationType.MAX), false));
     }
 
     @Test
-    void anUnknownEnumValueIsABadRequestNamingTheParameterAndItsValues() throws Exception {
+    void ignoresACountryScopeLeftOverFromOlderClients() throws Exception {
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "EUROPE").param("yearTo", "2023").param("wholeScope", "true"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value(allOf(containsString("'EUROPE'"), containsString("countryScope"),
-                containsString("ALL_COUNTRIES, SELECTED_COUNTRIES"))));
+                .param("countryScope", "SELECTED_COUNTRIES").param("yearTo", "2023").param("wholeScope", "true"))
+            .andExpect(status().isOk());
 
+        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(null, 2023, List.of(), true));
+    }
+
+    @Test
+    void anUnknownAggregationIsABadRequestNamingTheParameterAndItsValues() throws Exception {
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "ALL_COUNTRIES").param("yearTo", "2023").param("aggregations", "AVG,MEAN"))
+                .param("yearTo", "2023").param("aggregations", "AVG,MEAN"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value(allOf(containsString("aggregations"), containsString("MEDIAN"))));
         verifyNoInteractions(statistics);
@@ -100,7 +102,7 @@ class IndicatorPresetStatisticsEndpointTest {
     @Test
     void aNonNumericYearIsABadRequestNamingTheParameter() throws Exception {
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "ALL_COUNTRIES").param("yearTo", "last").param("wholeScope", "true"))
+                .param("yearTo", "last").param("wholeScope", "true"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value(containsString("Invalid value 'last' for yearTo")));
     }
@@ -110,7 +112,7 @@ class IndicatorPresetStatisticsEndpointTest {
         when(statistics.compute(any(), any(), any())).thenThrow(new WholeScopeNotAvailableException("oa-7"));
 
         mockMvc.perform(get("/indicators/presets/oa-1/statistics")
-                .param("countryScope", "ALL_COUNTRIES").param("yearTo", "2023").param("wholeScope", "true"))
+                .param("yearTo", "2023").param("wholeScope", "true"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value(containsString("oa-7")));
     }
@@ -118,7 +120,7 @@ class IndicatorPresetStatisticsEndpointTest {
     @Test
     void anUnknownPresetIndicatorIsNotFound() throws Exception {
         mockMvc.perform(get("/indicators/presets/nope/statistics")
-                .param("countryScope", "ALL_COUNTRIES").param("yearTo", "2023").param("wholeScope", "true"))
+                .param("yearTo", "2023").param("wholeScope", "true"))
             .andExpect(status().isNotFound());
         verifyNoInteractions(statistics);
     }
