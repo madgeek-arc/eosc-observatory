@@ -14,4 +14,8 @@ public final class RatioPercentage {
     public static Object of(long numerator, long denominator) {
         return denominator == 0 ? null : numerator * 100.0 / denominator;
     }
+
+    public static Double of(double numerator, double denominator) {
+        return denominator == 0 ? null : numerator * 100.0 / denominator;
+    }
 }

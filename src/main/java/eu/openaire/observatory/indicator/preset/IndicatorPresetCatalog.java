@@ -74,6 +74,11 @@ public class IndicatorPresetCatalog {
         new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PROGRESS_BARS),
         new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_SERIES_LINE_CHART));
 
+    /** {@link #MAGNITUDE_VIEWS} for an indicator whose values are shares already (oa-1, od-1). */
+    private static final List<PresetView> SHARE_MAGNITUDE_VIEWS = MAGNITUDE_VIEWS.stream()
+        .map(PresetView::withStatisticsAlreadyShare)
+        .toList();
+
     /**
      * Per-country output counts (new citizen-science projects, published software sets): the EU
      * views lean on a most-active-countries map and column charts rather than a single scalar.
@@ -128,7 +133,7 @@ public class IndicatorPresetCatalog {
      *
      * <p>Both all-countries cells also break the data down by {@code classification}. On every cell the
      * aggregations across all countries are per {@code selectorDimension} only: a country's values are
-     * summed over {@code classification} first.
+     * summed over {@code classification} first. The statistics can be shares over {@code selectorDimension}.
      */
     private static List<PresetView> categoryDistributionViews(String selectorDimension, String selectorLabel) {
         ViewSelector selector = new ViewSelector(selectorDimension, selectorLabel, List.of());
@@ -139,7 +144,7 @@ public class IndicatorPresetCatalog {
                     .withClassificationBreakdown(),
                 new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.PROGRESS_LINE_CHART, selector),
                 new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.MULTI_LINE_CHARTS, selector))
-            .map(view -> view.withStatisticsFolded(CLASSIFICATION_DIMENSION))
+            .map(view -> view.withStatisticsFolded(CLASSIFICATION_DIMENSION).withStatisticsShareOf(selectorDimension))
             .toList();
     }
 
@@ -229,10 +234,12 @@ public class IndicatorPresetCatalog {
      * the OA count under {@code oaLicenseStatus} is {@code OA_WITH_LICENSE + OA_WITHOUT_LICENSE} —
      * a percentage, unlike the preset's own {@code COUNT} format, and never re-queried when the
      * actor switches tabs.
+     *
+     * <p>The statistics of every cell can be shares over {@code selectorDimension}.
      */
     private static List<PresetView> accessTypeTrendViews(String selectorDimension) {
         ViewSelector selector = new ViewSelector(selectorDimension, "Access type", List.of());
-        return List.of(
+        return Stream.of(
             new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.STACKED_BAR_CHART_WITH_PROGRESS_BARS, selector),
             new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.TIME_RANGE, RenderStyle.COLUMN_CHART_WITH_VALUE_LABELS, selector),
             new PresetView(CountryScope.SELECTED_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.MULTI_STACKED_BAR_CHARTS, selector),
@@ -240,7 +247,9 @@ public class IndicatorPresetCatalog {
                 List.of(
                     new RenderStyleOption(RenderStyle.SHARE_MULTI_STACKED_COLUMN_CHARTS, "Composition"),
                     new RenderStyleOption(RenderStyle.MULTI_SERIES_LINE_CHART, "Open Access share", IndicatorFormat.PERCENTAGE)),
-                selector, false));
+                selector, false))
+            .map(view -> view.withStatisticsShareOf(selectorDimension))
+            .toList();
     }
 
     /**
@@ -265,8 +274,8 @@ public class IndicatorPresetCatalog {
      * carries the {@code investmentArea} selector so the preset-query endpoint groups by
      * {@code investmentArea} and one series comes back per area.
      *
-     * <p>On every cell the aggregations across all countries are one value per year across every area:
-     * a country's investments are summed over {@code investmentArea} first, which holds because the
+     * <p>On every cell the aggregations across all countries are per area and year, and offer shares over
+     * {@code investmentArea}: each country's split of its own total investment, which holds because the
      * indicator is a SUM over a flow, so areas add up.
      */
     private static List<PresetView> investmentByAreaViews() {
@@ -284,7 +293,7 @@ public class IndicatorPresetCatalog {
                         new RenderStyleOption(RenderStyle.SHARE_MULTI_STACKED_COLUMN_CHARTS, "Composition"),
                         new RenderStyleOption(RenderStyle.TABBED_MULTI_SERIES_LINE_CHARTS, "Single Area")),
                     selector, false))
-            .map(view -> view.withStatisticsFolded(INVESTMENT_AREA_DIMENSION))
+            .map(view -> view.withStatisticsShareOf(INVESTMENT_AREA_DIMENSION))
             .toList();
     }
 
@@ -485,7 +494,7 @@ public class IndicatorPresetCatalog {
         return List.of(
             // ---- Open Access Publications (inventory rows 2-10) --------------------------------------
             IndicatorPreset.builder("oa-1", "OA Publication in Europe (OA vs Closed)", OPEN_ACCESS_PUBLICATIONS)
-                .views(MAGNITUDE_VIEWS).indicatorCode(PUBLICATIONS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
+                .views(SHARE_MAGNITUDE_VIEWS).indicatorCode(PUBLICATIONS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
             IndicatorPreset.builder("oa-2", "EU Countries with Policy on OA Publication", OPEN_ACCESS_PUBLICATIONS)
                 .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OA_PUBLICATION_POLICY")).order(20).build(),
@@ -510,7 +519,7 @@ public class IndicatorPresetCatalog {
 
             // ---- Open Data (inventory rows 11-18) -------------------------------------------------------
             IndicatorPreset.builder("od-1", "Open Data in Europe (Open vs Closed)", OPEN_DATA)
-                .views(MAGNITUDE_VIEWS).indicatorCode(DATASETS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
+                .views(SHARE_MAGNITUDE_VIEWS).indicatorCode(DATASETS_ACCESS_STATUS_SHARE).presetFilters(accessStatus("OA")).order(10).build(),
             IndicatorPreset.builder("od-2", "EU Countries with Policy on Open Data", OPEN_DATA)
                 .views(EU_COVERAGE_VIEWS).indicatorCode(COUNTRY_INITIATIVE_STATUS)
                 .presetFilters(initiativeType("OPEN_DATA_POLICY")).order(20).build(),

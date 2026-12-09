@@ -18,10 +18,12 @@ public final class StatisticsNotes {
 
     /**
      * The note of the aggregations across countries computed over {@code covered}, each country's values
-     * first summed over {@code folded}; {@code wholeScopeExists} when the cell also has a whole-scope value.
+     * first summed over {@code folded}, then, for SHARE with a {@code shareOf}, turned into the country's
+     * shares over it; {@code wholeScopeExists} when the cell also has a whole-scope value.
      */
     public static StatisticsNote acrossCountries(CoveredScope covered, Collection<String> folded,
-                                                 Collection<AggregationType> aggregations, boolean wholeScopeExists) {
+                                                 Collection<AggregationType> aggregations, boolean wholeScopeExists,
+                                                 StatisticsBasis basis, String shareOf) {
         CoveredScope scope = covered != null ? covered : UNREPORTED_SCOPE;
         List<String> foldedDimensions = folded.stream().sorted().toList();
         StringBuilder text = new StringBuilder("Statistics over the per-country values across ")
@@ -34,17 +36,31 @@ public final class StatisticsNotes {
                 .append(String.join(", ", foldedDimensions))
                 .append(", so there is no breakdown by it.");
         }
+        if (basis == StatisticsBasis.SHARE && shareOf != null) {
+            text.append(" Each country's value is its share, in %, of its own total over ").append(shareOf)
+                .append("; a country without a value for every ").append(shareOf)
+                .append(" present in that period is left out.");
+            if (aggregations.stream().anyMatch(aggregation -> aggregation != AggregationType.AVG)) {
+                text.append(" Only the AVG shares add up to 100 %; each MEDIAN, MIN and MAX is that of one ")
+                    .append(shareOf).append(" on its own.");
+            }
+        }
         StatisticsNote.MedianMethod median = null;
         if (aggregations.contains(AggregationType.MEDIAN)) {
             median = StatisticsNote.MedianMethod.MEAN_OF_TWO_MIDDLE_VALUES;
             text.append(" MEDIAN is the middle value, or the mean of the two middle values for an even number of countries.");
         }
         StatisticsMethod method = StatisticsMethod.ACROSS_COUNTRIES;
-        return new StatisticsNote(method, method.weighting(), scope, median, foldedDimensions, text.toString());
+        return new StatisticsNote(method, method.weighting(), scope, median, foldedDimensions, basis,
+            basis == StatisticsBasis.SHARE ? shareOf : null, text.toString());
     }
 
-    /** The note of the whole-scope value computed by {@code rollup} over {@code covered}. */
-    public static StatisticsNote wholeScope(ScopeRollup rollup, CoveredScope covered) {
+    /**
+     * The note of the whole-scope value computed by {@code rollup} over {@code covered}, for SHARE with a
+     * {@code shareOf} divided by its total over it.
+     */
+    public static StatisticsNote wholeScope(ScopeRollup rollup, CoveredScope covered, StatisticsBasis basis,
+                                            String shareOf) {
         CoveredScope scope = covered != null ? covered : UNREPORTED_SCOPE;
         StatisticsMethod method = StatisticsMethod.of(rollup);
         String text = switch (method) {
@@ -57,6 +73,11 @@ public final class StatisticsNotes {
                 + " whose country answers yes: each country weighs by its number of researchers.";
             case ACROSS_COUNTRIES -> throw new IllegalArgumentException("Not a whole-scope method: " + method);
         };
-        return new StatisticsNote(method, method.weighting(), scope, null, List.of(), text);
+        boolean derivedShares = basis == StatisticsBasis.SHARE && shareOf != null;
+        if (derivedShares) {
+            text += " Each value is its share, in %, of the total over " + shareOf + " with the same other dimensions.";
+        }
+        return new StatisticsNote(method, method.weighting(), scope, null, List.of(), basis,
+            derivedShares ? shareOf : null, text);
     }
 }

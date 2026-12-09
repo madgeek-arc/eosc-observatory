@@ -26,6 +26,10 @@ import java.util.Set;
  * <p>Dimensions passed as {@code folded} are summed away per country: a country's points that differ only
  * in them make up one value, their sum, so those dimensions must be additive. A country whose points
  * there carry no numeric value is left out.
+ *
+ * <p>With a {@code shareOf} dimension, each country's values are first turned into its shares over that
+ * dimension ({@link ShareCalculator}), after folding; a country with any non-numeric folded part has no
+ * value there, so it gets no share in that group.
  */
 public final class AllCountriesAggregationCalculator {
 
@@ -34,15 +38,25 @@ public final class AllCountriesAggregationCalculator {
     private AllCountriesAggregationCalculator() {
     }
 
-    /** {@link #aggregate(IndicatorResult, Set, List)} with no dimension folded. */
+    /** {@link #aggregate(IndicatorResult, Set, String, List)} with no dimension folded and no shares. */
     public static List<IndicatorDataPoint> aggregate(IndicatorResult byCountry, List<AggregationType> types) {
-        return aggregate(byCountry, Set.of(), types);
+        return aggregate(byCountry, Set.of(), null, types);
     }
 
-    /** @throws IllegalArgumentException if a point of {@code byCountry} has no country */
+    /** {@link #aggregate(IndicatorResult, Set, String, List)} with no shares. */
     public static List<IndicatorDataPoint> aggregate(
             IndicatorResult byCountry, Set<String> folded, List<AggregationType> types) {
-        Map<Map<String, Object>, Map<String, List<Number>>> valuesByGroup = new LinkedHashMap<>();
+        return aggregate(byCountry, folded, null, types);
+    }
+
+    /**
+     * @param shareOf the dimension to aggregate each country's shares over instead of its values; null for
+     *                the values
+     * @throws IllegalArgumentException if a point of {@code byCountry} has no country
+     */
+    public static List<IndicatorDataPoint> aggregate(
+            IndicatorResult byCountry, Set<String> folded, String shareOf, List<AggregationType> types) {
+        Map<Map<String, Object>, Map<String, List<Number>>> partsByGroup = new LinkedHashMap<>();
         for (IndicatorDataPoint point : byCountry.data()) {
             Object country = point.dimensions().get(COUNTRY);
             if (country == null) {
@@ -51,17 +65,34 @@ public final class AllCountriesAggregationCalculator {
             Map<String, Object> group = new LinkedHashMap<>(point.dimensions());
             group.remove(COUNTRY);
             group.keySet().removeAll(folded);
-            Map<String, List<Number>> values = valuesByGroup.computeIfAbsent(group, k -> new LinkedHashMap<>());
+            Map<String, List<Number>> parts = partsByGroup.computeIfAbsent(group, k -> new LinkedHashMap<>());
             if (point.value() instanceof Number value) {
-                values.computeIfAbsent(country.toString(), k -> new ArrayList<>()).add(value);
+                parts.computeIfAbsent(country.toString(), k -> new ArrayList<>()).add(value);
+            } else if (shareOf != null) {
+                parts.computeIfAbsent(country.toString(), k -> new ArrayList<>()).add(null);
             }
         }
-
-        List<IndicatorDataPoint> aggregated = new ArrayList<>();
-        valuesByGroup.forEach((group, valuesByCountry) -> {
+        Map<Map<String, Object>, Map<String, Number>> valuesByGroup = new LinkedHashMap<>();
+        partsByGroup.forEach((group, partsByCountry) -> {
             Map<String, Number> values = new LinkedHashMap<>();
-            valuesByCountry.forEach((country, parts) -> values.put(country,
-                parts.size() == 1 ? parts.get(0) : (Number) NumericAggregation.apply(AggregationType.SUM, parts)));
+            partsByCountry.forEach((country, parts) -> values.put(country, fold(parts)));
+            valuesByGroup.put(group, values);
+        });
+        return aggregateValues(shareOf == null ? valuesByGroup : ShareCalculator.shares(valuesByGroup, shareOf), types);
+    }
+
+    /** The sum of {@code parts}; null when one of them is unknown (null). */
+    private static Number fold(List<Number> parts) {
+        if (parts.contains(null)) {
+            return null;
+        }
+        return parts.size() == 1 ? parts.get(0) : (Number) NumericAggregation.apply(AggregationType.SUM, parts);
+    }
+
+    private static List<IndicatorDataPoint> aggregateValues(
+            Map<Map<String, Object>, Map<String, Number>> valuesByGroup, List<AggregationType> types) {
+        List<IndicatorDataPoint> aggregated = new ArrayList<>();
+        valuesByGroup.forEach((group, values) -> {
             List<Number> numbers = List.copyOf(values.values());
             for (AggregationType type : types) {
                 Object value = NumericAggregation.apply(type, numbers);

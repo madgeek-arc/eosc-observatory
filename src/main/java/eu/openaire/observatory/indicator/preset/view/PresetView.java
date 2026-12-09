@@ -42,8 +42,14 @@ import java.util.Set;
  *
  * <p>{@code statisticsFolded} names the dimensions the aggregations across all countries sum away per
  * country: the per-country query never groups by them, and a country's rows that differ only in them
- * are added up before the countries are aggregated. Empty for most cells. Neither of these two is
- * serialized.
+ * are added up before the countries are aggregated. Empty for most cells.
+ *
+ * <p>{@code statisticsShareOf} names the dimension the statistics can be given as shares over: each
+ * holder's value divided by its total over that dimension's members, computed after folding. It is
+ * never folded, and the cell must group by it. {@code statisticsAlreadyShare} marks a cell whose
+ * values are shares already, so its statistics are shares as they are. At most one of the two is set.
+ *
+ * <p>None of these four is serialized.
  *
  * <p>{@code format} and {@code allowedSeriesAggregations} describe the payload this cell's query
  * returns. They are left unset in view templates and resolved by {@link #resolvedAgainst} from the
@@ -73,6 +79,8 @@ public record PresetView(
     @JsonInclude(JsonInclude.Include.NON_NULL) ViewQuery viewQuery,
     @JsonIgnore boolean classificationBreakdown,
     @JsonIgnore Set<String> statisticsFolded,
+    @JsonIgnore String statisticsShareOf,
+    @JsonIgnore boolean statisticsAlreadyShare,
     @JsonInclude(JsonInclude.Include.NON_NULL) IndicatorFormat format,
     @JsonIgnore List<SeriesAggregationType> allowedSeriesAggregations,
     @JsonIgnore List<AggregationType> allowedAllCountriesAggregations,
@@ -92,6 +100,12 @@ public record PresetView(
         }
         renderStyles = List.copyOf(renderStyles);
         statisticsFolded = statisticsFolded == null ? Set.of() : Set.copyOf(statisticsFolded);
+        if (statisticsShareOf != null && statisticsFolded.contains(statisticsShareOf)) {
+            throw new IllegalArgumentException("statisticsShareOf " + statisticsShareOf + " cannot be folded");
+        }
+        if (statisticsShareOf != null && statisticsAlreadyShare) {
+            throw new IllegalArgumentException("A view's statistics are either derived shares or already shares");
+        }
         allowedSeriesAggregations = allowedSeriesAggregations == null ? List.of() : List.copyOf(allowedSeriesAggregations);
         allowedAllCountriesAggregations = allowedAllCountriesAggregations == null
             ? List.of() : List.copyOf(allowedAllCountriesAggregations);
@@ -100,7 +114,7 @@ public record PresetView(
     /** A view with its own render styles and selector that runs its preset's query. */
     public PresetView(CountryScope countryScope, TimeScope timeScope, List<RenderStyleOption> renderStyles,
                       ViewSelector selector, boolean fullWidth) {
-        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, false, Set.of(), null, List.of(), List.of(), false);
+        this(countryScope, timeScope, renderStyles, selector, fullWidth, null, false, Set.of(), null, false, null, List.of(), List.of(), false);
     }
 
     /** A single-style view with no selector, not full-width — the common case. */
@@ -116,36 +130,55 @@ public record PresetView(
     /** A copy with {@code fullWidth} set — used by the catalog to mark every view of a full-width preset. */
     public PresetView withFullWidth(boolean fullWidth) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            classificationBreakdown, statisticsFolded, statisticsShareOf, statisticsAlreadyShare, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
             wholeScopeAvailable);
     }
 
     /** A copy carrying a different set of switchable render styles — the cell and selector stay the same. */
     public PresetView withRenderStyles(List<RenderStyleOption> renderStyles) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            classificationBreakdown, statisticsFolded, statisticsShareOf, statisticsAlreadyShare, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
             wholeScopeAvailable);
     }
 
     /** A copy that runs {@code viewQuery} instead of its preset's query; the selector is dropped. */
     public PresetView withViewQuery(ViewQuery viewQuery) {
         return new PresetView(countryScope, timeScope, renderStyles, null, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            classificationBreakdown, statisticsFolded, statisticsShareOf, statisticsAlreadyShare, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
             wholeScopeAvailable);
     }
 
     /** A copy whose data is also grouped by {@code classification} where its indicator binds it for grouping. */
     public PresetView withClassificationBreakdown() {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            true, statisticsFolded, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            true, statisticsFolded, statisticsShareOf, statisticsAlreadyShare, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
             wholeScopeAvailable);
     }
 
     /** A copy whose aggregations across all countries sum {@code dimensions} away per country. */
     public PresetView withStatisticsFolded(String... dimensions) {
         return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, Set.of(dimensions), format, allowedSeriesAggregations, allowedAllCountriesAggregations,
+            classificationBreakdown, Set.of(dimensions), statisticsShareOf, statisticsAlreadyShare, format, allowedSeriesAggregations, allowedAllCountriesAggregations,
             wholeScopeAvailable);
+    }
+
+    /** A copy whose aggregations across all countries can be of each country's shares over {@code dimension}. */
+    public PresetView withStatisticsShareOf(String dimension) {
+        return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
+            classificationBreakdown, statisticsFolded, dimension, false, format, allowedSeriesAggregations,
+            allowedAllCountriesAggregations, wholeScopeAvailable);
+    }
+
+    /** A copy whose values are shares already, so its statistics are shares as they are. */
+    public PresetView withStatisticsAlreadyShare() {
+        return new PresetView(countryScope, timeScope, renderStyles, selector, fullWidth, viewQuery,
+            classificationBreakdown, statisticsFolded, null, true, format, allowedSeriesAggregations,
+            allowedAllCountriesAggregations, wholeScopeAvailable);
+    }
+
+    /** Whether this cell's statistics can be given as shares. */
+    public boolean offersShares() {
+        return statisticsShareOf != null || statisticsAlreadyShare;
     }
 
     /** {@code groupBy} without {@link #statisticsFolded()}: the grouping the aggregations across all countries keep. */
@@ -162,6 +195,9 @@ public record PresetView(
      * {@link eu.openaire.observatory.indicator.model.ScopeRollup}.
      */
     public PresetView resolvedAgainst(IndicatorDefinition queried, List<String> groupBy) {
+        if (statisticsShareOf != null && !statisticsGroupBy(groupBy).contains(statisticsShareOf)) {
+            throw new IllegalStateException("statisticsShareOf " + statisticsShareOf + " is not grouped by: " + groupBy);
+        }
         AggregationType aggregation = queried.defaultAggregation(groupBy);
         List<SeriesAggregationType> seriesAggregations = timeScope == TimeScope.SINGLE_YEAR
             ? List.of()
@@ -170,7 +206,7 @@ public record PresetView(
             .map(RenderStyleOption::withDerivedDisplayFormat)
             .toList();
         return new PresetView(countryScope, timeScope, resolvedStyles, selector, fullWidth, viewQuery,
-            classificationBreakdown, statisticsFolded, queried.resultShape(aggregation).format(), seriesAggregations,
+            classificationBreakdown, statisticsFolded, statisticsShareOf, statisticsAlreadyShare, queried.resultShape(aggregation).format(), seriesAggregations,
             queried.allCountriesAggregations(statisticsGroupBy(groupBy)), queried.scopeRollup().available());
     }
 

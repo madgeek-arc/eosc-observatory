@@ -8,6 +8,7 @@ import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.openaire.OpenAireQueryException;
 import eu.openaire.observatory.indicator.preset.statistics.PresetStatistics;
+import eu.openaire.observatory.indicator.preset.statistics.StatisticsBasis;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsBlock;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsMethod;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsNote;
@@ -340,7 +341,7 @@ class PresetStatisticsServiceTest {
         answerByStatusAndType("accessStatus");
 
         PresetStatistics statistics = service().compute(PRESETS.get("od-8"),
-            new PresetStatisticsScope(2019, 2023, List.of(AggregationType.AVG), true), ACTOR);
+            new PresetStatisticsScope(2019, 2023, List.of(AggregationType.AVG), true, StatisticsBasis.VALUE), ACTOR);
 
         assertThat(executedQueries(2)).extracting(IndicatorQuery::groupBy).containsExactlyInAnyOrder(
             List.of("accessStatus", "classification"), List.of("accessStatus", "country"));
@@ -354,6 +355,9 @@ class PresetStatisticsServiceTest {
         assertThat(statistics.block(WHOLE_SCOPE).orElseThrow().data()).hasSize(4).allSatisfy(point ->
             assertThat(point.dimensions()).containsKey("classification"));
         assertThat(statistics.block(WHOLE_SCOPE).orElseThrow().note().method()).isEqualTo(StatisticsMethod.DEDUPLICATED_SCOPE);
+        assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().format()).isEqualTo(IndicatorFormat.NUMBER);
+        assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().note().basis()).isEqualTo(StatisticsBasis.VALUE);
+        assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().note().shareOf()).isNull();
     }
 
     @Test
@@ -361,11 +365,135 @@ class PresetStatisticsServiceTest {
         answerByStatusAndType("oaLicenseStatus");
 
         PresetStatistics statistics = service().compute(PRESETS.get("oa-9"),
-            new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), false), ACTOR);
+            new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), false, StatisticsBasis.VALUE), ACTOR);
 
         assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().data())
             .extracting(point -> point.dimensions().get("oaLicenseStatus"), IndicatorDataPoint::value, IndicatorDataPoint::memberCount)
             .containsExactlyInAnyOrder(tuple("OA", 30.0, 2), tuple("CLOSED", 30.0, 2));
+    }
+
+    // --- shares ---------------------------------------------------------------------------------------
+
+    /** Answers oa-9's per-country query (GR 25 % OA, IT 60 % OA) and its whole-scope query (30 % of articles, 50 % of books). */
+    private void answerOpenAccessDistribution() {
+        when(queryService.execute(any(), any())).thenAnswer(invocation -> {
+            IndicatorQuery query = invocation.getArgument(0);
+            String status = "oaLicenseStatus";
+            List<IndicatorDataPoint> data = groupsByCountry(query)
+                ? List.of(
+                    row(status, "OA", "GR", "Article", 1L), row(status, "OA", "GR", "Book", 0L),
+                    row(status, "CLOSED", "GR", "Article", 3L),
+                    row(status, "OA", "IT", "Article", 30L), row(status, "OA", "IT", "Book", 30L),
+                    row(status, "CLOSED", "IT", "Article", 40L))
+                : List.of(
+                    row(status, "OA", null, "Article", 30L), row(status, "CLOSED", null, "Article", 70L),
+                    row(status, "OA", null, "Book", 50L), row(status, "CLOSED", null, "Book", 50L));
+            return new IndicatorResult(null, List.of(), data, new QueryExecutionMetadata(Instant.EPOCH, false, FORTY_ONE));
+        });
+    }
+
+    @Test
+    void aDistributionPresetDefaultsToEachCountrysSharesAndEuropesSharesPerType() {
+        answerOpenAccessDistribution();
+
+        PresetStatistics statistics = service().compute(PRESETS.get("oa-9"),
+            new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG, AggregationType.MAX), true), ACTOR);
+
+        StatisticsBlock across = statistics.block(ACROSS_COUNTRIES).orElseThrow();
+        assertThat(across.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(across.note().basis()).isEqualTo(StatisticsBasis.SHARE);
+        assertThat(across.note().shareOf()).isEqualTo("oaLicenseStatus");
+        assertThat(across.note().text()).contains("share, in %, of its own total over oaLicenseStatus");
+        assertThat(across.data())
+            .extracting(point -> point.dimensions().get("oaLicenseStatus"), point -> point.dimensions().get("aggregation"),
+                IndicatorDataPoint::value, IndicatorDataPoint::extremeMember)
+            .containsExactlyInAnyOrder(
+                tuple("OA", "AVG", 42.5, null), tuple("OA", "MAX", 60.0, "IT"),
+                tuple("CLOSED", "AVG", 57.5, null), tuple("CLOSED", "MAX", 75.0, "GR"));
+
+        StatisticsBlock whole = statistics.block(WHOLE_SCOPE).orElseThrow();
+        assertThat(whole.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(whole.note().shareOf()).isEqualTo("oaLicenseStatus");
+        assertThat(whole.data())
+            .extracting(point -> point.dimensions().get("oaLicenseStatus"), point -> point.dimensions().get("classification"),
+                IndicatorDataPoint::value)
+            .containsExactlyInAnyOrder(
+                tuple("OA", "Article", 30.0), tuple("CLOSED", "Article", 70.0),
+                tuple("OA", "Book", 50.0), tuple("CLOSED", "Book", 50.0));
+    }
+
+    /** Answers inv-2's per-country query: GR invests 1 in OPEN_DATA and 3 in SOFTWARE, IT 30 in OPEN_DATA and has no SOFTWARE answer. */
+    private void answerInvestmentByArea() {
+        List<IndicatorDataPoint> data = List.of(
+            investment("GR", "OPEN_DATA", 1L), investment("GR", "SOFTWARE", 3L), investment("IT", "OPEN_DATA", 30L));
+        when(queryService.execute(any(), any()))
+            .thenReturn(new IndicatorResult(null, List.of(), data, new QueryExecutionMetadata(Instant.EPOCH, false, FORTY_ONE)));
+    }
+
+    private static IndicatorDataPoint investment(String country, String area, long value) {
+        Map<String, Object> dimensions = new LinkedHashMap<>();
+        dimensions.put(IndicatorCodes.INVESTMENT_AREA_DIMENSION, area);
+        dimensions.put(IndicatorCodes.COUNTRY_DIMENSION, country);
+        dimensions.put("period", "2023");
+        return new IndicatorDataPoint(dimensions, value);
+    }
+
+    @Test
+    void theInvestmentsByAreaAverageEachAreaAsAmountsOrAsEachCountrysShares() {
+        answerInvestmentByArea();
+
+        StatisticsBlock amounts = service().compute(PRESETS.get("inv-2"),
+                new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), false, StatisticsBasis.VALUE), ACTOR)
+            .block(ACROSS_COUNTRIES).orElseThrow();
+        assertThat(amounts.format()).isEqualTo(IndicatorFormat.CURRENCY);
+        assertThat(amounts.data())
+            .extracting(point -> point.dimensions().get(IndicatorCodes.INVESTMENT_AREA_DIMENSION), IndicatorDataPoint::value,
+                IndicatorDataPoint::memberCount)
+            .containsExactlyInAnyOrder(tuple("OPEN_DATA", 15.5, 2), tuple("SOFTWARE", 3.0, 1));
+
+        StatisticsBlock shares = service().compute(PRESETS.get("inv-2"),
+                new PresetStatisticsScope(2023, 2023, List.of(AggregationType.AVG), false), ACTOR)
+            .block(ACROSS_COUNTRIES).orElseThrow();
+        assertThat(shares.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(shares.note().shareOf()).isEqualTo(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
+        assertThat(shares.data())
+            .extracting(point -> point.dimensions().get(IndicatorCodes.INVESTMENT_AREA_DIMENSION), IndicatorDataPoint::value,
+                IndicatorDataPoint::memberCount)
+            .containsExactlyInAnyOrder(tuple("OPEN_DATA", 25.0, 1), tuple("SOFTWARE", 75.0, 1));
+    }
+
+    @Test
+    void sharesAreRejectedOnAPresetIndicatorWithoutThem() {
+        assertThatThrownBy(() -> service().compute(PRESETS.get("oa-3"),
+                new PresetStatisticsScope(2021, 2023, List.of(AggregationType.AVG), false, StatisticsBasis.SHARE), ACTOR))
+            .isInstanceOf(InvalidPresetScopeException.class)
+            .hasMessageContaining("basis=SHARE");
+    }
+
+    @Test
+    void anIndicatorOfSharesAlreadyIsAShareAsItIs() {
+        answer();
+
+        PresetStatistics statistics = service().compute(PRESETS.get("oa-1"),
+            new PresetStatisticsScope(2021, 2023, List.of(AggregationType.AVG), true, StatisticsBasis.SHARE), ACTOR);
+
+        StatisticsBlock across = statistics.block(ACROSS_COUNTRIES).orElseThrow();
+        assertThat(across.data()).extracting(IndicatorDataPoint::value).containsExactly(30.0);
+        assertThat(across.format()).isEqualTo(IndicatorFormat.PERCENTAGE);
+        assertThat(across.note().basis()).isEqualTo(StatisticsBasis.SHARE);
+        assertThat(across.note().shareOf()).isNull();
+        assertThat(statistics.block(WHOLE_SCOPE).orElseThrow().data()).extracting(IndicatorDataPoint::value)
+            .containsExactly(WHOLE_SCOPE_VALUE);
+    }
+
+    @Test
+    void aPresetIndicatorWithoutSharesDefaultsToItsValues() {
+        answer();
+
+        PresetStatistics statistics = service().compute(PRESETS.get("oa-3"), AVG_MAX_WHOLE, ACTOR);
+
+        assertThat(statistics.block(ACROSS_COUNTRIES).orElseThrow().note().basis()).isEqualTo(StatisticsBasis.VALUE);
+        assertThat(statistics.block(WHOLE_SCOPE).orElseThrow().note().basis()).isEqualTo(StatisticsBasis.VALUE);
     }
 
     // --- failures -------------------------------------------------------------------------------------

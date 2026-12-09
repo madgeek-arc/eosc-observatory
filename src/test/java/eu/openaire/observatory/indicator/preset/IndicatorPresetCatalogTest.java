@@ -588,7 +588,7 @@ class IndicatorPresetCatalogTest {
     private IndicatorPreset presetWithViewQuery(ViewQuery viewQuery, ViewSelector selector) {
         PresetView view = new PresetView(
             CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR,
-            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, false, Set.of(), null, List.of(), List.of(), false);
+            List.of(new RenderStyleOption(RenderStyle.COUNT_BY_AREA_WITH_AVERAGE, null)), selector, false, viewQuery, false, Set.of(), null, false, null, List.of(), List.of(), false);
         return IndicatorPreset.builder("test-1", "Test", IndicatorGroup.NATIONAL_MONITORING)
             .views(List.of(view)).indicatorCode(IndicatorCodes.MONITORED_AREAS_COUNT).order(1).build();
     }
@@ -822,10 +822,11 @@ class IndicatorPresetCatalogTest {
     }
 
     @Test
-    void theInvestmentByAreaPresetComputesItsStatisticsAcrossEveryArea() {
+    void theInvestmentByAreaPresetComputesItsStatisticsPerArea() {
         for (PresetView view : catalog.get("inv-2").views()) {
             String cell = view.countryScope() + "/" + view.timeScope();
-            assertThat(view.statisticsFolded()).as(cell).containsExactly(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
+            assertThat(view.statisticsFolded()).as(cell).isEmpty();
+            assertThat(view.statisticsShareOf()).as(cell).isEqualTo(IndicatorCodes.INVESTMENT_AREA_DIMENSION);
             assertThat(view.allowedAllCountriesAggregations()).as(cell)
                 .containsExactly(AggregationType.AVG, AggregationType.MEDIAN, AggregationType.MIN, AggregationType.MAX);
         }
@@ -929,5 +930,35 @@ class IndicatorPresetCatalogTest {
         assertThat(catalog.get("oa-1").computable(PresetScope.of(List.of(), 2023, 2023)
                 .withSeriesAggregations(List.of(SeriesAggregationType.AVG))).seriesAggregations())
             .isEmpty();
+    }
+
+    @Test
+    void thePresetIndicatorsDrawnAsSharesOfferSharesOverTheirSelectorOnEveryCellAndNoOtherDoes() {
+        Map<String, String> shareOf = Map.of(
+            "oa-9", "oaLicenseStatus", "od-8", "accessStatus", "ost-3", "oaLicenseStatus", "ost-4", "accessStatus",
+            "inv-2", "investmentArea");
+        assertThat(catalog.getAll()).filteredOn(preset -> !shareOf.containsKey(preset.id()))
+            .allSatisfy(preset -> assertThat(preset.views()).as(preset.id())
+                .allSatisfy(view -> assertThat(view.statisticsShareOf()).isNull()));
+        shareOf.forEach((id, dimension) -> assertThat(catalog.get(id).views()).as(id).hasSize(4).allSatisfy(view -> {
+            assertThat(view.statisticsShareOf()).isEqualTo(dimension);
+            assertThat(view.statisticsFolded()).doesNotContain(dimension);
+        }));
+    }
+
+    @Test
+    void theSharePresetIndicatorsAreSharesAlreadyAndNoOtherIs() {
+        assertThat(catalog.getAll()).allSatisfy(preset -> assertThat(preset.views()).as(preset.id())
+            .allSatisfy(view -> assertThat(view.statisticsAlreadyShare())
+                .isEqualTo(Set.of("oa-1", "od-1").contains(preset.id()))));
+    }
+
+    @Test
+    void aShareDimensionCannotBeFolded() {
+        PresetView view = new PresetView(CountryScope.ALL_COUNTRIES, TimeScope.SINGLE_YEAR, RenderStyle.SCALAR)
+            .withStatisticsFolded("accessStatus");
+
+        assertThatThrownBy(() -> view.withStatisticsShareOf("accessStatus"))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }

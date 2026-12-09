@@ -2,6 +2,7 @@ package eu.openaire.observatory.indicator.api;
 
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.preset.PresetStatisticsScope;
+import eu.openaire.observatory.indicator.preset.statistics.StatisticsBasis;
 import io.swagger.v3.oas.annotations.Parameter;
 
 import java.util.List;
@@ -20,9 +21,14 @@ public record PresetStatisticsRequest(
     List<AggregationType> aggregations,
     @Parameter(description = "Whether to include the value over the whole geographic scope; only for a preset"
         + " indicator whose wholeScopeAvailable is true")
-    Boolean wholeScope
+    Boolean wholeScope,
+    @Parameter(description = "VALUE for the indicator's own values, SHARE for percentage shares: each country's"
+        + " (or the whole scope's) value divided by its total over the preset indicator's share dimension, before"
+        + " the aggregations. Defaults to SHARE where the preset indicator offers it, VALUE elsewhere; SHARE"
+        + " elsewhere is rejected")
+    StatisticsBasis basis
 ) {
     public PresetStatisticsScope scope() {
-        return new PresetStatisticsScope(yearFrom, yearTo, aggregations, Boolean.TRUE.equals(wholeScope));
+        return new PresetStatisticsScope(yearFrom, yearTo, aggregations, Boolean.TRUE.equals(wholeScope), basis);
     }
 }

@@ -2,11 +2,14 @@ package eu.openaire.observatory.indicator.preset;
 
 import eu.openaire.observatory.indicator.AllCountriesAggregationCalculator;
 import eu.openaire.observatory.indicator.IndicatorQueryService;
+import eu.openaire.observatory.indicator.ShareCalculator;
 import eu.openaire.observatory.indicator.TimeSeriesAggregationCalculator;
 import eu.openaire.observatory.indicator.model.AggregationType;
 import eu.openaire.observatory.indicator.model.IndicatorCodes;
 import eu.openaire.observatory.indicator.model.IndicatorDefinition;
+import eu.openaire.observatory.indicator.model.IndicatorFormat;
 import eu.openaire.observatory.indicator.preset.statistics.PresetStatistics;
+import eu.openaire.observatory.indicator.preset.statistics.StatisticsBasis;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsBlock;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsKind;
 import eu.openaire.observatory.indicator.preset.statistics.StatisticsNotes;
@@ -51,6 +54,9 @@ import java.util.function.Supplier;
  *       over the whole geographic scope ({@link #wholeScopeQuery}), run with the aggregation of the queried
  *       indicator's {@link eu.openaire.observatory.indicator.model.ScopeRollup}.
  * </ul>
+ * Each block is of the basis {@link PresetStatisticsScope#basisFor} picks for its cell: for SHARE on a cell
+ * with a {@link PresetView#statisticsShareOf()}, the values are first turned into shares over it, per
+ * country for {@code ACROSS_COUNTRIES} (after folding) and per group for {@code WHOLE_SCOPE}.
  * What the request asks for and no cell computes is rejected; what only the cell of the requested range
  * can't compute is left out.
  *
@@ -125,7 +131,7 @@ public class PresetStatisticsService {
     /**
      * The statistics {@code scope} asks for, for {@code actor}.
      *
-     * @throws InvalidPresetScopeException                no country scope, nothing requested, or invalid years
+     * @throws InvalidPresetScopeException                nothing requested, or invalid years
      * @throws AllCountriesAggregationNotAllowedException an aggregation no view of the preset computes
      * @throws WholeScopeNotAvailableException            the whole-scope value, when no view has one
      * @throws AllCountriesQueryBusyException             no slot for the per-country query freed up in time
@@ -153,6 +159,8 @@ public class PresetStatisticsService {
             .filter(across.view().allowedAllCountriesAggregations()::contains)
             .toList();
         boolean wholeScope = whole != null && hasWholeScope(whole.view());
+        StatisticsBasis acrossBasis = across == null ? null : scope.basisFor(across.view(), preset.id());
+        StatisticsBasis wholeBasis = whole == null ? null : scope.basisFor(whole.view(), preset.id());
         if (aggregations.isEmpty() && !wholeScope) {
             return PresetStatistics.none();
         }
@@ -164,10 +172,11 @@ public class PresetStatisticsService {
             : start(() -> timed(allCountriesTimer, () -> queryService.execute(byCountryQuery, actor)), concurrent, abandoned);
         try {
             StatisticsBlock wholeBlock = wholeScope
-                ? timed(wholeScopeTimer, () -> wholeScopeBlock(preset, whole.indicator(), whole.query(), actor))
+                ? timed(wholeScopeTimer, () -> wholeScopeBlock(preset, whole, wholeBasis, actor))
                 : null;
             StatisticsBlock acrossBlock = byCountryPending == null ? null
-                : acrossCountriesBlock(across.indicator(), byCountryQuery, join(byCountryPending), folded, aggregations,
+                : acrossCountriesBlock(across, byCountryQuery, join(byCountryPending), folded, aggregations,
+                    acrossBasis, shareOf(across.view(), acrossBasis),
                     hasWholeScope(preset.wholeScopeView(scope.timeScope())));
             return PresetStatistics.of(acrossBlock, wholeBlock);
         } finally {
@@ -194,37 +203,49 @@ public class PresetStatisticsService {
         return new Cell(view, queried, preset.toCellQuery(queried, countryScope, scope.yearFrom(), scope.yearTo()));
     }
 
+    /** The dimension {@code view}'s values are turned into shares over for {@code basis}; null for none. */
+    private static String shareOf(PresetView view, StatisticsBasis basis) {
+        return basis == StatisticsBasis.SHARE ? view.statisticsShareOf() : null;
+    }
+
+    /** The format of a block of {@code basis} whose values would otherwise be in {@code format}. */
+    private static IndicatorFormat format(StatisticsBasis basis, IndicatorFormat format) {
+        return basis == StatisticsBasis.SHARE ? IndicatorFormat.PERCENTAGE : format;
+    }
+
     private static boolean hasWholeScope(PresetView view) {
         return view != null && view.wholeScopeAvailable();
     }
 
-    private StatisticsBlock acrossCountriesBlock(IndicatorDefinition queried, IndicatorQuery byCountryQuery,
-                                                 IndicatorResult byCountry, Set<String> folded,
-                                                 List<AggregationType> aggregations, boolean wholeScopeExists) {
+    private StatisticsBlock acrossCountriesBlock(Cell cell, IndicatorQuery byCountryQuery, IndicatorResult byCountry,
+                                                 Set<String> folded, List<AggregationType> aggregations,
+                                                 StatisticsBasis basis, String shareOf, boolean wholeScopeExists) {
+        IndicatorDefinition queried = cell.indicator();
         List<String> dimensions = new ArrayList<>(dimensionsOf(byCountry));
         dimensions.remove(IndicatorCodes.COUNTRY_DIMENSION);
         dimensions.removeAll(folded);
         dimensions.add(TimeSeriesAggregationCalculator.AGGREGATION_DIMENSION);
         return new StatisticsBlock(
             StatisticsKind.ACROSS_COUNTRIES,
-            StatisticsNotes.acrossCountries(coveredScope(byCountry), folded, aggregations, wholeScopeExists),
-            queried.resultShape(queried.defaultAggregation(byCountryQuery.groupBy())).format(),
+            StatisticsNotes.acrossCountries(coveredScope(byCountry), folded, aggregations, wholeScopeExists, basis, shareOf),
+            format(basis, queried.resultShape(queried.defaultAggregation(byCountryQuery.groupBy())).format()),
             dimensions,
             byCountry.exclusions(),
-            AllCountriesAggregationCalculator.aggregate(byCountry, folded, aggregations));
+            AllCountriesAggregationCalculator.aggregate(byCountry, folded, shareOf, aggregations));
     }
 
-    private StatisticsBlock wholeScopeBlock(IndicatorPreset preset, IndicatorDefinition queried, IndicatorQuery cell,
-                                            ActorContext actor) {
-        IndicatorQuery query = wholeScopeQuery(cell, queried);
+    private StatisticsBlock wholeScopeBlock(IndicatorPreset preset, Cell cell, StatisticsBasis basis, ActorContext actor) {
+        IndicatorDefinition queried = cell.indicator();
+        IndicatorQuery query = wholeScopeQuery(cell.query(), queried);
         IndicatorResult result = queryService.execute(query, actor);
+        String shareOf = shareOf(cell.view(), basis);
         return new StatisticsBlock(
             StatisticsKind.WHOLE_SCOPE,
-            StatisticsNotes.wholeScope(queried.scopeRollup(), coveredScope(result)),
-            queried.resultShape(queried.scopeAggregation(query.groupBy())).format(),
+            StatisticsNotes.wholeScope(queried.scopeRollup(), coveredScope(result), basis, shareOf),
+            format(basis, queried.resultShape(queried.scopeAggregation(query.groupBy())).format()),
             dimensionsOf(result),
             result.exclusions(),
-            valueLabeler.relabel(preset, result.data()));
+            valueLabeler.relabel(preset, shareOf == null ? result.data() : ShareCalculator.shares(result.data(), shareOf)));
     }
 
     private static List<String> dimensionsOf(IndicatorResult result) {

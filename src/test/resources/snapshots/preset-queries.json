@@ -23735,12 +23735,12 @@
     },
     "seriesAggregations" : [ ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2023,
         "to" : 2023,
@@ -23787,12 +23787,12 @@
     },
     "seriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2019,
         "to" : 2023,
@@ -23843,12 +23843,12 @@
     },
     "seriesAggregations" : [ ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2023,
         "to" : 2023,
@@ -23899,12 +23899,12 @@
     },
     "seriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2019,
         "to" : 2023,
@@ -23955,12 +23955,12 @@
     },
     "seriesAggregations" : [ ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2023,
         "to" : 2023,
@@ -24011,12 +24011,12 @@
     },
     "seriesAggregations" : [ "AVG", "MEDIAN", "LAST", "CHANGE" ],
     "allCountriesAggregations" : [ "AVG", "MEDIAN", "MIN", "MAX" ],
-    "folded" : [ "investmentArea" ],
+    "folded" : [ ],
     "allCountriesQuery" : {
       "indicatorCode" : "oa.financial_investment",
       "aggregation" : null,
       "filters" : [ ],
-      "groupBy" : [ "country" ],
+      "groupBy" : [ "investmentArea", "country" ],
       "timeSeries" : {
         "from" : 2019,
         "to" : 2023,

@@ -9,6 +9,7 @@ import eu.openaire.observatory.indicator.preset.PresetStatisticsScope;
 import eu.openaire.observatory.indicator.preset.PresetStatisticsService;
 import eu.openaire.observatory.indicator.preset.WholeScopeNotAvailableException;
 import eu.openaire.observatory.indicator.preset.statistics.PresetStatistics;
+import eu.openaire.observatory.indicator.preset.statistics.StatisticsBasis;
 import eu.openaire.observatory.indicator.validation.ActorContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,25 @@ class IndicatorPresetStatisticsEndpointTest {
             .andExpect(status().isOk());
 
         assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(null, 2023, List.of(), true));
+    }
+
+    @Test
+    void bindsTheBasis() throws Exception {
+        mockMvc.perform(get("/indicators/presets/oa-1/statistics")
+                .param("yearTo", "2023").param("aggregations", "AVG").param("basis", "VALUE"))
+            .andExpect(status().isOk());
+
+        assertThat(requestedScope()).isEqualTo(new PresetStatisticsScope(null, 2023,
+            List.of(AggregationType.AVG), false, StatisticsBasis.VALUE));
+    }
+
+    @Test
+    void anUnknownBasisIsABadRequestNamingTheParameter() throws Exception {
+        mockMvc.perform(get("/indicators/presets/oa-1/statistics")
+                .param("yearTo", "2023").param("aggregations", "AVG").param("basis", "PERCENT"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(containsString("basis")));
+        verifyNoInteractions(statistics);
     }
 
     @Test
