@@ -24,38 +24,81 @@ import freemarker.template.Configuration;
 import gr.athenarc.messaging.domain.Correspondent;
 import gr.athenarc.messaging.dto.MessageDTO;
 import gr.athenarc.messaging.dto.ThreadDTO;
+import gr.athenarc.messaging.mailer.domain.EmailMessage;
 import gr.athenarc.messaging.mailer.service.Mailer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class EmailServiceTest {
 
-    @Test
-    void messageEmailLinksToTheConversation() {
+    private final GroupService groupService = mock(GroupService.class);
+    private EmailService service;
+
+    @BeforeEach
+    void setUp() {
         Configuration freemarker = new Configuration(Configuration.VERSION_2_3_32);
         freemarker.setTemplateLoader(new ClassTemplateLoader(getClass(), "/templates"));
         ApplicationProperties properties = new ApplicationProperties();
         properties.setLoginRedirect("https://observatory.example.org/home");
-        EmailService service = new EmailService(mock(Mailer.class), mock(GroupService.class), mock(UserService.class),
+        service = new EmailService(mock(Mailer.class), groupService, mock(UserService.class),
                 freemarker, "no-reply@example.org", properties);
+    }
 
+    @Test
+    void groupRecipientsGetALinkToTheConversation() {
+        when(groupService.getUserIds("sh-country-GR")).thenReturn(Set.of("member@example.org"));
+        Correspondent to = new Correspondent();
+        to.setGroupId("sh-country-GR");
+
+        EmailMessage email = emailTo(to, "member@example.org");
+
+        assertTrue(email.getText().contains(
+                "href=\"https://observatory.example.org/contributions/sh-country-GR/messages/t1\""), email.getText());
+        assertCompleteMessage(email);
+    }
+
+    @Test
+    void externalRecipientsGetNoLink() {
+        Correspondent to = new Correspondent();
+        to.setEmail("external@example.com");
+
+        EmailMessage email = emailTo(to, "external@example.com");
+
+        assertFalse(email.getText().contains("You can reply to this conversation"), email.getText());
+        assertFalse(email.getText().contains("/messages/"), email.getText());
+        assertCompleteMessage(email);
+    }
+
+    private EmailMessage emailTo(Correspondent to, String address) {
         Correspondent from = new Correspondent();
         from.setName("Jane Doe");
         MessageDTO message = new MessageDTO();
         message.setFrom(from);
-        message.setBody("Hello");
+        message.setTo(List.of(to));
+        message.setBody("<p>Hello</p>");
         ThreadDTO thread = new ThreadDTO();
         thread.setId("t1");
         thread.setSubject("Question");
         thread.setMessages(List.of(message));
 
-        String body = service.createEmailBody(thread, "sh-country-GR", "emails/message.ftlh");
+        return service.createEmails(thread, "no-reply@example.org").stream()
+                .filter(email -> email.getBcc().contains(address))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no email sent to " + address));
+    }
 
-        assertTrue(body.contains(
-                "href=\"https://observatory.example.org/contributions/sh-country-GR/messages/t1\""), body);
+    private void assertCompleteMessage(EmailMessage email) {
+        assertTrue(email.getText().contains("Jane Doe"));
+        assertTrue(email.getText().contains("Question"));
+        assertTrue(email.getText().contains("<p>Hello</p>"));
+        assertTrue(email.getText().stripTrailing().endsWith("</html>"));
     }
 }
