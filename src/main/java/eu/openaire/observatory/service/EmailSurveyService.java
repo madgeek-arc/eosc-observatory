@@ -33,20 +33,22 @@ import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.StringWriter;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
 public class EmailSurveyService {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailSurveyService.class);
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("dd MMM yyyy");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy").withZone(ZoneId.systemDefault());
 
     private final Mailer mailClient;
     private final CrudService<Stakeholder> stakeholderCrudService;
@@ -90,16 +92,11 @@ public class EmailSurveyService {
     public void notifySurveyStart(String surveyId) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("startDate", survey.getSubmissionStartAt() != null ? DATE_FORMAT.format(survey.getSubmissionStartAt()) : "N/A");
-            data.put("url", buildSurveyUrl(surveyId));
+            data.put("startDate", survey.getSubmissionStartAt() != null ? DATE_FORMAT.format(survey.getSubmissionStartAt().toInstant()) : "N/A");
 
-            String body = renderTemplate("emails/inlined-css/survey_start.ftlh", data);
-            sendBcc("Survey started: " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Survey started: " + survey.getName(), "emails/inlined-css/survey_start.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey start notification [surveyId={}]", surveyId, e);
         }
@@ -108,34 +105,25 @@ public class EmailSurveyService {
     public void notifySurveyEnd(String surveyId) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("endDate", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt()) : "N/A");
-            data.put("url", buildSurveyUrl(surveyId));
+            data.put("endDate", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
 
-            String body = renderTemplate("emails/inlined-css/survey_end.ftlh", data);
-            sendBcc("Survey closed: " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Survey closed: " + survey.getName(), "emails/inlined-css/survey_end.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey end notification [surveyId={}]", surveyId, e);
         }
     }
 
+    @Async
     public void notifyDeadlineChange(String surveyId, Date newDeadline) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("newDeadline", newDeadline != null ? DATE_FORMAT.format(newDeadline) : "N/A");
-            data.put("url", buildSurveyUrl(surveyId));
+            data.put("newDeadline", newDeadline != null ? DATE_FORMAT.format(newDeadline.toInstant()) : "N/A");
 
-            String body = renderTemplate("emails/inlined-css/deadline_change.ftlh", data);
-            sendBcc("Deadline updated: " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Deadline updated: " + survey.getName(), "emails/inlined-css/deadline_change.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline change notification [surveyId={}]", surveyId, e);
         }
@@ -144,17 +132,12 @@ public class EmailSurveyService {
     public void notifyDeadlineApproaching(String surveyId, int daysLeft) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt()) : "N/A");
+            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
             data.put("daysLeft", daysLeft);
-            data.put("url", buildSurveyUrl(surveyId));
 
-            String body = renderTemplate("emails/inlined-css/deadline_approaching.ftlh", data);
-            sendBcc("Reminder: " + daysLeft + " days left — " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Reminder: " + daysLeft + " days left — " + survey.getName(), "emails/inlined-css/deadline_approaching.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline approaching notification [surveyId={}]", surveyId, e);
         }
@@ -163,34 +146,25 @@ public class EmailSurveyService {
     public void notifyDeadlineDay(String surveyId) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt()) : "N/A");
-            data.put("url", buildSurveyUrl(surveyId));
+            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
 
-            String body = renderTemplate("emails/inlined-css/deadline_day.ftlh", data);
-            sendBcc("Last day to submit: " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Last day to submit: " + survey.getName(), "emails/inlined-css/deadline_day.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline day notification [surveyId={}]", surveyId, e);
         }
     }
 
+    @Async
     public void notifyReopened(String surveyId) {
         try {
             Model survey = modelService.get(surveyId);
-            Set<String> recipients = getStakeholderEmailsForSurvey(survey);
-            if (recipients.isEmpty()) return;
-
             Map<String, Object> data = new HashMap<>();
             data.put("surveyName", survey.getName());
-            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt()) : null);
-            data.put("url", buildSurveyUrl(surveyId));
+            data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : null);
 
-            String body = renderTemplate("emails/inlined-css/survey_reopened.ftlh", data);
-            sendBcc("Survey reopened: " + survey.getName(), body, recipients);
+            notifyStakeholders(survey, "Survey reopened: " + survey.getName(), "emails/inlined-css/survey_reopened.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey reopened notification [surveyId={}]", surveyId, e);
         }
@@ -251,7 +225,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("stakeholderName", stakeholder.getName());
             data.put("validatedBy", resolveDisplayName(validatedBy));
-            data.put("date", DATE_FORMAT.format(new Date()));
+            data.put("date", DATE_FORMAT.format(Instant.now()));
             data.put("url", buildReviewUrl(group.getId(), answer));
 
             String body = renderTemplate("emails/inlined-css/survey_answer_validated.ftlh", data);
@@ -320,16 +294,40 @@ public class EmailSurveyService {
         return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
-    private Set<String> getStakeholderEmailsForSurvey(Model survey) {
-        Set<String> emails = new HashSet<>();
+    /**
+     * <p>Sends one BCC email per stakeholder of the survey's type, each linking to that stakeholder's own
+     * survey page.</p>
+     * <p>A user belonging to several stakeholders is mailed once, for the first one by id. Users count as
+     * mailed only after a successful send, so a failure leaves them eligible for a later stakeholder.</p>
+     */
+    private void notifyStakeholders(Model survey, String subject, String template, Map<String, Object> data) {
+        Set<String> alreadyNotified = new HashSet<>();
+        for (Stakeholder stakeholder : getStakeholdersForSurvey(survey)) {
+            try {
+                Set<String> users = new HashSet<>(stakeholder.getUsers());
+                users.removeAll(alreadyNotified);
+                Set<String> recipients = filterByEmailPreference(users);
+                if (recipients.isEmpty()) continue;
+
+                Map<String, Object> stakeholderData = new HashMap<>(data);
+                stakeholderData.put("url", buildSurveyUrl(stakeholder.getId(), survey.getId()));
+
+                sendBcc(subject, renderTemplate(template, stakeholderData), recipients);
+                alreadyNotified.addAll(users);
+            } catch (Exception e) {
+                logger.error("Failed to notify stakeholder [stakeholderId={}] about survey [surveyId={}]; "
+                        + "continuing with the remaining stakeholders", stakeholder.getId(), survey.getId(), e);
+            }
+        }
+    }
+
+    private List<Stakeholder> getStakeholdersForSurvey(Model survey) {
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(10_000);
         filter.addFilter("type", survey.getType());
-        List<Stakeholder> stakeholders = stakeholderCrudService.getAll(filter).getResults();
-        for (Stakeholder stakeholder : stakeholders) {
-            emails.addAll(stakeholder.getUsers());
-        }
-        return filterByEmailPreference(emails);
+        return stakeholderCrudService.getAll(filter).getResults().stream()
+                .sorted(Comparator.comparing(Stakeholder::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
     }
 
     private String resolveDisplayName(String userId) {
@@ -392,8 +390,14 @@ public class EmailSurveyService {
         mailClient.sendMail(email);
     }
 
-    private String buildSurveyUrl(String surveyId) {
-        return applicationProperties.getLoginRedirect() + "/mySurveys/" + surveyId;
+    /**
+     * <p>Builds the link to a stakeholder's survey page.</p>
+     * <p>The page cannot load without an answer, so the stakeholder's survey list is linked when there is none.</p>
+     */
+    private String buildSurveyUrl(String stakeholderId, String surveyId) {
+        String surveys = "/contributions/" + stakeholderId + "/mySurveys";
+        boolean hasAnswer = surveyService.getLatest(surveyId, stakeholderId) != null;
+        return applicationProperties.frontendUrl(hasAnswer ? surveys + "/" + surveyId + "/answer/view" : surveys);
     }
 
     /**
@@ -402,10 +406,9 @@ public class EmailSurveyService {
      * links to a stakeholder's answer: {@code contributions/:id/stakeholder/:stakeholderId/survey/:surveyId/view}.</p>
      */
     private String buildReviewUrl(String groupId, SurveyAnswer answer) {
-        return applicationProperties.getLoginRedirect()
-                + "/contributions/" + groupId
+        return applicationProperties.frontendUrl("/contributions/" + groupId
                 + "/stakeholder/" + answer.getStakeholderId()
                 + "/survey/" + answer.getSurveyId()
-                + "/view";
+                + "/view");
     }
 }

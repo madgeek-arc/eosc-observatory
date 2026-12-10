@@ -27,7 +27,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.StringWriter;
-import java.net.URI;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
@@ -67,7 +66,7 @@ public class InvitationEmailService {
             data.put("groupName", groupName);
             data.put("role", invitation.getRole());
             data.put("expiresAt", new SimpleDateFormat("dd MMM yyyy").format(new Date(invitation.getExpiresAt())));
-            data.put("url", acceptUrl(token));
+            data.put("url", applicationProperties.frontendUrl("/invitation/accept/" + token));
 
             StringWriter writer = new StringWriter();
             freemarkerConfig.getTemplate(TEMPLATE).process(data, writer);
@@ -85,14 +84,5 @@ public class InvitationEmailService {
             logger.warn("Failed to send invitation email for group [{}]", invitation.getGroupId(), e);
             return false;
         }
-    }
-
-    /**
-     * The accept link is rooted at the UI origin, since the configured redirect may carry a path.
-     */
-    private String acceptUrl(String token) {
-        URI base = URI.create(applicationProperties.getLoginRedirect());
-        String origin = base.getScheme() + "://" + base.getAuthority();
-        return origin + "/invitation/accept/" + token;
     }
 }

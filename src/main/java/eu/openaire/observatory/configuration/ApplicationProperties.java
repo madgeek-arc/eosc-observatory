@@ -17,7 +17,9 @@
 package eu.openaire.observatory.configuration;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.StringUtils;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
 
@@ -26,8 +28,15 @@ public class ApplicationProperties {
 
     private Set<Object> admins;
 
+    /**
+     * Public root URL of the frontend, used to build links in outgoing emails. When blank, the
+     * origin of {@link #loginRedirect} is used.
+     */
     private String baseUrl;
 
+    /**
+     * Frontend page users land on after login. May carry a path, so it is not a base for links.
+     */
     private String loginRedirect;
 
     private String logoutRedirect;
@@ -71,9 +80,43 @@ public class ApplicationProperties {
         this.admins = admins;
     }
 
-    public String getBaseUrl() { return baseUrl; }
+    /**
+     * Returns the frontend root URL without a trailing slash, or {@code null} when neither
+     * {@code base-url} nor an absolute {@code login-redirect} is configured.
+     */
+    public String getBaseUrl() {
+        if (StringUtils.hasText(baseUrl)) {
+            return StringUtils.trimTrailingCharacter(baseUrl.trim(), '/');
+        }
+        return originOf(loginRedirect);
+    }
 
     public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+
+    /**
+     * Builds an absolute link to a frontend page.
+     *
+     * @param path the page path, starting with {@code /}
+     * @throws IllegalStateException when no frontend root URL is configured
+     */
+    public String frontendUrl(String path) {
+        String base = getBaseUrl();
+        if (base == null) {
+            throw new IllegalStateException("Cannot build a frontend link: set observatory.base-url");
+        }
+        return base + path;
+    }
+
+    private static String originOf(String url) {
+        if (!StringUtils.hasText(url)) return null;
+        try {
+            URI uri = URI.create(url.trim());
+            if (uri.getScheme() == null || uri.getAuthority() == null) return null;
+            return uri.getScheme() + "://" + uri.getAuthority();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
 
     public String getLoginRedirect() { return loginRedirect; }
 
