@@ -69,6 +69,7 @@ public class NewsItemController {
     @PreAuthorize("hasAuthority('ADMIN') or isStakeholderMember(#stakeholderId)")
     public ResponseEntity<NewsItem> delete(@PathVariable("stakeholderId") String stakeholderId,
                                            @PathVariable("id") String id) throws ResourceNotFoundException {
+        newsItemService.getOfStakeholder(stakeholderId, id); // 404 when the item belongs to another stakeholder
         return ResponseEntity.ok(newsItemService.delete(id));
     }
 
@@ -86,6 +87,7 @@ public class NewsItemController {
     public ResponseEntity<NewsItem> update(@PathVariable("id") String id,
                                            @PathVariable("stakeholderId") String stakeholderId,
                                            @Valid @RequestBody NewsItemDTO dto) {
+        newsItemService.getOfStakeholder(stakeholderId, id); // 404 when the item belongs to another stakeholder
         NewsItem toUpdate = newsItemMapper.toNewsItem(dto);
         return ResponseEntity.ok(newsItemService.update(id, toUpdate));
     }
@@ -95,6 +97,7 @@ public class NewsItemController {
     public ResponseEntity<NewsItem> patch(@PathVariable("id") String id,
                                            @PathVariable("stakeholderId") String stakeholderId,
                                            @RequestBody NewsItemPatchRequest request) {
+        newsItemService.getOfStakeholder(stakeholderId, id); // 404 when the item belongs to another stakeholder
         return ResponseEntity.ok(newsItemService.patch(id, request));
     }
 
