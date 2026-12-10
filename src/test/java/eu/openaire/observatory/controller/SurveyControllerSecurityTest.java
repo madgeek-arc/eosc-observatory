@@ -1,0 +1,123 @@
+/*
+ * Copyright 2021-2026 OpenAIRE AMKE
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.openaire.observatory.controller;
+
+import eu.openaire.observatory.configuration.security.MethodSecurityConfig;
+import eu.openaire.observatory.configuration.security.MethodSecurityExpressions;
+import eu.openaire.observatory.service.AdministratorService;
+import eu.openaire.observatory.service.CoordinatorService;
+import eu.openaire.observatory.service.CrudService;
+import eu.openaire.observatory.service.SecurityService;
+import eu.openaire.observatory.service.StakeholderService;
+import eu.openaire.observatory.service.SurveyService;
+import eu.openaire.observatory.service.UserPseudonymizer;
+import eu.openaire.observatory.utils.OidcTestUtils;
+import gr.uoa.di.madgik.catalogue.controller.FormsController;
+import gr.uoa.di.madgik.catalogue.ui.domain.Model;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class SurveyControllerSecurityTest {
+
+    private final FormsController formsController = mock(FormsController.class);
+    private final MethodSecurityExpressions expressions = mock(MethodSecurityExpressions.class);
+    private final Model survey = new Model();
+    private AnnotationConfigApplicationContext context;
+    private SurveyController controller;
+
+    @BeforeEach
+    void setUp() {
+        context = new AnnotationConfigApplicationContext();
+        context.register(MethodSecurityConfig.class);
+        context.registerBean(MethodSecurityExpressions.class, () -> expressions);
+        context.registerBean(SecurityService.class, () -> mock(SecurityService.class));
+        context.registerBean(UserPseudonymizer.class, () -> mock(UserPseudonymizer.class));
+        context.registerBean(SurveyController.class, () -> new SurveyController(formsController, mock(CrudService.class),
+                mock(SurveyService.class), mock(StakeholderService.class), mock(CoordinatorService.class),
+                mock(AdministratorService.class)));
+        context.refresh();
+        controller = context.getBean(SurveyController.class);
+        survey.setType("submitted");
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+        context.close();
+    }
+
+    private static void authenticate(String... authorities) {
+        Authentication oidc = OidcTestUtils.oidcAuthentication("user@example.org");
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                oidc.getPrincipal(), "token", AuthorityUtils.createAuthorityList(authorities)));
+    }
+
+    private void update() {
+        controller.updateSurvey("survey-1", survey, SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void coordinatorOfOnlyTheSubmittedTypeIsDenied() {
+        authenticate();
+        when(expressions.isCoordinatorOfType("submitted")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, this::update);
+        verifyNoInteractions(formsController);
+    }
+
+    @Test
+    void coordinatorOfOnlyTheStoredTypeIsDenied() {
+        authenticate();
+        when(expressions.hasCoordinatorAccessOnSurvey("survey-1")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, this::update);
+        verifyNoInteractions(formsController);
+    }
+
+    @Test
+    void coordinatorOfBothTypesUpdatesTheSurvey() {
+        authenticate();
+        when(expressions.hasCoordinatorAccessOnSurvey("survey-1")).thenReturn(true);
+        when(expressions.isCoordinatorOfType("submitted")).thenReturn(true);
+
+        update();
+
+        verify(formsController).updateModel("survey-1", survey);
+    }
+
+    @Test
+    void adminUpdatesTheSurvey() {
+        authenticate("ADMIN");
+
+        update();
+
+        verify(formsController).updateModel("survey-1", survey);
+    }
+}
