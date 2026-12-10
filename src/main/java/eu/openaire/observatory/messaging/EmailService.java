@@ -41,6 +41,8 @@ import java.util.*;
 public class EmailService implements EmailOperations {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
+    private static final String TEMPLATE = "emails/message.ftlh";
+
     private final Mailer mailClient;
     private final GroupService groupService;
     private final UserService userService;
@@ -102,11 +104,7 @@ public class EmailService implements EmailOperations {
 
         for (Map.Entry<String, Set<String>> entry : userGroupEmails.entrySet()) {
             entry.setValue(filterEmailAddressesBasedOnUserPreferences(entry.getValue()));
-            if (StringUtils.hasText(entry.getKey())) {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/message.ftlh"));
-            } else {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/external-user_message.ftlh"));
-            }
+            emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue()));
         }
 
         return emails;
@@ -157,16 +155,15 @@ public class EmailService implements EmailOperations {
      * @param sender The email address to be used as sender.
      * @param group The group id of the users to send the message.
      * @param emails The email addresses of the users to send the message.
-     * @param template The path of the message template file.
      * @return {@link EmailMessage}
      */
-    EmailMessage createEmail(ThreadDTO thread, String sender, String group, Set<String> emails, String template) {
+    EmailMessage createEmail(ThreadDTO thread, String sender, String group, Set<String> emails) {
         return new EmailMessage.EmailBuilder()
                 .setFrom(sender)
 //                .setCc(ccEmails)
                 .setBcc(new ArrayList<>(emails))
                 .setSubject(thread.getSubject())
-                .setText(createEmailBody(thread, group, template))
+                .setText(createEmailBody(thread, group))
                 .setHtml(true)
                 .build();
     }
@@ -176,11 +173,10 @@ public class EmailService implements EmailOperations {
      * It contains the user, the subject of the {@link ThreadDTO thread}(conversation) and the body of the message sent.
      *
      * @param threadDTO The {@link ThreadDTO thread}(conversation).
-     * @param group The group id of the users the message is referring.
-     * @param template The path of a <a href="https://freemarker.apache.org">FreeMarker</a> template file.
+     * @param group The group id of the users the message is referring. When blank, the body has no link to the conversation.
      * @return {@link String} The body of the email to send.
      */
-    String createEmailBody(ThreadDTO threadDTO, String group, String template) {
+    String createEmailBody(ThreadDTO threadDTO, String group) {
         MessageDTO messageDTO = threadDTO.getMessages().get(threadDTO.getMessages().size() - 1);
 
         if (messageDTO.isAnonymousSender() && StringUtils.hasText(messageDTO.getFrom().getGroupId())) {
@@ -192,9 +188,11 @@ public class EmailService implements EmailOperations {
         data.put("subject", threadDTO.getSubject());
         data.put("content", messageDTO.getBody());
         data.put("user", messageDTO.getFrom().getName());
-        data.put("url", applicationProperties.frontendUrl(String.format("/contributions/%s/messages/%s", group, threadDTO.getId())));
+        if (StringUtils.hasText(group)) {
+            data.put("url", applicationProperties.frontendUrl(String.format("/contributions/%s/messages/%s", group, threadDTO.getId())));
+        }
         try {
-            configuration.getTemplate(template).process(data, stringWriter);
+            configuration.getTemplate(TEMPLATE).process(data, stringWriter);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
