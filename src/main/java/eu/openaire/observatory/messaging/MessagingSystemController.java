@@ -173,16 +173,21 @@ public class MessagingSystemController extends MessagingController {
     }
 
     @Override
-    @PreAuthorize("isAuthenticated() and authentication.principal.getAttribute('email') == #message.from.email")
+    @PreAuthorize("isAuthenticated() and #message.from?.groupId != null " +
+            "and authentication.principal.getAttribute('email') == #message.from.email " +
+            "and @methodSecurityExpressionsService.userIsMemberOfGroup(authentication.principal.getAttribute('email'), #message.from.groupId)")
     public Mono<ThreadDTO> addMessage(String threadId, Message message, boolean anonymous) {
-        return withNewMessageEmailNotifications(super.addMessage(threadId, message, anonymous));
+        String user = User.getId(SecurityContextHolder.getContext().getAuthentication());
+        return withNewMessageEmailNotifications(
+                requireParticipant(threadId, user, List.of(message.getFrom().getGroupId()))
+                        .then(Mono.defer(() -> super.addMessage(threadId, message, anonymous))));
     }
 
     @Override
     @PreAuthorize("isFullyAuthenticated()")
     public Mono<ThreadDTO> readMessage(String threadId, String messageId, boolean read, String userId) {
         String user = User.getId(SecurityContextHolder.getContext().getAuthentication());
-        return requireParticipant(threadId, user)
+        return requireParticipant(threadId, user, messagingService.userGroupIds(user))
                 .then(Mono.defer(() -> super.readMessage(threadId, messageId, read, user))).doOnNext(t ->
                 Mono.fromRunnable(() -> {
                             messagingService.updateUnread(t);
@@ -192,11 +197,10 @@ public class MessagingSystemController extends MessagingController {
     }
 
     /**
-     * Completes when the user, or one of the user's groups, takes part in the thread, and errors
+     * Completes when the user, or one of the given groups, takes part in the thread, and errors
      * with {@link AccessDeniedException} otherwise.
      */
-    private Mono<Void> requireParticipant(String threadId, String email) {
-        List<String> groupIds = messagingService.userGroupIds(email);
+    private Mono<Void> requireParticipant(String threadId, String email, List<String> groupIds) {
         if (groupIds.isEmpty()) {
             // matches no group, so only the email can match
             groupIds = List.of("");
