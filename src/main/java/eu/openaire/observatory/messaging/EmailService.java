@@ -107,9 +107,9 @@ public class EmailService implements EmailOperations {
                 continue;
             }
             if (StringUtils.hasText(entry.getKey())) {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/inlined-css/message.ftlh"));
+                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/message.ftlh"));
             } else {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/inlined-css/external-user_message.ftlh"));
+                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/external-user_message.ftlh"));
             }
         }
 

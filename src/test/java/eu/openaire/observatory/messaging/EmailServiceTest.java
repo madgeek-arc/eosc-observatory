@@ -53,7 +53,7 @@ class EmailServiceTest {
         thread.setSubject("Question");
         thread.setMessages(List.of(message));
 
-        String body = service.createEmailBody(thread, "sh-country-GR", "emails/inlined-css/message.ftlh");
+        String body = service.createEmailBody(thread, "sh-country-GR", "emails/message.ftlh");
 
         assertTrue(body.contains(
                 "href=\"https://observatory.example.org/contributions/sh-country-GR/messages/t1\""), body);

@@ -96,7 +96,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("startDate", survey.getSubmissionStartAt() != null ? DATE_FORMAT.format(survey.getSubmissionStartAt().toInstant()) : "N/A");
 
-            notifyStakeholders(survey, "Survey started: " + survey.getName(), "emails/inlined-css/survey_start.ftlh", data);
+            notifyStakeholders(survey, "Survey started: " + survey.getName(), "emails/survey_start.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey start notification [surveyId={}]", surveyId, e);
         }
@@ -109,7 +109,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("endDate", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
 
-            notifyStakeholders(survey, "Survey closed: " + survey.getName(), "emails/inlined-css/survey_end.ftlh", data);
+            notifyStakeholders(survey, "Survey closed: " + survey.getName(), "emails/survey_end.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey end notification [surveyId={}]", surveyId, e);
         }
@@ -123,7 +123,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("newDeadline", newDeadline != null ? DATE_FORMAT.format(newDeadline.toInstant()) : "N/A");
 
-            notifyStakeholders(survey, "Deadline updated: " + survey.getName(), "emails/inlined-css/deadline_change.ftlh", data);
+            notifyStakeholders(survey, "Deadline updated: " + survey.getName(), "emails/deadline_change.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline change notification [surveyId={}]", surveyId, e);
         }
@@ -137,7 +137,7 @@ public class EmailSurveyService {
             data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
             data.put("daysLeft", daysLeft);
 
-            notifyStakeholders(survey, "Reminder: " + daysLeft + " days left — " + survey.getName(), "emails/inlined-css/deadline_approaching.ftlh", data);
+            notifyStakeholders(survey, "Reminder: " + daysLeft + " days left — " + survey.getName(), "emails/deadline_approaching.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline approaching notification [surveyId={}]", surveyId, e);
         }
@@ -150,7 +150,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : "N/A");
 
-            notifyStakeholders(survey, "Last day to submit: " + survey.getName(), "emails/inlined-css/deadline_day.ftlh", data);
+            notifyStakeholders(survey, "Last day to submit: " + survey.getName(), "emails/deadline_day.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send deadline day notification [surveyId={}]", surveyId, e);
         }
@@ -164,7 +164,7 @@ public class EmailSurveyService {
             data.put("surveyName", survey.getName());
             data.put("deadline", survey.getSubmissionCloseAt() != null ? DATE_FORMAT.format(survey.getSubmissionCloseAt().toInstant()) : null);
 
-            notifyStakeholders(survey, "Survey reopened: " + survey.getName(), "emails/inlined-css/survey_reopened.ftlh", data);
+            notifyStakeholders(survey, "Survey reopened: " + survey.getName(), "emails/survey_reopened.ftlh", data);
         } catch (Exception e) {
             logger.error("Failed to send survey reopened notification [surveyId={}]", surveyId, e);
         }
@@ -228,7 +228,7 @@ public class EmailSurveyService {
             data.put("date", DATE_FORMAT.format(Instant.now()));
             data.put("url", buildReviewUrl(group.getId(), answer));
 
-            String body = renderTemplate("emails/inlined-css/survey_answer_validated.ftlh", data);
+            String body = renderTemplate("emails/survey_answer_validated.ftlh", data);
             try {
                 sendBcc(subject, body, recipients);
                 // Only mark these users notified on a successful send. A group whose send exhausted

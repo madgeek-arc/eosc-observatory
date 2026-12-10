@@ -37,7 +37,7 @@ import java.util.Map;
 public class InvitationEmailService {
 
     private static final Logger logger = LoggerFactory.getLogger(InvitationEmailService.class);
-    private static final String TEMPLATE = "emails/inlined-css/invitation.ftlh";
+    private static final String TEMPLATE = "emails/invitation.ftlh";
 
     private final Mailer mailClient;
     private final Configuration freemarkerConfig;
