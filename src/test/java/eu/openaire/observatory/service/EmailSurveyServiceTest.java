@@ -27,12 +27,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.io.Writer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
@@ -52,9 +54,9 @@ class EmailSurveyServiceTest {
     @Mock private AdministratorService administratorService;
     @Mock private Configuration freemarkerConfig;
     @Mock private Template template;
-    @Mock private ApplicationProperties applicationProperties;
     @Mock private UserPseudonymizer userPseudonymizer;
 
+    private final ApplicationProperties applicationProperties = new ApplicationProperties();
     private EmailSurveyService service;
 
     @BeforeEach
@@ -76,7 +78,7 @@ class EmailSurveyServiceTest {
 
         when(freemarkerConfig.getTemplate(anyString())).thenReturn(template);
         doAnswer(inv -> null).when(template).process(any(), any());
-        when(applicationProperties.getLoginRedirect()).thenReturn("http://localhost:4200");
+        applicationProperties.setLoginRedirect("http://localhost:4200/home");
 
         mailDebugConfig.clearCapturedEmails();
     }
@@ -121,6 +123,86 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("bob@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
         captured.forEach(e -> System.out.println("[notifySurveyStart] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
+    }
+
+    // ── one email per stakeholder ────────────────────────────────────────────
+
+    private Stakeholder stakeholder(String id, String... emails) {
+        Stakeholder s = stakeholderWith(emails);
+        s.setId(id);
+        return s;
+    }
+
+    private void renderUrlAsBody() throws Exception {
+        doAnswer(inv -> {
+            Map<?, ?> data = inv.getArgument(0);
+            ((Writer) inv.getArgument(1)).write(String.valueOf(data.get("url")));
+            return null;
+        }).when(template).process(any(), any());
+    }
+
+    @Test
+    void surveyEmails_linkToEachStakeholdersOwnSurveyPage() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-gr", "gr@test.com"), stakeholder("sh-fr", "fr@test.com"));
+        when(surveyService.getLatest(eq("s1"), anyString())).thenReturn(new SurveyAnswer());
+
+        service.notifySurveyStart("s1");
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(2, captured.size());
+        assertEquals("http://localhost:4200/contributions/sh-gr/mySurveys/s1/answer/view",
+                emailContaining(captured, "gr@test.com").getText());
+        assertEquals("http://localhost:4200/contributions/sh-fr/mySurveys/s1/answer/view",
+                emailContaining(captured, "fr@test.com").getText());
+    }
+
+    @Test
+    void surveyEmails_linkToTheSurveyListWhenThereIsNoAnswer() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"), stakeholder("sh-gr", "gr@test.com"));
+
+        service.notifySurveyStart("s1");
+
+        assertEquals("http://localhost:4200/contributions/sh-gr/mySurveys",
+                mailDebugConfig.getCapturedEmails().get(0).getText());
+    }
+
+    @Test
+    void surveyEmails_mailAUserOfSeveralStakeholdersOnceForTheFirstById() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-b", "both@test.com"), stakeholder("sh-a", "both@test.com"));
+
+        service.notifySurveyStart("s1");
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(1, captured.size());
+        assertTrue(captured.get(0).getText().contains("/contributions/sh-a/"));
+    }
+
+    @Test
+    void surveyEmails_continueWithTheNextStakeholderWhenASendFails() {
+        List<EmailMessage> sent = new ArrayList<>();
+        AtomicInteger calls = new AtomicInteger();
+        Mailer flaky = email -> {
+            if (calls.getAndIncrement() == 0) {
+                throw new MailDeliveryException("first send fails", new RuntimeException("mailer down"));
+            }
+            sent.add(email);
+        };
+        EmailSurveyService svc = new EmailSurveyService(flaky, stakeholderCrudService, modelService,
+                surveyService, userService, surveyNotificationSettingsService, coordinatorService,
+                administratorService, freemarkerConfig, "no-reply@test.com", applicationProperties,
+                userPseudonymizer);
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-a", "a@test.com", "both@test.com"), stakeholder("sh-b", "b@test.com", "both@test.com"));
+
+        svc.notifySurveyStart("s1");
+
+        assertEquals(1, sent.size());
+        assertEquals(Set.of("b@test.com", "both@test.com"), new HashSet<>(sent.get(0).getBcc()));
     }
 
     // ── notifySurveyEnd ──────────────────────────────────────────────────────

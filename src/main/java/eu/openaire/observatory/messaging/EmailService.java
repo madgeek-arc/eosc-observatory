@@ -192,7 +192,7 @@ public class EmailService implements EmailOperations {
         data.put("subject", threadDTO.getSubject());
         data.put("content", messageDTO.getBody());
         data.put("user", messageDTO.getFrom().getName());
-        data.put("url", String.format("%s/contributions/%s/messages/%s", applicationProperties.getLoginRedirect(), group, threadDTO.getId()));
+        data.put("url", applicationProperties.frontendUrl(String.format("/contributions/%s/messages/%s", group, threadDTO.getId())));
         try {
             configuration.getTemplate(template).process(data, stringWriter);
         } catch (Exception e) {

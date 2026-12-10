@@ -145,7 +145,7 @@
                 <tr>
                     <td bgcolor="#ffffff" align="left"
                         style="-webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; mso-table-lspace: 0pt; mso-table-rspace: 0pt; padding: 20px 30px 20px 30px; color: #666666; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 400; line-height: 25px;">
-                        <p style="margin: 0;"><a href="#" target="_blank"
+                        <p style="margin: 0;"><a href="${url}" target="_blank"
                                                  style="-webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; color: #008792;">${url}</a>
                         </p>
                     </td>
