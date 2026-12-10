@@ -1,7 +1,12 @@
+<#--
+  Page shared by the notification emails: logo, content rows, button to ${url}, sign-off and footer.
+  Nest headline and detail rows inside it.
+-->
+<#macro email title button finePrint="You received this notification because you are a member of a stakeholder group participating in this survey.">
 <!DOCTYPE html>
 <html>
 <head>
-    <title>EOSC Observatory - Survey Reopened</title>
+    <title>EOSC Observatory - ${title}</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -36,7 +41,8 @@
 
     <!-- LOGO -->
     <tr>
-        <td bgcolor="#008792" align="center" style="padding: 40px 10px 0px 10px;">
+        <td bgcolor="#008792" align="center"
+            style="padding: 40px 10px 0px 10px;">
             <table border="0" cellpadding="0" cellspacing="0" width="100%"
                    style="max-width: 600px; border-collapse: collapse;">
                 <tr>
@@ -57,25 +63,7 @@
             <table border="0" cellpadding="0" cellspacing="0" width="100%"
                    style="max-width: 600px; border-collapse: collapse;">
 
-                <!-- HEADLINE -->
-                <tr>
-                    <td bgcolor="#ffffff" align="left" class="body-padding headline-text"
-                        style="padding: 30px 30px 10px 30px; color: #1a1a1a; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 400; line-height: 25px;">
-                        <p style="margin: 0;">
-                            <b>${surveyName}</b> has been reopened for submissions.
-                        </p>
-                    </td>
-                </tr>
-
-                <!-- DEADLINE (only shown when set) -->
-                <#if deadline??>
-                <tr>
-                    <td bgcolor="#ffffff" align="left" class="body-padding"
-                        style="padding: 10px 30px 25px 30px; color: #555555; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 24px;">
-                        <p style="margin: 0;">Submission deadline: <b>${deadline}</b></p>
-                    </td>
-                </tr>
-                </#if>
+                <#nested>
 
                 <!-- DIVIDER -->
                 <tr>
@@ -94,7 +82,7 @@
                                 <td align="center" bgcolor="#008792" style="border-radius: 3px;">
                                     <a href="${url}" target="_blank" class="cta-button"
                                        style="font-size: 16px; font-family: 'Lato', Helvetica, Arial, sans-serif; color: #ffffff; text-decoration: none; padding: 14px 30px; border-radius: 3px; border: 1px solid #008792; display: inline-block; font-weight: 700;">
-                                        Go to survey &rarr;
+                                        ${button} &rarr;
                                     </a>
                                 </td>
                             </tr>
@@ -141,7 +129,7 @@
                 <tr>
                     <td align="center"
                         style="padding: 0 30px; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 13px; color: #999999; line-height: 20px;">
-                        <p style="margin: 0;">You received this notification because you are a member of a stakeholder group participating in this survey.</p>
+                        <p style="margin: 0;">${finePrint}</p>
                     </td>
                 </tr>
             </table>
@@ -151,3 +139,25 @@
 </table>
 </body>
 </html>
+</#macro>
+
+<#macro headline>
+                <tr>
+                    <td bgcolor="#ffffff" align="left" class="body-padding headline-text"
+                        style="padding: 30px 30px 10px 30px; color: #1a1a1a; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 400; line-height: 25px;">
+                        <p style="margin: 0;">
+                            <#nested>
+                        </p>
+                    </td>
+                </tr>
+</#macro>
+
+<#-- Callers supply the paragraphs. -->
+<#macro detail>
+                <tr>
+                    <td bgcolor="#ffffff" align="left" class="body-padding"
+                        style="padding: 10px 30px 25px 30px; color: #555555; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 24px;">
+                        <#nested>
+                    </td>
+                </tr>
+</#macro>

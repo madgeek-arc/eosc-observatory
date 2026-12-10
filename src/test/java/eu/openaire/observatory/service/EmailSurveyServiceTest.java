@@ -22,6 +22,9 @@ import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -30,6 +33,8 @@ import org.mockito.quality.Strictness;
 import java.io.Writer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -631,14 +636,8 @@ class EmailSurveyServiceTest {
     }
 
     @Test
-    void notifyAnswerValidated_rendersTheRealTemplate() throws Exception {
-        Configuration realConfig = new Configuration(Configuration.getVersion());
-        realConfig.setClassLoaderForTemplateLoading(getClass().getClassLoader(), "templates");
-
-        EmailSurveyService realTemplateService = new EmailSurveyService(
-                mailDebugConfig.mailer("no-reply@test.com"), stakeholderCrudService, modelService, surveyService, userService,
-                surveyNotificationSettingsService, coordinatorService, administratorService,
-                realConfig, "no-reply@test.com", applicationProperties, userPseudonymizer);
+    void notifyAnswerValidated_rendersTheRealTemplate() {
+        EmailSurveyService realTemplateService = realTemplateService();
 
         SurveyAnswer a = answer("sa-1", "s1", "sh-country-gr", "country");
         stubValidationContext(a, "National Survey", "Greece",
@@ -662,11 +661,73 @@ class EmailSurveyServiceTest {
             assertTrue(body.contains("National Survey"));
             assertTrue(body.contains("Maria Papadopoulou"));
             assertTrue(body.contains("Review answer"));
+            assertTrue(body.contains("member of a Coordinator or Administrator group"));
         }
 
         // each group's email links into that group's own dashboard
         assertTrue(emailContaining(captured, "co@test.com").getText().contains(reviewUrl("co-country")));
         assertTrue(emailContaining(captured, "ad@test.com").getText().contains(reviewUrl("admin-country")));
+    }
+
+    private EmailSurveyService realTemplateService() {
+        Configuration realConfig = new Configuration(Configuration.VERSION_2_3_32);
+        realConfig.setClassLoaderForTemplateLoading(getClass().getClassLoader(), "templates");
+        return new EmailSurveyService(
+                mailDebugConfig.mailer("no-reply@test.com"), stakeholderCrudService, modelService, surveyService, userService,
+                surveyNotificationSettingsService, coordinatorService, administratorService,
+                realConfig, "no-reply@test.com", applicationProperties, userPseudonymizer);
+    }
+
+    // ── real templates ───────────────────────────────────────────────────────
+
+    static Stream<Arguments> stakeholderNotifications() {
+        Consumer<EmailSurveyService> start = s -> s.notifySurveyStart("s1");
+        Consumer<EmailSurveyService> end = s -> s.notifySurveyEnd("s1");
+        Consumer<EmailSurveyService> reopened = s -> s.notifyReopened("s1");
+        Consumer<EmailSurveyService> change = s -> s.notifyDeadlineChange("s1", new Date());
+        Consumer<EmailSurveyService> approaching = s -> s.notifyDeadlineApproaching("s1", 7);
+        Consumer<EmailSurveyService> lastDay = s -> s.notifyDeadlineDay("s1");
+        return Stream.of(
+                Arguments.of("Survey Started", "is now open for submissions.", "Submission period opened:", "Go to survey", start),
+                Arguments.of("Survey Closed", "is now closed.", "Submission period closed:", "View survey", end),
+                Arguments.of("Survey Reopened", "has been reopened for submissions.", "Submission deadline:", "Go to survey", reopened),
+                Arguments.of("Deadline Updated", "has been updated.", "New deadline:", "Go to survey", change),
+                Arguments.of("Deadline Approaching", "<b>7 days left</b>", "Submission deadline:", "Go to survey", approaching),
+                Arguments.of("Last Day to Submit", "Today is the <b>last day</b>", "Submission deadline:", "Go to survey", lastDay));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stakeholderNotifications")
+    void surveyEmails_renderTheRealTemplate(String title, String headline, String detail, String button,
+                                            Consumer<EmailSurveyService> notification) {
+        stubSurveyAndStakeholders(survey("s1", "R&D <Survey>", "country"), stakeholder("sh-gr", "gr@test.com"));
+
+        notification.accept(realTemplateService());
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(1, captured.size());
+        String body = captured.get(0).getText();
+        assertTrue(body.contains("<title>EOSC Observatory - " + title + "</title>"), body);
+        assertTrue(body.contains(headline), body);
+        assertTrue(body.contains(detail), body);
+        assertTrue(body.contains(button + " &rarr;"), body);
+        assertTrue(body.contains("<b>R&amp;D &lt;Survey&gt;</b>"), "the survey name must be escaped");
+        assertTrue(body.contains("href=\"http://localhost:4200/contributions/sh-gr/mySurveys\""), body);
+        assertTrue(body.contains("member of a stakeholder group participating in this survey"), body);
+        assertTrue(body.stripTrailing().endsWith("</html>"), "the page must be complete");
+    }
+
+    @Test
+    void notifyReopened_leavesOutTheDeadlineWhenThereIsNone() {
+        Model s = survey("s1", "National Survey", "country");
+        s.setSubmissionCloseAt(null);
+        stubSurveyAndStakeholders(s, stakeholder("sh-gr", "gr@test.com"));
+
+        realTemplateService().notifyReopened("s1");
+
+        String body = mailDebugConfig.getCapturedEmails().get(0).getText();
+        assertFalse(body.contains("Submission deadline"));
+        assertTrue(body.stripTrailing().endsWith("</html>"), "the page must be complete");
     }
 
     private Date futureDate(int daysFromNow) {

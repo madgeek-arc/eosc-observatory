@@ -103,9 +103,9 @@ public class EmailService implements EmailOperations {
         for (Map.Entry<String, Set<String>> entry : userGroupEmails.entrySet()) {
             entry.setValue(filterEmailAddressesBasedOnUserPreferences(entry.getValue()));
             if (StringUtils.hasText(entry.getKey())) {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/inlined-css/message.ftlh"));
+                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/message.ftlh"));
             } else {
-                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/inlined-css/external-user_message.ftlh"));
+                emails.add(createEmail(thread, sender, entry.getKey(), entry.getValue(), "emails/external-user_message.ftlh"));
             }
         }
 
