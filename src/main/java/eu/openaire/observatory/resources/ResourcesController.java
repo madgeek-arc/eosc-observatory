@@ -124,6 +124,7 @@ public class ResourcesController {
     }
 
     @GetMapping("convert/csv")
+    @PreAuthorize("isAdministratorOfType('eosc-sb')")
     public ResponseEntity<String> getCSV(HttpServletResponse response) {
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(10000);

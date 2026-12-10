@@ -16,6 +16,7 @@
 
 package eu.openaire.observatory.websockets;
 
+import eu.openaire.observatory.service.SecurityService;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +24,7 @@ import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 
@@ -34,9 +36,11 @@ public class SessionActivityController {
     private static final Logger logger = LoggerFactory.getLogger(SessionActivityController.class);
 
     private final SessionActivityService sessionActivityService;
+    private final SecurityService securityService;
 
-    public SessionActivityController(SessionActivityService sessionActivityService) {
+    public SessionActivityController(SessionActivityService sessionActivityService, SecurityService securityService) {
         this.sessionActivityService = sessionActivityService;
+        this.securityService = securityService;
     }
 
     @MessageMapping("join/{type}/{id}")
@@ -45,6 +49,7 @@ public class SessionActivityController {
                                                @DestinationVariable("type") String type,
                                                @DestinationVariable("id") String id,
                                                String action, @Parameter(hidden = true) Authentication auth) {
+        requireRead(auth, id);
         return sessionActivityService.add(sessionId, type, id, action, auth);
     }
 
@@ -64,6 +69,13 @@ public class SessionActivityController {
                                                   @DestinationVariable("id") String id,
                                                   @DestinationVariable("field") String field,
                                                   @Parameter(hidden = true) Authentication auth) {
+        requireRead(auth, id);
         return sessionActivityService.focusOnField(sessionId, type, id, field, auth);
+    }
+
+    private void requireRead(Authentication auth, String surveyAnswerId) {
+        if (!securityService.canRead(auth, surveyAnswerId)) {
+            throw new AccessDeniedException("You are not allowed to access this survey answer.");
+        }
     }
 }

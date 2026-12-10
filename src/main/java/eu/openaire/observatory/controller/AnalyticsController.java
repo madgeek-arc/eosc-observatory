@@ -20,6 +20,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +40,9 @@ import java.util.stream.Collectors;
 @RequestMapping(path = "analytics", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AnalyticsController {
 
+    /** Upper bound of the requested months; each month costs one or two calls to the analytics service. */
+    static final int MAX_MONTHS = 36;
+
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
     private final String tokenAuth;
@@ -52,7 +57,7 @@ public class AnalyticsController {
 
     @GetMapping("/pageviews")
     public ResponseEntity<CountryPageviewsResponse> getCountryPageviews(@RequestParam(required = false) String country,
-                                                                        @RequestParam int months) throws Exception {
+                                                                        @RequestParam @Min(1) @Max(MAX_MONTHS) int months) throws Exception {
 
         YearMonth endMonth = YearMonth.now();
         YearMonth startMonth = endMonth.minusMonths(months);
@@ -94,7 +99,7 @@ public class AnalyticsController {
 
     @GetMapping("/pageviews/{*path}")
     public ResponseEntity<PageviewsPerMonthResponse> getPageviewsByPath(@PathVariable("path") String path,
-                                                                        @RequestParam int months) throws Exception {
+                                                                        @RequestParam @Min(1) @Max(MAX_MONTHS) int months) throws Exception {
 
         YearMonth endMonth = YearMonth.now();
         YearMonth startMonth = endMonth.minusMonths(months);

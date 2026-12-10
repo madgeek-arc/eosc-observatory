@@ -18,6 +18,7 @@ package eu.openaire.observatory.service;
 
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.UserGroup;
+import eu.openaire.observatory.dto.PermissionChanges;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
@@ -108,6 +109,18 @@ public abstract class AbstractPermissionedGroupService<T extends UserGroup> exte
         permissionService.removeAll(adminId, getGroup().getKey());
         permissionService.removeAll(adminId, groupId);
         return super.removeAdmin(groupId, adminId);
+    }
+
+    @Override
+    public PermissionChanges updateAllPermissions() {
+        FacetFilter filter = new FacetFilter();
+        filter.setQuantity(10000);
+        int added = 0;
+        for (T group : getAll(filter).getResults()) {
+            added += permissionService.addPermissions(group.getUsers(), List.of(Permissions.READ.getKey()),
+                    getAccessibleResourceIds(group), group.getId()).size();
+        }
+        return new PermissionChanges(added, 0);
     }
 
     private void updatePermissions(T entity, Set<String> existingUsers, Set<String> userIds) {

@@ -3,13 +3,18 @@ package eu.openaire.observatory.service;
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.User;
+import eu.openaire.observatory.dto.PermissionChanges;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
+import gr.uoa.di.madgik.catalogue.service.ModelService;
+import gr.uoa.di.madgik.catalogue.ui.domain.Model;
+import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.Resource;
 import gr.uoa.di.madgik.registry.domain.ResourceType;
+import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.registry.service.ParserService;
 import gr.uoa.di.madgik.registry.service.ResourceService;
 import gr.uoa.di.madgik.registry.service.ResourceTypeService;
@@ -19,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collection;
@@ -41,6 +47,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +70,8 @@ class StakeholderServiceImplTest {
     @Mock
     private PermissionService permissionService;
     @Mock
+    private ModelService modelService;
+    @Mock
     private ModelResponseValidator validator;
 
     private StakeholderServiceImpl service;
@@ -78,6 +87,7 @@ class StakeholderServiceImplTest {
                 userService,
                 surveyService,
                 permissionService,
+                modelService,
                 validator
         ));
     }
@@ -110,13 +120,12 @@ class StakeholderServiceImplTest {
         stakeholder.setId("sh-1");
         stakeholder.setMembers(Set.of("old@example.org", "keep@example.org"));
         SortedSet<String> newMembers = new TreeSet<>(Set.of("keep@example.org", "new@example.org"));
-        List<SurveyAnswer> allAnswers = List.of(answer("sa-1"), answer("sa-2"));
-        List<SurveyAnswer> activeAnswers = List.of(answer("sa-2"));
+        List<SurveyAnswer> allAnswers = List.of(answer("sa-1", "closed", false), answer("sa-2", "active", false));
+        stubSurveys();
 
         doReturn(stakeholder).when(service).get("sh-1");
         doReturn(stakeholder).when(service).update("sh-1", stakeholder);
         when(surveyService.getAllByStakeholder("sh-1")).thenReturn(allAnswers);
-        when(surveyService.getActive("sh-1")).thenReturn(activeAnswers);
         when(permissionService.addPermissions(anySet(), anyList(), anyList(), eq(Groups.STAKEHOLDER_CONTRIBUTOR.getKey())))
                 .thenReturn(Set.of(new Permission()));
 
@@ -134,7 +143,7 @@ class StakeholderServiceImplTest {
         verify(permissionService).addPermissions(
                 eq(newMembers),
                 eq(List.of(Permissions.READ.getKey())),
-                argThat(ids -> ids.size() == 2 && ids.containsAll(List.of("sa-1", "sa-2"))),
+                eq(List.of("sa-1")),
                 eq(Groups.STAKEHOLDER_CONTRIBUTOR.getKey())
         );
         verify(permissionService).addPermissions(
@@ -175,14 +184,13 @@ class StakeholderServiceImplTest {
         stakeholder.setId("sh-1");
         stakeholder.setAdmins(Set.of("user@example.org"));
         stakeholder.setMembers(new HashSet<>());
-        List<SurveyAnswer> allAnswers = List.of(answer("sa-1"), answer("sa-2"));
-        List<SurveyAnswer> activeAnswers = List.of(answer("sa-2"));
+        List<SurveyAnswer> allAnswers = List.of(answer("sa-1", "closed", false), answer("sa-2", "active", false));
+        stubSurveys();
 
         doReturn(stakeholder).when(service).get("sh-1");
         doReturn(stakeholder).when(service).update(eq("sh-1"), any());
         setupRegistryForUpdate();
         when(surveyService.getAllByStakeholder("sh-1")).thenReturn(allAnswers);
-        when(surveyService.getActive("sh-1")).thenReturn(activeAnswers);
         when(permissionService.addPermissions(any(), any(), any(), any())).thenReturn(Set.of());
 
         service.removeAdmin("sh-1", "user@example.org");
@@ -192,8 +200,7 @@ class StakeholderServiceImplTest {
         verify(permissionService).removePermissions(
                 argThat(users -> users.size() == 1 && users.contains("user@example.org")),
                 argThat(actions -> actions.containsAll(List.of(
-                        Permissions.READ.getKey(), Permissions.WRITE.getKey(),
-                        Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()))),
+                        Permissions.READ.getKey(), Permissions.WRITE.getKey(), Permissions.MANAGE.getKey()))),
                 argThat(ids -> ids.containsAll(List.of("sa-1", "sa-2")) && ids.size() == 2),
                 eq(Groups.STAKEHOLDER_MANAGER.getKey())
         );
@@ -204,7 +211,7 @@ class StakeholderServiceImplTest {
         verify(permissionService).addPermissions(
                 argThat(users -> users.size() == 1 && users.contains("user@example.org")),
                 eq(List.of(Permissions.READ.getKey())),
-                argThat(ids -> ids.containsAll(List.of("sa-1", "sa-2")) && ids.size() == 2),
+                eq(List.of("sa-1")),
                 eq(Groups.STAKEHOLDER_CONTRIBUTOR.getKey())
         );
         verify(permissionService).addPermissions(
@@ -236,8 +243,7 @@ class StakeholderServiceImplTest {
         verify(permissionService).removePermissions(
                 argThat(users -> users.size() == 1 && users.contains("user@example.org")),
                 argThat(actions -> actions.containsAll(List.of(
-                        Permissions.READ.getKey(), Permissions.WRITE.getKey(),
-                        Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()))),
+                        Permissions.READ.getKey(), Permissions.WRITE.getKey(), Permissions.MANAGE.getKey()))),
                 argThat(ids -> ids.containsAll(List.of("sa-1", "sa-2")) && ids.size() == 2),
                 eq(Groups.STAKEHOLDER_MANAGER.getKey())
         );
@@ -246,6 +252,115 @@ class StakeholderServiceImplTest {
         verify(permissionService, never()).removeAll(anyString(), anyString());
         verify(permissionService, never()).removeAll(any(Collection.class), anyString());
         verify(surveyService, never()).getAllByStakeholder("sh-2");
+    }
+
+    @Test
+    void addAdminGrantsThePermissionsOfEachAnswersState() {
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        doReturn(stakeholder).when(service).get("sh-1");
+        doReturn(stakeholder).when(service).update("sh-1", stakeholder);
+        stubSurveys();
+        when(surveyService.getAllByStakeholder("sh-1")).thenReturn(List.of(
+                answer("sa-closed", "closed", false),
+                answer("sa-closed-validated", "closed", true),
+                answer("sa-active", "active", false),
+                answer("sa-active-validated", "active", true),
+                answer("sa-orphan", "missing", false)));
+
+        service.addAdmin("sh-1", "user@example.org");
+
+        Set<String> user = Set.of("user@example.org");
+        String group = Groups.STAKEHOLDER_MANAGER.getKey();
+        verify(permissionService).addPermissions(user, List.of("read"), List.of("sa-closed", "sa-orphan"), group);
+        verify(permissionService).addPermissions(user, List.of("read"), List.of("sa-closed-validated"), group);
+        verify(permissionService).addPermissions(user, List.of("read", "write", "manage"), List.of("sa-active"), group);
+        verify(permissionService).addPermissions(user, List.of("read", "manage"), List.of("sa-active-validated"), group);
+        verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
+    void updateAllPermissionsCorrectsPermissionsAndIsIdempotent() {
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        stakeholder.setAdmins(Set.of("manager@example.org", "both@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org", "both@example.org"));
+        Browsing<Stakeholder> stakeholders = new Browsing<>();
+        stakeholders.setResults(List.of(stakeholder));
+        doReturn(stakeholders).when(service).getAll(argThat(f -> f.getQuantity() == 10000));
+        stubSurveys();
+        when(surveyService.getAllByStakeholder("sh-1")).thenReturn(List.of(
+                answer("sa-closed", "closed", false),
+                answer("sa-active", "active", false),
+                answer("sa-orphan", "missing", false)));
+        Set<String> stored = storePermissions(
+                "manager@example.org read sa-closed",
+                "manager@example.org write sa-closed",
+                "manager@example.org manage sa-closed",
+                "both@example.org manage sa-active",
+                "contributor@example.org manage sa-active",
+                "manager@example.org write sa-orphan");
+
+        assertEquals(new PermissionChanges(9, 3), service.updateAllPermissions());
+
+        assertEquals(Set.of(
+                "manager@example.org read sa-closed",
+                "both@example.org read sa-closed",
+                "contributor@example.org read sa-closed",
+                "manager@example.org read sa-active",
+                "manager@example.org write sa-active",
+                "manager@example.org manage sa-active",
+                "both@example.org read sa-active",
+                "both@example.org write sa-active",
+                "both@example.org manage sa-active",
+                "contributor@example.org read sa-active",
+                "contributor@example.org write sa-active",
+                "manager@example.org write sa-orphan"), stored);
+        assertEquals(new PermissionChanges(0, 0), service.updateAllPermissions());
+    }
+
+    /**
+     * Backs the permission service with a set of "user action resource" entries.
+     */
+    private Set<String> storePermissions(String... initial) {
+        Set<String> stored = new HashSet<>(List.of(initial));
+        when(permissionService.addPermissions(any(), any(), any(), any())).thenAnswer(call -> {
+            Set<Permission> added = new HashSet<>();
+            forEachPermission(call, (user, action, id) -> {
+                if (stored.add(user + " " + action + " " + id)) {
+                    added.add(new Permission(user, action, id, call.getArgument(3)));
+                }
+            });
+            return added;
+        });
+        when(permissionService.removePermissions(any(), any(), any())).thenAnswer(call -> {
+            int before = stored.size();
+            forEachPermission(call, (user, action, id) -> stored.remove(user + " " + action + " " + id));
+            return before - stored.size();
+        });
+        return stored;
+    }
+
+    private interface PermissionConsumer {
+        void accept(String user, String action, String id);
+    }
+
+    private static void forEachPermission(InvocationOnMock call, PermissionConsumer consumer) {
+        for (String user : call.<Collection<String>>getArgument(0)) {
+            for (String action : call.<Collection<String>>getArgument(1)) {
+                for (String id : call.<Collection<String>>getArgument(2)) {
+                    consumer.accept(user, action, id);
+                }
+            }
+        }
+    }
+
+    private void stubSurveys() {
+        Model active = new Model();
+        active.setActive(true);
+        lenient().when(modelService.get("active")).thenReturn(active);
+        lenient().when(modelService.get("closed")).thenReturn(new Model());
+        lenient().when(modelService.get("missing")).thenThrow(new ResourceNotFoundException("missing", "model"));
     }
 
     /**
@@ -262,6 +377,14 @@ class StakeholderServiceImplTest {
                 .thenReturn(new Resource());
         lenient().when(parserService.serialize(any(), any(ParserService.ParserServiceTypes.class)))
                 .thenReturn("{}");
+    }
+
+    private static SurveyAnswer answer(String id, String surveyId, boolean validated) {
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId(id);
+        answer.setSurveyId(surveyId);
+        answer.setValidated(validated);
+        return answer;
     }
 
     private SurveyAnswer answer(String id) {

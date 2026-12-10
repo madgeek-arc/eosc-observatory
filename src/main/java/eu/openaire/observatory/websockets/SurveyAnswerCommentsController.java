@@ -50,6 +50,9 @@ public class SurveyAnswerCommentsController {
     @SendTo(BASE_TOPIC)
     public CommentDto add(@DestinationVariable("targetId") String targetId,
                           @Valid CreateComment comment) {
+        if (!targetId.equals(comment.targetId())) {
+            throw new AccessDeniedException("The comment does not belong to this survey answer.");
+        }
         return commentService.add(comment);
     }
 
@@ -58,6 +61,7 @@ public class SurveyAnswerCommentsController {
     public CommentDto addMessage(@DestinationVariable("targetId") String targetId,
                                  @DestinationVariable("threadId") UUID threadId,
                                  @Valid CreateMessage message) {
+        requireThreadOnTarget(threadId, targetId);
         return commentService.addMessage(threadId, message);
     }
 
@@ -66,6 +70,7 @@ public class SurveyAnswerCommentsController {
     public CommentDto update(@DestinationVariable("targetId") String targetId,
                              @DestinationVariable("threadId") UUID threadId,
                              CommentDto comment) {
+        requireThreadOnTarget(threadId, targetId);
         return commentService.update(threadId, comment);
     }
 
@@ -75,13 +80,19 @@ public class SurveyAnswerCommentsController {
                                     @DestinationVariable("threadId") UUID threadId,
                                     @DestinationVariable("messageId") UUID messageId,
                                     @Valid CreateMessage message) {
-        return commentService.updateMessage(messageId, message);
+        requireThreadOnTarget(threadId, targetId);
+        CommentDto updated = commentService.updateMessage(messageId, message);
+        if (!threadId.equals(updated.id())) {
+            throw new AccessDeniedException("The message does not belong to this comment thread.");
+        }
+        return updated;
     }
 
     @MessageMapping(BASE_PATH + "/{threadId}/resolve")
     @SendTo(BASE_TOPIC)
     public CommentDto resolve(@DestinationVariable("targetId") String targetId,
                               @DestinationVariable("threadId") UUID threadId) {
+        requireThreadOnTarget(threadId, targetId);
         return commentService.resolve(threadId);
     }
 
@@ -90,6 +101,7 @@ public class SurveyAnswerCommentsController {
     public CommentDto deleteMessage(@DestinationVariable("targetId") String targetId,
                                     @DestinationVariable("threadId") UUID threadId,
                                     @DestinationVariable("messageId") UUID messageId) {
+        requireThreadOnTarget(threadId, targetId);
         commentService.deleteMessage(messageId);
         return commentService.get(threadId);
     }
@@ -98,9 +110,20 @@ public class SurveyAnswerCommentsController {
     @SendTo(BASE_TOPIC + "/delete")
     public CommentDto delete(@DestinationVariable("targetId") String targetId,
                              @DestinationVariable("threadId") UUID threadId) {
+        requireThreadOnTarget(threadId, targetId);
         CommentDto comment = commentService.get(threadId);
         commentService.delete(threadId);
         return comment;
+    }
+
+    /**
+     * Rejects a thread that does not belong to the survey answer in the destination, so that a thread is never
+     * broadcast to the topic of another survey answer.
+     */
+    private void requireThreadOnTarget(UUID threadId, String targetId) {
+        if (!commentService.isOnTarget(threadId, targetId)) {
+            throw new AccessDeniedException("The comment thread does not belong to this survey answer.");
+        }
     }
 
     @MessageExceptionHandler(AccessDeniedException.class)

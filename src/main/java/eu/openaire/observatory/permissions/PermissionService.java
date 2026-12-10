@@ -32,7 +32,12 @@ public interface PermissionService {
 
     Set<Permission> addPermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group);
 
-    void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds);
+    /**
+     * Removes the matching permissions, whichever group they were granted through.
+     *
+     * @return the number of permissions removed.
+     */
+    int removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds);
 
     void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group);
 
@@ -46,6 +51,13 @@ public interface PermissionService {
 
     void remove(String user, String action, String resourceId);
 
+    /**
+     * Removes every permission for the given action, for all users and resources.
+     *
+     * @return the number of permissions removed.
+     */
+    int removeAction(String action);
+
     boolean hasPermission(String user, String action, String resourceId);
 
     boolean canRead(String userId, String resourceId);
@@ -53,6 +65,4 @@ public interface PermissionService {
     boolean canWrite(String userId, String resourceId);
 
     boolean canManage(String userId, String resourceId);
-
-    boolean canPublish(String userId, String resourceId);
 }

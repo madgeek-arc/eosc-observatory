@@ -103,7 +103,8 @@ public class AuthorizationServiceBridge implements PermissionService {
     }
 
     @Override
-    public void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds) {
+    public int removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds) {
+        int removed = 0;
         if (users != null && actions != null && resourceIds != null) {
             for (String id : normalizeSubjects(users)) {
                 for (String action : actions) {
@@ -112,11 +113,13 @@ public class AuthorizationServiceBridge implements PermissionService {
                         for (Permission permission : permissions) {
                             logger.debug("Deleting permission: {}", permission);
                             permissionRepository.delete(permission);
+                            removed++;
                         }
                     }
                 }
             }
         }
+        return removed;
     }
 
     @Override
@@ -172,6 +175,13 @@ public class AuthorizationServiceBridge implements PermissionService {
     }
 
     @Override
+    public int removeAction(String action) {
+        List<Permission> permissions = permissionRepository.findByAction(action);
+        permissionRepository.deleteAll(permissions);
+        return permissions.size();
+    }
+
+    @Override
     public boolean hasPermission(String user, String action, String resourceId) {
         return authorizationService.canDo(UserIds.normalize(user), action, resourceId);
     }
@@ -189,10 +199,5 @@ public class AuthorizationServiceBridge implements PermissionService {
     @Override
     public boolean canManage(String userId, String resourceId) {
         return authorizationService.canDo(UserIds.normalize(userId), Permissions.MANAGE.getKey(), resourceId);
-    }
-
-    @Override
-    public boolean canPublish(String userId, String resourceId) {
-        return authorizationService.canDo(UserIds.normalize(userId), Permissions.PUBLISH.getKey(), resourceId);
     }
 }

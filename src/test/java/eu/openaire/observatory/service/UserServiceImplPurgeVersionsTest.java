@@ -115,6 +115,7 @@ class UserServiceImplPurgeVersionsTest extends IntegrationTestConfig {
         Browsing<Model> noModels = new Browsing<>();
         noModels.setResults(List.of());
         when(modelService.browse(any(FacetFilter.class))).thenReturn(noModels);
+        when(modelService.get(anyString())).thenReturn(new Model());
         when(messagingClient.anonymizeUser(anyString())).thenReturn(Mono.just(0));
     }
 

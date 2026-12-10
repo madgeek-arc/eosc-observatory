@@ -21,8 +21,7 @@ import java.util.Arrays;
 public enum Permissions {
     READ("read"),
     WRITE("write"),
-    MANAGE("manage"),
-    PUBLISH("publish");
+    MANAGE("manage");
 
     private final String typeValue;
 

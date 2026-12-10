@@ -33,6 +33,7 @@ import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
+import eu.openaire.observatory.permissions.SurveyAnswerPermissions;
 import eu.openaire.observatory.utils.FieldKinds;
 import eu.openaire.observatory.utils.JSONObjectUtils;
 import gr.uoa.di.madgik.catalogue.ui.domain.FieldType;
@@ -135,18 +136,6 @@ public class SurveyServiceImpl implements SurveyService {
             answer = answersBrowsing.getResults().get(0);
         }
         return answer;
-    }
-
-    @Override
-    public List<SurveyAnswer> getActive(String stakeholderId) {
-        FacetFilter filter = new FacetFilter();
-        filter.setQuantity(10000);
-        filter.addFilter("stakeholderId", stakeholderId);
-        filter.addFilter("validated", false);
-        applyCreationDateDescOrder(filter);
-
-        Browsing<SurveyAnswer> answersBrowsing = surveyAnswerCrudService.getAll(filter);
-        return answersBrowsing.getResults();
     }
 
     private static void applyCreationDateDescOrder(FacetFilter filter) {
@@ -733,8 +722,8 @@ public class SurveyServiceImpl implements SurveyService {
                 permissionService.removePermissions(stakeholder.getAdmins(), managerPermissions, Collections.singleton(answer.getId()));
                 permissionService.removePermissions(stakeholder.getMembers(), permissions, Collections.singleton(answer.getId()));
             } else {
-                permissionService.addPermissions(stakeholder.getAdmins(), managerPermissions, Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-                permissionService.addPermissions(stakeholder.getMembers(), permissions, Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
             }
         }
         survey.setLocked(lock);
