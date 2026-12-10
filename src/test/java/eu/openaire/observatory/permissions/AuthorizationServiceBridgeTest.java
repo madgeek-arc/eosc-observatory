@@ -67,6 +67,30 @@ class AuthorizationServiceBridgeTest {
     }
 
     @Test
+    void removePermissionsWithoutGroupReturnsTheNumberOfDeletedPermissions() {
+        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "write", "res-1")).thenReturn(Set.of(
+                new Permission("user-1", "write", "res-1", "group-1"),
+                new Permission("user-1", "write", "res-1", "group-2")));
+        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "manage", "res-1")).thenReturn(Set.of());
+
+        assertEquals(2, service.removePermissions(List.of("user-1"), List.of("write", "manage"), List.of("res-1")));
+
+        verify(permissionRepository, times(2)).delete(any(Permission.class));
+    }
+
+    @Test
+    void removeActionDeletesEveryPermissionForTheAction() {
+        List<Permission> stored = List.of(
+                new Permission("user-1", "publish", "res-1", "group-1"),
+                new Permission("user-2", "publish", "res-2", "group-1"));
+        when(permissionRepository.findByAction("publish")).thenReturn(stored);
+
+        assertEquals(2, service.removeAction("publish"));
+
+        verify(permissionRepository).deleteAll(stored);
+    }
+
+    @Test
     void getResourcePermissionsMapsEveryRequestedId() {
         when(authorization.whatCan("user-1", "res-1")).thenReturn(Set.of(
                 new Permission("user-1", "read", "res-1", null),

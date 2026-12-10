@@ -74,12 +74,12 @@ class SecurityServiceTest {
     @Test
     void hasPermissionDelegatesToRequestedAction() {
         when(userService.get("user@example.org")).thenReturn(user);
-        when(permissionService.hasPermission("user@example.org", "publish", "res-1")).thenReturn(true);
+        when(permissionService.hasPermission("user@example.org", "manage", "res-1")).thenReturn(true);
 
-        boolean result = service.hasPermission(authentication, "publish", "res-1");
+        boolean result = service.hasPermission(authentication, "manage", "res-1");
 
         assertTrue(result);
-        verify(permissionService).hasPermission("user@example.org", "publish", "res-1");
+        verify(permissionService).hasPermission("user@example.org", "manage", "res-1");
     }
 
     @Test
@@ -89,7 +89,7 @@ class SecurityServiceTest {
         assertFalse(service.canRead(authentication, "res-1"));
         assertFalse(service.canWrite(authentication, "res-1"));
         assertFalse(service.canManage(authentication, "res-1"));
-        assertFalse(service.hasPermission(authentication, "publish", "res-1"));
+        assertFalse(service.hasPermission(authentication, "manage", "res-1"));
     }
 
 }

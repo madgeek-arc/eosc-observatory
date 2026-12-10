@@ -32,6 +32,7 @@ import org.springframework.security.core.Authentication;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -76,6 +77,27 @@ class SurveyServiceImplTest {
                 surveySettingsService,
                 new SurveyAnswerLocks()
         ));
+    }
+
+    @Test
+    void unlockingAClosedSurveyGrantsOnlyRead() {
+        Model survey = new Model();
+        survey.setType("country");
+        when(modelService.get("m-1")).thenReturn(survey);
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        when(stakeholderCrudService.getWithFilter("type", "country")).thenReturn(Set.of(stakeholder));
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId("sa-1");
+        doReturn(answer).when(service).getLatest("m-1", "sh-1");
+
+        service.lockSurveyAndAnswers("m-1", false);
+
+        verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_manager");
+        verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_contributor");
+        verifyNoMoreInteractions(permissionService);
     }
 
     @Test

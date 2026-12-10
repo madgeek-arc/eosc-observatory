@@ -41,8 +41,6 @@ public interface SurveyService {
 
     SurveyAnswer getLatest(String surveyId, String stakeholderId);
 
-    List<SurveyAnswer> getActive(String stakeholderId);
-
     List<SurveyAnswer> getAllByStakeholder(String id);
 
     /**

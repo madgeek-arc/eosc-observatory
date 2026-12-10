@@ -1,5 +1,7 @@
 package eu.openaire.observatory.aspect;
 
+import eu.openaire.observatory.domain.Stakeholder;
+import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.SurveySettings;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.service.EmailSurveyService;
@@ -17,7 +19,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
@@ -109,6 +113,38 @@ class SurveyAspectTest {
         assertSame(updated, aspect.managePermissionsWhenActivatingDeactivatingSurvey(pjp, "m-1", updated));
 
         verifyNoInteractions(emailSurveyService);
+    }
+
+    @Test
+    void reopeningGrantsThePermissionsOfEachAnswersState() throws Throwable {
+        Model updated = survey(true, null);
+        when(modelService.get("m-1")).thenReturn(survey(false, null));
+        when(pjp.proceed()).thenReturn(updated);
+        when(surveySettingsService.findByType("country")).thenReturn(Optional.empty());
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        when(stakeholderService.get("sh-1")).thenReturn(stakeholder);
+        when(surveyAnswerService.getWithFilter("surveyId", "m-1"))
+                .thenReturn(Set.of(answer("sa-open", false), answer("sa-validated", true)));
+
+        aspect.managePermissionsWhenActivatingDeactivatingSurvey(pjp, "m-1", updated);
+
+        Set<String> managers = Set.of("manager@example.org");
+        Set<String> contributors = Set.of("contributor@example.org");
+        verify(permissionService).addPermissions(managers, List.of("read", "write", "manage"), List.of("sa-open"), "stakeholder_manager");
+        verify(permissionService).addPermissions(contributors, List.of("read", "write"), List.of("sa-open"), "stakeholder_contributor");
+        verify(permissionService).addPermissions(managers, List.of("read", "manage"), List.of("sa-validated"), "stakeholder_manager");
+        verify(permissionService).addPermissions(contributors, List.of("read"), List.of("sa-validated"), "stakeholder_contributor");
+        verifyNoMoreInteractions(permissionService);
+    }
+
+    private static SurveyAnswer answer(String id, boolean validated) {
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId(id);
+        answer.setStakeholderId("sh-1");
+        answer.setValidated(validated);
+        return answer;
     }
 
     private static Model survey(boolean active, Date submissionCloseAt) {
