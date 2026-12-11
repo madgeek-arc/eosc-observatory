@@ -90,7 +90,8 @@ class WebSocketSecurityTest {
     @Test
     void surveyAnswerTopicsNeedReadAccess() {
         for (String topic : new String[]{"/topic/edit/eosc-sb/%s", "/topic/active-users/eosc-sb/%s",
-                "/topic/comments/survey_answer/%s", "/topic/comments/survey_answer/%s/delete"}) {
+                "/topic/comments/survey_answer/%s", "/topic/comments/survey_answer/%s/delete",
+                "/user/topic/edit/eosc-sb/%s", "/user/topic/comments/survey_answer/%s/delete"}) {
             assertTrue(granted(user, SimpMessageType.SUBSCRIBE, topic.formatted(READABLE)), topic);
             assertFalse(granted(user, SimpMessageType.SUBSCRIBE, topic.formatted(UNREADABLE)), topic);
             assertFalse(granted(anonymous, SimpMessageType.SUBSCRIBE, topic.formatted(READABLE)), topic);
@@ -106,6 +107,7 @@ class WebSocketSecurityTest {
     @Test
     void unknownDestinationsAreDenied() {
         assertFalse(granted(user, SimpMessageType.SUBSCRIBE, "/topic/anything"));
+        assertFalse(granted(user, SimpMessageType.SUBSCRIBE, "/user/topic/anything"));
         assertFalse(granted(user, SimpMessageType.MESSAGE, "/topic/edit/eosc-sb/" + READABLE));
     }
 }
