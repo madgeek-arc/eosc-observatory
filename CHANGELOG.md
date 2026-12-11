@@ -5,6 +5,13 @@
 
 * log errors from fire-and-forget post-thread-update tasks ([d112a52](https://github.com/madgeek-arc/eosc-observatory/commit/d112a527462f6494329c403928f5e4fe0f2cb2ac))
 
+## [4.5.2](https://github.com/madgeek-arc/eosc-observatory/compare/4.5.1...4.5.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **config:** honour X-Forwarded-* headers from the reverse proxy ([522f1f8](https://github.com/madgeek-arc/eosc-observatory/commit/522f1f8d7913f28bae3cd5e02213afbf445fa061))
+
 ## [4.5.1](https://github.com/madgeek-arc/eosc-observatory/compare/4.5.0...4.5.1) (2026-11-04)
 
 
