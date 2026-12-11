@@ -16,29 +16,34 @@
 
 package eu.openaire.observatory.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.openaire.observatory.controller.advices.ExceptionControllerAdvice;
+import eu.openaire.observatory.service.PageViewsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.reactive.function.client.WebClient;
+
+import java.time.YearMonth;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AnalyticsControllerTest {
 
+    private final PageViewsService pageViewsService = mock(PageViewsService.class);
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        // No analytics service listens on this address: a request that passes validation would fail with 500.
-        AnalyticsController controller = new AnalyticsController(WebClient.builder(), new ObjectMapper(),
-                "http://localhost:1", "token");
-        mvc = MockMvcBuilders.standaloneSetup(controller)
+        mvc = MockMvcBuilders.standaloneSetup(new AnalyticsController(pageViewsService))
                 .setControllerAdvice(new ExceptionControllerAdvice())
                 .build();
     }
@@ -52,5 +57,23 @@ class AnalyticsControllerTest {
             mvc.perform(get("/analytics/pageviews/explore").param("months", months))
                     .andExpect(status().isBadRequest());
         }
+        verifyNoInteractions(pageViewsService);
+    }
+
+    @Test
+    void monthsAreReturnedByNameInOrder() throws Exception {
+        Map<YearMonth, Integer> views = new LinkedHashMap<>();
+        views.put(YearMonth.of(2025, 12), 3);
+        views.put(YearMonth.of(2026, 1), 0);
+        when(pageViewsService.getCountryViews("GR", 2)).thenReturn(views);
+        when(pageViewsService.getPathViews("/explore", 2)).thenReturn(views);
+
+        mvc.perform(get("/analytics/pageviews").param("country", "GR").param("months", "2"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(
+                        "{\"country\":\"GR\",\"pageviewsPerMonth\":{\"December 2025\":3,\"January 2026\":0}}"));
+        mvc.perform(get("/analytics/pageviews/explore").param("months", "2"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("{\"pageviewsPerMonth\":{\"December 2025\":3,\"January 2026\":0}}"));
     }
 }
