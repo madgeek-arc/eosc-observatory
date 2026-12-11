@@ -18,6 +18,7 @@ package eu.openaire.observatory.controller;
 
 import eu.openaire.observatory.configuration.security.MethodSecurityConfig;
 import eu.openaire.observatory.configuration.security.MethodSecurityExpressions;
+import eu.openaire.observatory.domain.Coordinator;
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.service.AdministratorService;
@@ -56,6 +57,7 @@ class SurveyControllerSecurityTest {
     private final MethodSecurityExpressions expressions = mock(MethodSecurityExpressions.class);
     private final SurveyService surveyService = mock(SurveyService.class);
     private final StakeholderService stakeholderService = mock(StakeholderService.class);
+    private final CoordinatorService coordinatorService = mock(CoordinatorService.class);
     private final Model survey = new Model();
     private AnnotationConfigApplicationContext context;
     private SurveyController controller;
@@ -68,7 +70,7 @@ class SurveyControllerSecurityTest {
         context.registerBean(SecurityService.class, () -> mock(SecurityService.class));
         context.registerBean(UserPseudonymizer.class, () -> mock(UserPseudonymizer.class));
         context.registerBean(SurveyController.class, () -> new SurveyController(formsController, mock(CrudService.class),
-                surveyService, stakeholderService, mock(CoordinatorService.class),
+                surveyService, stakeholderService, coordinatorService,
                 mock(AdministratorService.class)));
         context.refresh();
         controller = context.getBean(SurveyController.class);
@@ -158,6 +160,28 @@ class SurveyControllerSecurityTest {
         when(expressions.hasCoordinatorAccessOnSurvey("survey-2")).thenReturn(true);
 
         assertThrows(AccessDeniedException.class, this::patch);
+        verifyNoInteractions(surveyService);
+    }
+
+    @Test
+    void coordinatorCountsTheAnswersOfTheirType() {
+        authenticate();
+        when(expressions.isCoordinator("co-1")).thenReturn(true);
+        Coordinator coordinator = new Coordinator();
+        coordinator.setType("eosc-sb");
+        when(coordinatorService.get("co-1")).thenReturn(coordinator);
+
+        controller.countAnswers("co-1");
+
+        verify(surveyService).countAnswers("eosc-sb");
+    }
+
+    @Test
+    void stakeholderManagerIsDeniedTheAnswerCounts() {
+        authenticate();
+        when(expressions.isStakeholderManager("sh-1")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, () -> controller.countAnswers("sh-1"));
         verifyNoInteractions(surveyService);
     }
 

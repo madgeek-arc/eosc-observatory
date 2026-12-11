@@ -28,6 +28,7 @@ import eu.openaire.observatory.dto.Modification;
 import eu.openaire.observatory.dto.Node;
 import eu.openaire.observatory.dto.Progress;
 import eu.openaire.observatory.dto.StakeholderInfo;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
 import eu.openaire.observatory.dto.SurveyPatch;
@@ -40,6 +41,7 @@ import eu.openaire.observatory.utils.JSONObjectUtils;
 import gr.uoa.di.madgik.catalogue.ui.domain.FieldType;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
+import gr.uoa.di.madgik.registry.domain.Value;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.catalogue.service.GenericResourceService;
 import gr.uoa.di.madgik.catalogue.ui.domain.FieldType;
@@ -557,6 +559,39 @@ public class SurveyServiceImpl implements SurveyService {
         surveyAnswer = surveyAnswerCrudService.add(surveyAnswer);
 
         return surveyAnswer;
+    }
+
+    @Override
+    public Map<String, SurveyAnswerCounts> countAnswers(String type) {
+        Map<String, Long> validated = countAnswersBySurvey(type, "validated");
+        Map<String, Long> published = countAnswersBySurvey(type, "published");
+        Map<String, Long> both = countAnswersBySurvey(type, "validated", "published");
+
+        Map<String, SurveyAnswerCounts> counts = new HashMap<>();
+        countAnswersBySurvey(type).forEach((surveyId, total) -> {
+            long responded = validated.getOrDefault(surveyId, 0L) + published.getOrDefault(surveyId, 0L) - both.getOrDefault(surveyId, 0L);
+            counts.put(surveyId, new SurveyAnswerCounts(responded, total));
+        });
+        return counts;
+    }
+
+    /**
+     * Counts the answers that have all the given flags set, by survey id.
+     */
+    private Map<String, Long> countAnswersBySurvey(String type, String... flags) {
+        FacetFilter filter = new FacetFilter();
+        filter.setResourceType("survey_answer");
+        filter.setQuantity(0);
+        filter.setBrowseBy(List.of("surveyId"));
+        filter.addFilter("type", type);
+        for (String flag : flags) {
+            filter.addFilter(flag, true);
+        }
+        return genericResourceService.<SurveyAnswer>getResults(filter).getFacets()
+                .stream()
+                .filter(facet -> "surveyId".equals(facet.getField()))
+                .flatMap(facet -> facet.getValues().stream())
+                .collect(Collectors.toMap(Value::getValue, Value::getCount));
     }
 
     @Override
