@@ -80,6 +80,10 @@ public class SurveyServiceImpl implements SurveyService {
     private final SurveySettingsService surveySettingsService;
     private final SurveyAnswerLocks surveyAnswerLocks;
 
+    /** The most values that a facet returns */
+    @org.springframework.beans.factory.annotation.Value("${elastic.aggregation.bucketSize:100}")
+    private int facetSize = 100;
+
     public SurveyServiceImpl(CrudService<Stakeholder> stakeholderCrudService,
                              CrudService<SurveyAnswer> surveyAnswerCrudService,
                              GenericResourceService genericResourceService,
@@ -587,11 +591,15 @@ public class SurveyServiceImpl implements SurveyService {
         for (String flag : flags) {
             filter.addFilter(flag, true);
         }
-        return genericResourceService.<SurveyAnswer>getResults(filter).getFacets()
+        Map<String, Long> counts = genericResourceService.<SurveyAnswer>getResults(filter).getFacets()
                 .stream()
                 .filter(facet -> "surveyId".equals(facet.getField()))
                 .flatMap(facet -> facet.getValues().stream())
                 .collect(Collectors.toMap(Value::getValue, Value::getCount));
+        if (counts.size() >= facetSize) {
+            logger.warn("The answer counts of type [{}] may miss surveys: they cover {} surveys, the most that a facet returns", type, counts.size());
+        }
+        return counts;
     }
 
     @Override

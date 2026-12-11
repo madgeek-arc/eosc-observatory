@@ -137,8 +137,8 @@ public class SurveyController {
 
     @PatchMapping("surveys/{id}")
     @PreAuthorize("hasAuthority('ADMIN') or hasCoordinatorAccessOnSurvey(#id)")
-    public ResponseEntity<Model> patchSurvey(@PathVariable("id") String id, @RequestBody SurveyPatch patch, @Parameter(hidden = true) Authentication authentication) {
-        return new ResponseEntity<>(surveyService.patchSurvey(id, patch, authentication), HttpStatus.OK);
+    public ResponseEntity<SurveySummary> patchSurvey(@PathVariable("id") String id, @RequestBody SurveyPatch patch, @Parameter(hidden = true) Authentication authentication) {
+        return new ResponseEntity<>(SurveySummary.of(surveyService.patchSurvey(id, patch, authentication)), HttpStatus.OK);
     }
 
     @PostMapping("surveys/{id}/lock")
