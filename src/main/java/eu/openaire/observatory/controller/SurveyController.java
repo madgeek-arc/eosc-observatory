@@ -23,6 +23,7 @@ import eu.openaire.observatory.dto.Diff;
 import eu.openaire.observatory.dto.HistoryDTO;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.dto.SurveySummary;
 import eu.openaire.observatory.service.*;
 import gr.uoa.di.madgik.catalogue.controller.FormsController;
@@ -130,6 +131,12 @@ public class SurveyController {
         survey.setModifiedBy(User.getId(authentication));
         survey.setModificationDate(new Date());
         return formsController.updateModel(id, survey);
+    }
+
+    @PatchMapping("surveys/{id}")
+    @PreAuthorize("hasAuthority('ADMIN') or hasCoordinatorAccessOnSurvey(#id)")
+    public ResponseEntity<Model> patchSurvey(@PathVariable("id") String id, @RequestBody SurveyPatch patch, @Parameter(hidden = true) Authentication authentication) {
+        return new ResponseEntity<>(surveyService.patchSurvey(id, patch, authentication), HttpStatus.OK);
     }
 
     @PostMapping("surveys/{id}/lock")

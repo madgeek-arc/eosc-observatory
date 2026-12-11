@@ -21,6 +21,7 @@ import eu.openaire.observatory.dto.Diff;
 import eu.openaire.observatory.dto.HistoryDTO;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.domain.Revision;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
@@ -101,6 +102,11 @@ public interface SurveyService {
     Object getValueFromAnswer(UiField field, Map<String, ?> answer, Map<String, UiField> allFields);
 
     void lockSurveyAndAnswers(String surveyId, boolean lock);
+
+    /**
+     * Changes the submission settings of a survey and leaves the rest of it as it is.
+     */
+    Model patchSurvey(String surveyId, SurveyPatch patch, Authentication authentication);
 
     HistoryDTO getHistory(String surveyAnswerId);
 

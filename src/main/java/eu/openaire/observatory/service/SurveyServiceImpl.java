@@ -30,6 +30,7 @@ import eu.openaire.observatory.dto.Progress;
 import eu.openaire.observatory.dto.StakeholderInfo;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
@@ -745,6 +746,15 @@ public class SurveyServiceImpl implements SurveyService {
         }
         survey.setLocked(lock);
         modelService.update(surveyId, survey);
+    }
+
+    @Override
+    public Model patchSurvey(String surveyId, SurveyPatch patch, Authentication authentication) {
+        Model survey = modelService.get(surveyId);
+        patch.applyTo(survey);
+        survey.setModifiedBy(User.getId(authentication));
+        survey.setModificationDate(new Date());
+        return modelService.update(surveyId, survey);
     }
 
     @Override

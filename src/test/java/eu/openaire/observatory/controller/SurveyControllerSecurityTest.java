@@ -19,6 +19,7 @@ package eu.openaire.observatory.controller;
 import eu.openaire.observatory.configuration.security.MethodSecurityConfig;
 import eu.openaire.observatory.configuration.security.MethodSecurityExpressions;
 import eu.openaire.observatory.domain.Stakeholder;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.service.AdministratorService;
 import eu.openaire.observatory.service.CoordinatorService;
 import eu.openaire.observatory.service.CrudService;
@@ -126,6 +127,38 @@ class SurveyControllerSecurityTest {
         update();
 
         verify(formsController).updateModel("survey-1", survey);
+    }
+
+    private void patch() {
+        controller.patchSurvey("survey-1", new SurveyPatch(), SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void coordinatorOfTheSurveyPatchesIt() {
+        authenticate();
+        when(expressions.hasCoordinatorAccessOnSurvey("survey-1")).thenReturn(true);
+
+        patch();
+
+        verify(surveyService).patchSurvey(eq("survey-1"), any(), any());
+    }
+
+    @Test
+    void adminPatchesTheSurvey() {
+        authenticate("ADMIN");
+
+        patch();
+
+        verify(surveyService).patchSurvey(eq("survey-1"), any(), any());
+    }
+
+    @Test
+    void userWithoutCoordinatorAccessOnTheSurveyIsDeniedPatchingIt() {
+        authenticate();
+        when(expressions.hasCoordinatorAccessOnSurvey("survey-2")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, this::patch);
+        verifyNoInteractions(surveyService);
     }
 
     private void answersInfo(String stakeholderId) {
