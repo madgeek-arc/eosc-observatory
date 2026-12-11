@@ -21,6 +21,7 @@ import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserGroup;
 import eu.openaire.observatory.dto.Diff;
 import eu.openaire.observatory.dto.HistoryDTO;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
 import eu.openaire.observatory.dto.SurveyPatch;
@@ -49,6 +50,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -324,6 +326,15 @@ public class SurveyController {
             // no such group
         }
         return null;
+    }
+
+    /**
+     * Counts the answers of each survey of the group's type, by survey id.
+     */
+    @GetMapping("answers/counts")
+    @PreAuthorize("hasAuthority('ADMIN') or isAdministrator(#groupId) or isCoordinator(#groupId)")
+    public ResponseEntity<Map<String, SurveyAnswerCounts>> countAnswers(@RequestParam(name = "groupId") String groupId) {
+        return new ResponseEntity<>(surveyService.countAnswers(getGroupType(groupId)), HttpStatus.OK);
     }
 
     @GetMapping("answers/{id}/history")
