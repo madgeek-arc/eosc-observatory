@@ -21,6 +21,7 @@ import gr.uoa.di.madgik.catalogue.ui.domain.Section;
 import gr.uoa.di.madgik.catalogue.ui.domain.UiField;
 import eu.openaire.observatory.domain.Metadata;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
+import eu.openaire.observatory.dto.SurveyPatch;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.Facet;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
@@ -103,6 +104,24 @@ class SurveyServiceImplTest {
         verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_manager");
         verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_contributor");
         verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
+    void patchSurveyKeepsTheRestOfTheSurvey() {
+        Section section = new Section();
+        Model survey = new Model();
+        survey.setSections(List.of(section));
+        when(modelService.get("m-1")).thenReturn(survey);
+        SurveyPatch patch = new SurveyPatch();
+        patch.setActive(true);
+
+        service.patchSurvey("m-1", patch, oidcAuthentication());
+
+        verify(modelService).update("m-1", survey);
+        assertTrue(survey.isActive());
+        assertEquals(List.of(section), survey.getSections());
+        assertNotNull(survey.getModifiedBy());
+        assertNotNull(survey.getModificationDate());
     }
 
     @Test

@@ -4,6 +4,7 @@ import eu.openaire.observatory.domain.Administrator;
 import eu.openaire.observatory.domain.Coordinator;
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.domain.SurveyAnswer;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.service.AdministratorService;
 import eu.openaire.observatory.service.CoordinatorService;
 import eu.openaire.observatory.service.CrudService;
@@ -16,16 +17,20 @@ import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.catalogue.ui.domain.ModelConfiguration;
 import gr.uoa.di.madgik.catalogue.ui.domain.Section;
+import gr.uoa.di.madgik.catalogue.ui.domain.Series;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,6 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -147,6 +153,7 @@ class SurveyControllerTest {
                 .andExpect(jsonPath("$.results[0].id").value("m-1"))
                 .andExpect(jsonPath("$.results[0].configuration.prefillable").value(true))
                 .andExpect(jsonPath("$.results[0].active").value(true))
+                .andExpect(jsonPath("$.results[0].series.name").value("Series"))
                 .andExpect(jsonPath("$.results[0].sections").doesNotExist());
 
         assertFalse(requestedSurveyFilter().getFilter().containsKey("summary"));
@@ -172,6 +179,33 @@ class SurveyControllerTest {
         assertFalse(requestedSurveyFilter().getFilter().containsKey("summary"));
     }
 
+    @Test
+    void patchSurvey_changesOnlyTheGivenFields() throws Exception {
+        assertPatched("{\"active\": true}", true, new Date(1000), new Date(2000));
+        assertPatched("{\"submissionStartAt\": \"2026-02-04\", \"submissionCloseAt\": null}",
+                false, Date.from(Instant.parse("2026-02-04T00:00:00Z")), null);
+        assertPatched("{\"active\": null, \"name\": \"other\"}", false, new Date(1000), new Date(2000));
+    }
+
+    private void assertPatched(String body, boolean active, Date start, Date close) throws Exception {
+        Model survey = new Model();
+        survey.setName("Survey");
+        survey.setSubmissionStartAt(new Date(1000));
+        survey.setSubmissionCloseAt(new Date(2000));
+        clearInvocations(surveyService);
+
+        mockMvc().perform(patch("/surveys/m-1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SurveyPatch> patch = ArgumentCaptor.forClass(SurveyPatch.class);
+        verify(surveyService).patchSurvey(eq("m-1"), patch.capture(), any());
+        patch.getValue().applyTo(survey);
+        assertEquals("Survey", survey.getName());
+        assertEquals(active, survey.isActive());
+        assertEquals(start, survey.getSubmissionStartAt());
+        assertEquals(close, survey.getSubmissionCloseAt());
+    }
+
     private MockMvc mockMvc() {
         return MockMvcBuilders.standaloneSetup(controller).build();
     }
@@ -185,9 +219,12 @@ class SurveyControllerTest {
     private static Browsing<Model> surveys() {
         Section section = new Section();
         section.setName("Section");
+        Series series = new Series();
+        series.setName("Series");
         Model survey = new Model();
         survey.setId("m-1");
         survey.setActive(true);
+        survey.setSeries(series);
         survey.setConfiguration(new ModelConfiguration().setPrefillable(true));
         survey.setSections(List.of(section));
         Browsing<Model> surveys = new Browsing<>();

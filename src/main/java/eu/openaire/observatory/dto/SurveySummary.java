@@ -18,6 +18,7 @@ package eu.openaire.observatory.dto;
 
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.catalogue.ui.domain.ModelConfiguration;
+import gr.uoa.di.madgik.catalogue.ui.domain.Series;
 
 import java.util.Date;
 
@@ -29,6 +30,7 @@ public record SurveySummary(String id,
                             String description,
                             String type,
                             String subType,
+                            Series series,
                             Date creationDate,
                             Date modificationDate,
                             Date submissionStartAt,
@@ -44,6 +46,7 @@ public record SurveySummary(String id,
                 survey.getDescription(),
                 survey.getType(),
                 survey.getSubType(),
+                survey.getSeries(),
                 survey.getCreationDate(),
                 survey.getModificationDate(),
                 survey.getSubmissionStartAt(),
