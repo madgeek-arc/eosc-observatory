@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -46,6 +47,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringJUnitWebConfig(SecurityConfigUrlRulesTest.Config.class)
@@ -121,11 +123,21 @@ class SecurityConfigUrlRulesTest {
     }
 
     @Test
-    void sockJsTransportPathsRequireLogin() throws Exception {
+    void sockJsTransportPathsAreUnauthorizedWithoutLogin() throws Exception {
         for (String path : Set.of("/websocket/info", "/websocket/123/abc/websocket")) {
-            mvc.perform(get(path)).andExpect(status().is3xxRedirection());
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).accept(MediaType.TEXT_HTML)).andExpect(status().isUnauthorized());
             mvc.perform(get(path).with(user("user@example.org"))).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void otherProtectedPathsRedirectToLogin() throws Exception {
+        mvc.perform(get("/version")).andExpect(redirectedUrlPattern("**/login"));
+        mvc.perform(get("/version").header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(redirectedUrlPattern("**/login"));
+        mvc.perform(get("/version").accept(MediaType.TEXT_HTML))
+                .andExpect(redirectedUrlPattern("**/oauth2/authorization/test"));
     }
 
     @Test
