@@ -194,8 +194,11 @@ class SurveyControllerTest {
         survey.setSubmissionCloseAt(new Date(2000));
         clearInvocations(surveyService);
 
+        when(surveyService.patchSurvey(eq("m-1"), any(), any())).thenReturn(survey);
         mockMvc().perform(patch("/surveys/m-1").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Survey"))
+                .andExpect(jsonPath("$.sections").doesNotExist());
 
         ArgumentCaptor<SurveyPatch> patch = ArgumentCaptor.forClass(SurveyPatch.class);
         verify(surveyService).patchSurvey(eq("m-1"), patch.capture(), any());

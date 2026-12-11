@@ -642,6 +642,15 @@ class SurveyServiceImplTest {
                 service.countAnswers("country"));
     }
 
+    @Test
+    void countAnswersIsEmptyWithoutAnswers() {
+        Browsing<SurveyAnswer> none = new Browsing<>();
+        none.setFacets(List.of());
+        when(genericResourceService.getResults(any())).thenAnswer(invocation -> none);
+
+        assertEquals(Map.of(), service.countAnswers("country"));
+    }
+
     private static Browsing<SurveyAnswer> surveyFacet(Value... values) {
         Browsing<SurveyAnswer> answers = new Browsing<>();
         answers.setFacets(List.of(new Facet("type", "Survey Type", List.of(new Value("country", 14))),

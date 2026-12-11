@@ -1,6 +1,7 @@
 package eu.openaire.observatory.aspect;
 
 import eu.openaire.observatory.domain.Stakeholder;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.SurveySettings;
 import eu.openaire.observatory.permissions.PermissionService;
@@ -137,6 +138,29 @@ class SurveyAspectTest {
         verify(permissionService).addPermissions(managers, List.of("read", "manage"), List.of("sa-validated"), "stakeholder_manager");
         verify(permissionService).addPermissions(contributors, List.of("read"), List.of("sa-validated"), "stakeholder_contributor");
         verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
+    void deactivatingWithAPatchRemovesTheWriteAndManagePermissions() throws Throwable {
+        when(modelService.get("m-1")).thenReturn(survey(true, null));
+        Model patched = survey(true, null);
+        SurveyPatch patch = new SurveyPatch();
+        patch.setActive(false);
+        patch.applyTo(patched);
+        when(pjp.proceed()).thenReturn(patched);
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        when(stakeholderService.get("sh-1")).thenReturn(stakeholder);
+        when(surveyAnswerService.getWithFilter("surveyId", "m-1")).thenReturn(Set.of(answer("sa-1", false)));
+
+        aspect.managePermissionsWhenActivatingDeactivatingSurvey(pjp, "m-1", patched);
+
+        List<String> writePermissions = List.of("write", "manage");
+        verify(permissionService).removePermissions(stakeholder.getUsers(), writePermissions, List.of("sa-1"), "stakeholder_contributor");
+        verify(permissionService).removePermissions(stakeholder.getUsers(), writePermissions, List.of("sa-1"), "stakeholder_manager");
+        verifyNoMoreInteractions(permissionService);
+        verifyNoInteractions(emailSurveyService);
     }
 
     private static SurveyAnswer answer(String id, boolean validated) {

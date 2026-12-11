@@ -132,6 +132,7 @@ class SurveyControllerSecurityTest {
     }
 
     private void patch() {
+        when(surveyService.patchSurvey(eq("survey-1"), any(), any())).thenReturn(new Model());
         controller.patchSurvey("survey-1", new SurveyPatch(), SecurityContextHolder.getContext().getAuthentication());
     }
 
