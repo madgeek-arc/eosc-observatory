@@ -19,6 +19,11 @@ import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.catalogue.ui.domain.ModelConfiguration;
 import gr.uoa.di.madgik.catalogue.ui.domain.Section;
 import gr.uoa.di.madgik.catalogue.ui.domain.UiField;
+import eu.openaire.observatory.domain.Metadata;
+import eu.openaire.observatory.dto.SurveyAnswerInfo;
+import gr.uoa.di.madgik.registry.domain.Browsing;
+import gr.uoa.di.madgik.registry.domain.Facet;
+import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
@@ -574,5 +579,33 @@ class SurveyServiceImplTest {
 
     private Authentication oidcAuthentication() {
         return OidcTestUtils.oidcAuthentication("user@example.org");
+    }
+
+    @Test
+    void browseSurveyAnswersInfoSkipsAnswersOfMissingSurveys() {
+        Model survey = new Model();
+        survey.setId("m-1");
+        survey.setSections(List.of());
+        when(genericResourceService.get("model", "m-1")).thenReturn(survey);
+        when(genericResourceService.get("model", "m-deleted")).thenThrow(new ResourceNotFoundException("m-deleted", "model"));
+        Browsing<Object> answers = new Browsing<>();
+        answers.setResults(List.of(answerOf("sa-1", "m-deleted"), answerOf("sa-2", "m-1")));
+        answers.setFacets(List.of(new Facet()));
+        Browsing<Object> stakeholders = new Browsing<>();
+        stakeholders.setResults(List.of());
+        when(genericResourceService.getResults(any())).thenReturn(answers, stakeholders);
+
+        Browsing<SurveyAnswerInfo> info = service.browseSurveyAnswersInfo(new FacetFilter(), false);
+
+        assertThat(info.getResults()).extracting(SurveyAnswerInfo::getSurveyAnswerId).containsExactly("sa-2");
+        assertThat(info.getFacets()).isEmpty();
+    }
+
+    private static SurveyAnswer answerOf(String id, String surveyId) {
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId(id);
+        answer.setSurveyId(surveyId);
+        answer.setMetadata(new Metadata());
+        return answer;
     }
 }

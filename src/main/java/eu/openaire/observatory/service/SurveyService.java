@@ -85,7 +85,18 @@ public interface SurveyService {
 
     SurveyAnswer generateStakeholderAnswer(String stakeholderId, String surveyId, Authentication authentication);
 
+    /**
+     * Returns the survey answers matching the filter, with labelled facets.
+     */
     Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter);
+
+    /**
+     * Returns the survey answers matching the filter. Answers whose survey no longer exists are left out.
+     *
+     * @param filter the filter
+     * @param facets whether to include the facets, whose values have no labels
+     */
+    Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter, boolean facets);
 
     Object getValueFromAnswer(UiField field, Map<String, ?> answer, Map<String, UiField> allFields);
 

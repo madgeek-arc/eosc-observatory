@@ -560,13 +560,18 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     public Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter) {
+        return browseSurveyAnswersInfo(filter, true);
+    }
+
+    @Override
+    public Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter, boolean facets) {
         filter.setResourceType("survey_answer");
         Browsing<SurveyAnswer> surveyAnswerBrowsing = genericResourceService.getResults(filter);
         Browsing<SurveyAnswerInfo> surveyAnswerInfoBrowsing = new Browsing<>();
         surveyAnswerInfoBrowsing.setFrom(surveyAnswerBrowsing.getFrom());
         surveyAnswerInfoBrowsing.setTo(surveyAnswerBrowsing.getTo());
         surveyAnswerInfoBrowsing.setTotal(surveyAnswerBrowsing.getTotal());
-        surveyAnswerInfoBrowsing.setFacets(surveyAnswerBrowsing.getFacets());
+        surveyAnswerInfoBrowsing.setFacets(facets ? surveyAnswerBrowsing.getFacets() : new ArrayList<>());
 
         // Pre-fetch all stakeholders to reduce db calls for every survey answer
         FacetFilter stakeholdersFilter = new FacetFilter();
@@ -583,10 +588,10 @@ public class SurveyServiceImpl implements SurveyService {
                 .stream()
                 .map(SurveyAnswer::getSurveyId)
                 .collect(Collectors.toSet());
-        Map<String, Model> modelsMap = models
-                .stream()
-                .map(mId -> (Model) genericResourceService.get("model", mId))
-                .collect(Collectors.toMap(Model::getId, Function.identity()));
+        Map<String, Model> modelsMap = new HashMap<>();
+        for (String modelId : models) {
+            findSurvey(modelId).ifPresent(model -> modelsMap.put(modelId, model));
+        }
 
         List<SurveyAnswerInfo> results = new ArrayList<>();
         for (SurveyAnswer answer : surveyAnswerBrowsing.getResults()) {
@@ -594,6 +599,10 @@ public class SurveyServiceImpl implements SurveyService {
 
             // Replaced db call with map.get() to speedup execution.
             Model survey = modelsMap.get(answer.getSurveyId());
+            if (survey == null) {
+                logger.warn("Skipping SurveyAnswer [id={}]: survey [id={}] does not exist", answer.getId(), answer.getSurveyId());
+                continue;
+            }
             // Replaced db call with map.get() to speedup execution.
             StakeholderInfo stakeholderInfo = stakeholdersMap.get(answer.getStakeholderId());
 
@@ -603,6 +612,14 @@ public class SurveyServiceImpl implements SurveyService {
         }
         surveyAnswerInfoBrowsing.setResults(results);
         return surveyAnswerInfoBrowsing;
+    }
+
+    private Optional<Model> findSurvey(String surveyId) {
+        try {
+            return Optional.of(genericResourceService.get("model", surveyId));
+        } catch (ResourceNotFoundException e) {
+            return Optional.empty();
+        }
     }
 
     private void setProgress(SurveyAnswerInfo info, SurveyAnswer surveyAnswer, Model survey) {
