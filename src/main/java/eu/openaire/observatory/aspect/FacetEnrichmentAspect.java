@@ -73,8 +73,7 @@ public class FacetEnrichmentAspect {
                 .docValueField("*_id")
                 .docValueField("resource_internal_id")
                 .docValueField("name")
-                .fetchSource(false)
-                .explain(true);
+                .fetchSource(false);
         searchRequest.source(searchSourceBuilder);
 
         SearchResponse response = null;

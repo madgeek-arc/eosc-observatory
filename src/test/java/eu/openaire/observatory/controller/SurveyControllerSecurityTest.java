@@ -18,6 +18,7 @@ package eu.openaire.observatory.controller;
 
 import eu.openaire.observatory.configuration.security.MethodSecurityConfig;
 import eu.openaire.observatory.configuration.security.MethodSecurityExpressions;
+import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.service.AdministratorService;
 import eu.openaire.observatory.service.CoordinatorService;
 import eu.openaire.observatory.service.CrudService;
@@ -37,8 +38,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -48,6 +53,8 @@ class SurveyControllerSecurityTest {
 
     private final FormsController formsController = mock(FormsController.class);
     private final MethodSecurityExpressions expressions = mock(MethodSecurityExpressions.class);
+    private final SurveyService surveyService = mock(SurveyService.class);
+    private final StakeholderService stakeholderService = mock(StakeholderService.class);
     private final Model survey = new Model();
     private AnnotationConfigApplicationContext context;
     private SurveyController controller;
@@ -60,7 +67,7 @@ class SurveyControllerSecurityTest {
         context.registerBean(SecurityService.class, () -> mock(SecurityService.class));
         context.registerBean(UserPseudonymizer.class, () -> mock(UserPseudonymizer.class));
         context.registerBean(SurveyController.class, () -> new SurveyController(formsController, mock(CrudService.class),
-                mock(SurveyService.class), mock(StakeholderService.class), mock(CoordinatorService.class),
+                surveyService, stakeholderService, mock(CoordinatorService.class),
                 mock(AdministratorService.class)));
         context.refresh();
         controller = context.getBean(SurveyController.class);
@@ -119,5 +126,44 @@ class SurveyControllerSecurityTest {
         update();
 
         verify(formsController).updateModel("survey-1", survey);
+    }
+
+    private void answersInfo(String stakeholderId) {
+        MultiValueMap<String, Object> params = new LinkedMultiValueMap<>();
+        params.add("groupId", "sh-1");
+        controller.getSurveyInfo("sh-1", stakeholderId, false, params);
+    }
+
+    @Test
+    void contributorReadsAnswersInfoOfTheirOwnStakeholder() {
+        authenticate();
+        when(expressions.isStakeholderMember("sh-1")).thenReturn(true);
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setType("eosc-sb");
+        when(stakeholderService.get("sh-1")).thenReturn(stakeholder);
+
+        answersInfo("sh-1");
+
+        verify(surveyService).browseSurveyAnswersInfo(any(), eq(false));
+    }
+
+    @Test
+    void contributorIsDeniedAnswersInfoOfOtherStakeholders() {
+        authenticate();
+        when(expressions.isStakeholderMember("sh-1")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class, () -> answersInfo(null));
+        assertThrows(AccessDeniedException.class, () -> answersInfo("sh-2"));
+        // repeated parameters are bound as one comma separated value
+        assertThrows(AccessDeniedException.class, () -> answersInfo("sh-1,sh-2"));
+        verifyNoInteractions(surveyService);
+    }
+
+    @Test
+    void userOutsideTheStakeholderIsDeniedItsAnswersInfo() {
+        authenticate();
+
+        assertThrows(AccessDeniedException.class, () -> answersInfo("sh-1"));
+        verifyNoInteractions(surveyService);
     }
 }
