@@ -33,7 +33,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 
 @Service
 public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> implements CrudService<SurveyAnswer> {
@@ -160,14 +159,6 @@ public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> i
                 .map(this::resolveMostRecent)
                 .toList());
         return browsing;
-    }
-
-    @Override
-    public Set<SurveyAnswer> getWithFilter(String key, String value) {
-        return super.getWithFilter(key, value)
-                .stream()
-                .map(this::resolveMostRecent)
-                .collect(Collectors.toSet());
     }
 
     @Override

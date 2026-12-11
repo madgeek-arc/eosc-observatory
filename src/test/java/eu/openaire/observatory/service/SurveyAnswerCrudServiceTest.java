@@ -102,6 +102,27 @@ class SurveyAnswerCrudServiceTest {
     }
 
     @Test
+    void getWithFilterReturnsTheDraftAndLooksItUpOnce() {
+        Resource resource = new Resource();
+        resource.setId("sa-1");
+        resource.setResourceTypeName("survey_answer");
+        Paging<Resource> paging = new Paging<>();
+        paging.setResults(List.of(resource));
+        SurveyAnswer draft = createSurveyAnswer("survey-1", "stakeholder-1", "sa-1");
+        when(searchService.search(any(FacetFilter.class))).thenReturn(paging);
+        when(resourceTypeService.getResourceType("survey_answer")).thenReturn(surveyAnswerResourceType());
+        when(parserService.deserialize(resource, SurveyAnswer.class))
+                .thenReturn(createSurveyAnswer("survey-1", "stakeholder-1", "sa-1"));
+        when(cacheService.fetch("sa-1")).thenReturn(new SurveyAnswerRevisionsAggregation(draft));
+
+        Set<SurveyAnswer> results = service.getWithFilter("surveyId", "survey-1");
+
+        assertEquals(1, results.size());
+        assertSame(draft, results.iterator().next());
+        verify(cacheService, times(1)).fetch("sa-1");
+    }
+
+    @Test
     void updateRemovesCacheAndPersistsResourceOnce() throws ResourceNotFoundException {
         SurveyAnswer incoming = createSurveyAnswer("survey-1", "stakeholder-1", "sa-1");
         ResourceType resourceType = surveyAnswerResourceType();
