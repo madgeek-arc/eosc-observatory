@@ -103,13 +103,21 @@ public class CsvController {
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<byte[]> exportExternalQuestionsToCsv(@PathVariable("id") String modelId,
                                                                @RequestParam(value = "year", required = false) String year,
+                                                               @RequestParam(value = "validatedOnly", defaultValue = "false") boolean validatedOnly,
                                                                HttpServletResponse response) {
         String dataYear = resolveDataYear(modelId, year);
 
-        String filename = String.format("%s_external_%s.tsv", modelId, dataYear);
-        response.setHeader("Content-disposition", "attachment; filename=" + filename);
+        response.setHeader("Content-disposition", "attachment; filename=" + externalFilename(modelId, dataYear, validatedOnly));
 
-        return ResponseEntity.ok(csvConverter.convertExternalToCSV(modelId, dataYear).getBytes());
+        return ResponseEntity.ok(csvConverter.convertExternalToCSV(modelId, dataYear, validatedOnly).getBytes());
+    }
+
+    /**
+     * The file name of the external export, e.g. "m-eosc-sb-2025_external_2024.tsv", with "_validated"
+     * before the extension when only validated answers are kept, as in the other exports.
+     */
+    static String externalFilename(String modelId, String dataYear, boolean validatedOnly) {
+        return String.format("%s_external_%s%s.tsv", modelId, dataYear, validatedOnly ? "_validated" : "");
     }
 
     /**
