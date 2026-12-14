@@ -1,5 +1,6 @@
 package eu.openaire.observatory.permissions;
 
+import eu.openaire.observatory.service.UserPseudonymizer;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.authorization.repository.PermissionRepository;
 import gr.uoa.di.madgik.authorization.service.Authorization;
@@ -25,12 +26,14 @@ class AuthorizationServiceBridgeTest {
     private Authorization authorization;
     @Mock
     private PermissionRepository permissionRepository;
+    @Mock
+    private UserPseudonymizer userPseudonymizer;
 
     private AuthorizationServiceBridge service;
 
     @BeforeEach
     void setUp() {
-        service = new AuthorizationServiceBridge(authorization, permissionRepository);
+        service = new AuthorizationServiceBridge(authorization, permissionRepository, userPseudonymizer);
     }
 
     @Test

@@ -17,11 +17,14 @@
 package eu.openaire.observatory.permissions;
 
 import eu.openaire.observatory.dto.ResourcePermissions;
+import eu.openaire.observatory.service.UserPseudonymizer;
 import eu.openaire.observatory.utils.UserIds;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.authorization.repository.PermissionRepository;
 import gr.uoa.di.madgik.authorization.service.Authorization;
 import gr.uoa.di.madgik.authorization.service.AuthorizationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,13 +35,18 @@ import java.util.stream.Collectors;
 @Transactional
 public class AuthorizationServiceBridge implements PermissionService {
 
+    private static final Logger logger = LoggerFactory.getLogger(AuthorizationServiceBridge.class);
+
     private final Authorization authorizationService;
     private final PermissionRepository permissionRepository;
+    private final UserPseudonymizer userPseudonymizer;
 
     public AuthorizationServiceBridge(Authorization authorizationService,
-                                      PermissionRepository permissionRepository) {
+                                      PermissionRepository permissionRepository,
+                                      UserPseudonymizer userPseudonymizer) {
         this.authorizationService = authorizationService;
         this.permissionRepository = permissionRepository;
+        this.userPseudonymizer = userPseudonymizer;
     }
 
     /**
@@ -103,6 +111,7 @@ public class AuthorizationServiceBridge implements PermissionService {
                         Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObject(id, action, resourceId);
                         for (Permission permission : permissions) {
                             permissionRepository.delete(permission);
+                            logDeleted(permission);
                             removed++;
                         }
                     }
@@ -121,10 +130,20 @@ public class AuthorizationServiceBridge implements PermissionService {
                         Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObjectAndSubjectGroup(id, action, resourceId, group);
                         for (Permission permission : permissions) {
                             permissionRepository.delete(permission);
+                            logDeleted(permission);
                         }
                     }
                 }
             }
+        }
+    }
+
+    /** Logs a deleted permission with its subject pseudonymized. */
+    private void logDeleted(Permission permission) {
+        if (logger.isDebugEnabled()) {
+            logger.debug("Deleted permission [user: {}] [action: {}] [resourceId: {}] [group: {}]",
+                    userPseudonymizer.forLogging(permission.getSubject()), permission.getAction(),
+                    permission.getObject(), permission.getSubjectGroup());
         }
     }
 
