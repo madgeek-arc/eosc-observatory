@@ -30,7 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-public class JSONObjectUtils {
+public final class JSONObjectUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(JSONObjectUtils.class);
 

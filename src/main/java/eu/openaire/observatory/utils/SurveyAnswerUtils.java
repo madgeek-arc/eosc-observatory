@@ -21,7 +21,7 @@ import eu.openaire.observatory.domain.SurveyAnswer;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class SurveyAnswerUtils {
+public final class SurveyAnswerUtils {
 
     public static List<String> getSurveyAnswerIds(Collection<SurveyAnswer> answers) {
         if (answers == null) {

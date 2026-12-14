@@ -22,7 +22,7 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.InvocationTargetException;
 
-class SecurityUtils {
+final class SecurityUtils {
 
     private SecurityUtils() {}
 

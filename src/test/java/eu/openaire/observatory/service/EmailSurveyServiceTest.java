@@ -127,7 +127,6 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getBcc().contains("bob@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifySurveyStart] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── one email per stakeholder ────────────────────────────────────────────
@@ -223,7 +222,6 @@ class EmailSurveyServiceTest {
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifySurveyEnd] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineChange ─────────────────────────────────────────────────
@@ -241,7 +239,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineChange] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -252,7 +249,6 @@ class EmailSurveyServiceTest {
         service.notifyDeadlineChange("s1", new Date());
 
         assertEquals(1, mailDebugConfig.getCapturedEmails().size());
-        mailDebugConfig.getCapturedEmails().forEach(e -> System.out.println("[notifyDeadlineChange-noGuard] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineApproaching ────────────────────────────────────────────
@@ -268,7 +264,6 @@ class EmailSurveyServiceTest {
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineApproaching] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineDay ────────────────────────────────────────────────────
@@ -285,7 +280,6 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("Last day"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineDay] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyReopened ───────────────────────────────────────────────────────
@@ -302,7 +296,6 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("reopened"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyReopened] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── Opt-out ──────────────────────────────────────────────────────────────
@@ -355,7 +348,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("started"));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-start] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -377,7 +369,6 @@ class EmailSurveyServiceTest {
         List<String> subjects = captured.stream().map(EmailMessage::getSubject).toList();
         assertTrue(subjects.stream().anyMatch(sub -> sub.contains("Last day")));
         assertTrue(subjects.stream().anyMatch(sub -> sub.contains("closed")));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-end] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -396,7 +387,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("7 days"));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-approaching] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyAnswerValidated ────────────────────────────────────────────────
@@ -472,7 +462,6 @@ class EmailSurveyServiceTest {
         captured.forEach(e -> {
             assertTrue(e.getSubject().contains("Greece"));
             assertTrue(e.getSubject().contains("National Survey"));
-            System.out.println("[notifyAnswerValidated] Subject: " + e.getSubject() + " | BCC: " + e.getBcc());
         });
     }
 
