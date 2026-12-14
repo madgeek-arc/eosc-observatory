@@ -22,8 +22,6 @@ import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.authorization.repository.PermissionRepository;
 import gr.uoa.di.madgik.authorization.service.Authorization;
 import gr.uoa.di.madgik.authorization.service.AuthorizationService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,8 +31,6 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class AuthorizationServiceBridge implements PermissionService {
-
-    private static final Logger logger = LoggerFactory.getLogger(AuthorizationServiceBridge.class);
 
     private final Authorization authorizationService;
     private final PermissionRepository permissionRepository;
@@ -60,13 +56,8 @@ public class AuthorizationServiceBridge implements PermissionService {
     @Override
     public Set<String> getPermissions(String userId, String resourceId) {
         String subject = UserIds.normalize(userId);
-        Set<String> permissions = this.authorizationService.whatCan(subject, resourceId)
+        return this.authorizationService.whatCan(subject, resourceId)
                 .stream().map(Permission::getAction).collect(Collectors.toSet());
-        if (logger.isDebugEnabled()) {
-            logger.debug("[user: {}] permissions for resource [resourceId: {}]: [permissions: {}]",
-                    subject, resourceId, String.join(", ", permissions));
-        }
-        return permissions;
     }
 
     @Override
@@ -111,7 +102,6 @@ public class AuthorizationServiceBridge implements PermissionService {
                     for (String resourceId : resourceIds) {
                         Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObject(id, action, resourceId);
                         for (Permission permission : permissions) {
-                            logger.debug("Deleting permission: {}", permission);
                             permissionRepository.delete(permission);
                             removed++;
                         }
@@ -125,19 +115,16 @@ public class AuthorizationServiceBridge implements PermissionService {
     @Override
     public void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group) {
         if (users != null && actions != null && resourceIds != null) {
-            StringBuilder deletedPermissions = new StringBuilder();
             for (String id : normalizeSubjects(users)) {
                 for (String action : actions) {
                     for (String resourceId : resourceIds) {
                         Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObjectAndSubjectGroup(id, action, resourceId, group);
                         for (Permission permission : permissions) {
-                            deletedPermissions.append(String.format("%n%s", permission));
                             permissionRepository.delete(permission);
                         }
                     }
                 }
             }
-            logger.debug("Deleted permissions: {}", deletedPermissions);
         }
     }
 
