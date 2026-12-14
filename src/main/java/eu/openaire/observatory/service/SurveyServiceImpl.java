@@ -408,7 +408,8 @@ public class SurveyServiceImpl implements SurveyService {
             node1 = objectMapper.readTree(answer1.getAnswer().toJSONString());
             node2 = objectMapper.readTree(answer2.getAnswer().toJSONString());
         } catch (JsonProcessingException e) {
-            logger.error(e.getMessage(), e);
+            logger.error("Could not parse versions [{}] and [{}] of survey answer [{}] for diffing",
+                    version1Id, version2Id, surveyAnswerId, e);
         }
         Diff diff = new Diff();
         if (node1 != null && node2 != null && !node1.equals(node2)) {
@@ -513,7 +514,10 @@ public class SurveyServiceImpl implements SurveyService {
     @Override
     public List<SurveyAnswer> generateAnswers(String surveyId, Authentication authentication) {
         Model survey = genericResourceService.get("model", surveyId);
-        logger.debug("Generating new cycle of Survey Answers for Survey: [id={}] [name={}]", survey.getId(), survey.getName());
+        if (logger.isDebugEnabled()) {
+            logger.debug("Generating new cycle of Survey Answers for Survey: [id={}] [name={}]",
+                    survey.getId(), survey.getName());
+        }
         List<SurveyAnswer> surveyAnswers = new ArrayList<>();
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(10000);
@@ -537,8 +541,10 @@ public class SurveyServiceImpl implements SurveyService {
     private SurveyAnswer getOrGenerateAnswer(Stakeholder stakeholder, Model survey, Authentication authentication) {
         SurveyAnswer existing = getLatest(survey.getId(), stakeholder.getId());
         if (existing != null) {
-            logger.debug("Reusing existing SurveyAnswer: [surveyId={}] [stakeholderId={}] [answerId={}]",
-                    survey.getId(), stakeholder.getId(), existing.getId());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Reusing existing SurveyAnswer: [surveyId={}] [stakeholderId={}] [answerId={}]",
+                        survey.getId(), stakeholder.getId(), existing.getId());
+            }
             return existing;
         }
         return generateAnswer(stakeholder, survey, authentication);
@@ -639,7 +645,9 @@ public class SurveyServiceImpl implements SurveyService {
 
         List<SurveyAnswerInfo> results = new ArrayList<>();
         for (SurveyAnswer answer : surveyAnswerBrowsing.getResults()) {
-            logger.debug("SurveyAnswer [id={}]", answer.getId());
+            if (logger.isDebugEnabled()) {
+                logger.debug("SurveyAnswer [id={}]", answer.getId());
+            }
 
             // Replaced db call with map.get() to speedup execution.
             Model survey = modelsMap.get(answer.getSurveyId());

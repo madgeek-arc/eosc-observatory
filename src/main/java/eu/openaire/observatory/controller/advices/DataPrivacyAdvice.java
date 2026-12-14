@@ -116,7 +116,7 @@ public class DataPrivacyAdvice<T> implements ResponseBodyAdvice<T> {
                     logger.trace("Final Object: {}", json);
                 }
             } catch (JsonProcessingException e) {
-                logger.error(e.getMessage(), e);
+                logger.error("Could not copy the response body to remove sensitive information", e);
                 throw new ResourceException(e, HttpStatus.INTERNAL_SERVER_ERROR);
             }
         }

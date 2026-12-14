@@ -210,7 +210,10 @@ public class SurveyCSVConverter implements CSVConverter {
             UiField leaf = fieldsToLeaf.get(fieldsToLeaf.size() - 1);
             Map<String, String> values = externalValueProvider.getValues(leaf.getName(), year);
             if (values.isEmpty()) {
-                logger.debug("No external values for '{}' of model [{}] in year {}.", leaf.getName(), modelId, year);
+                if (logger.isDebugEnabled()) {
+                    logger.debug("No external values for '{}' of model [{}] in year {}.",
+                            leaf.getName(), modelId, year);
+                }
             }
             String header = externalHeader(fieldsToLeaf);
             // labels are not unique, the field name keeps the column apart

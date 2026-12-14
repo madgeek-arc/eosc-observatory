@@ -69,7 +69,9 @@ public class ExceptionControllerAdvice extends GenericExceptionController {
      */
     @ExceptionHandler(exception = NoResourceFoundException.class, produces = MediaType.APPLICATION_JSON_VALUE)
     protected ResponseEntity<ServerError> handleNoResource(HttpServletRequest req, NoResourceFoundException ex) {
-        logger.debug(ex.getMessage());
+        if (logger.isDebugEnabled()) {
+            logger.debug(ex.getMessage());
+        }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ServerError(HttpStatus.NOT_FOUND, req, ex.getMessage()));
     }
 

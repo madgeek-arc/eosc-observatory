@@ -60,7 +60,9 @@ public class ConcurrentEditController {
             throw new AccessDeniedException("You are not allowed to edit this survey answer.");
         }
         if (REMOVED_FIELD_MARKER.equals(revision.getValue())) {
-            logger.debug("Converting removed field marker for field '{}' to a delete", revision.getField());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Converting removed field marker for field '{}' to a delete", revision.getField());
+            }
             revision.setValue(null);
             revision.setAction(new Action(Action.Type.DELETE, null));
         }

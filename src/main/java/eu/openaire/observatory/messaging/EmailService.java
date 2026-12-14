@@ -127,7 +127,7 @@ public class EmailService implements EmailOperations {
                 try {
                     user = userService.getUser(email);
                 } catch (Exception e) {
-                    logger.warn(e.getMessage(), e);
+                    logger.warn("Could not load the user to check their notification preferences", e);
                 }
                 if (user != null && user.getSettings() != null && user.getSettings().getNotificationPreferences() != null) {
                     if (!user.getSettings().getNotificationPreferences().isEmailNotifications()) {
@@ -194,7 +194,7 @@ public class EmailService implements EmailOperations {
         try {
             configuration.getTemplate(TEMPLATE).process(data, stringWriter);
         } catch (Exception e) {
-            logger.warn(e.getMessage(), e);
+            logger.warn("Could not render the message-notification email template", e);
         }
         return stringWriter.getBuffer().toString();
     }

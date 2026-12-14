@@ -143,13 +143,17 @@ public class SurveyAspect {
         Set<SurveyAnswer> answers = surveyAnswerService.getWithFilter("surveyId", id);
         for (SurveyAnswer answer : answers) {
             if (!model.isActive()) {
-                logger.debug("Removing [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
+                if (logger.isDebugEnabled()) {
+                    logger.debug("Removing [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
+                }
                 List<String> writePermissions = List.of(Permissions.WRITE.getKey(), Permissions.MANAGE.getKey());
                 Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
                 permissionService.removePermissions(stakeholder.getUsers(), writePermissions, List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
                 permissionService.removePermissions(stakeholder.getUsers(), writePermissions, List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
             } else {
-                logger.debug("Restoring [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
+                if (logger.isDebugEnabled()) {
+                    logger.debug("Restoring [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
+                }
                 Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
                 permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
                 permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());

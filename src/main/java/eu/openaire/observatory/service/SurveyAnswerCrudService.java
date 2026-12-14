@@ -85,7 +85,9 @@ public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> i
     private void flush(SurveyAnswerRevisionsAggregation sara) throws ResourceNotFoundException {
         SurveyAnswer draft = sara.getSurveyAnswer();
         if (JSONObjectUtils.sameContent(getPersisted(draft.getId()).getAnswer(), draft.getAnswer())) {
-            logger.debug("Discarding cached survey answer '{}': its answer is unchanged.", draft.getId());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Discarding cached survey answer '{}': its answer is unchanged.", draft.getId());
+            }
             cacheService.remove(draft.getId());
             return;
         }

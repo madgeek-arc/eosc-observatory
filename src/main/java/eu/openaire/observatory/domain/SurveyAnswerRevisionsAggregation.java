@@ -95,7 +95,10 @@ public class SurveyAnswerRevisionsAggregation implements Serializable {
 
         this.getSurveyAnswer().setAnswer(ans);
         if (JSONObjectUtils.sameContent(before, ans)) {
-            logger.debug("Revision on field '{}' left the answer unchanged; not recording it.", revision.getField());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Revision on field '{}' left the answer unchanged; not recording it.",
+                        revision.getField());
+            }
             return false;
         }
         this.getRevisions().add(revision);

@@ -45,6 +45,15 @@
 
     <rule ref="category/java/bestpractices.xml">
         <exclude name="UnitTestContainsTooManyAsserts"/>
+        <exclude name="GuardLogStatement"/>
+    </rule>
+
+    <!-- Info and above are always enabled in production, so guarding them never skips work -->
+    <rule ref="category/java/bestpractices.xml/GuardLogStatement">
+        <properties>
+            <property name="logLevels" value="trace,debug" />
+            <property name="guardsMethods" value="isTraceEnabled,isDebugEnabled" />
+        </properties>
     </rule>
 
     <rule ref="category/java/errorprone.xml">

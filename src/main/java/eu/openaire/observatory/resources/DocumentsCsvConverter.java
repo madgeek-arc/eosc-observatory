@@ -61,7 +61,7 @@ public class DocumentsCsvConverter {
         try {
             data = JsonNodeToCsv.toTsv(array);
         } catch (IOException e) {
-            logger.error(e.getMessage(), e);
+            logger.error("Could not convert the documents to TSV", e);
             data = "";
         }
         return data;

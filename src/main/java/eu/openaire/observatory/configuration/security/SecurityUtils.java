@@ -35,7 +35,7 @@ final class SecurityUtils {
             try {
                 return ReflectUtils.getId(resource.getClass(), resource);
             } catch (NoSuchFieldException | NoSuchMethodException | InvocationTargetException e) {
-                logger.error(e.getMessage(), e);
+                logger.error("Could not read the id of the resource", e);
             }
         }
         return null;
