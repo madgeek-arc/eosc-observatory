@@ -277,7 +277,7 @@ class SurveyServiceImplTest {
     // enrichHistory tests — exercised via getHistory(), which calls enrichHistory() internally
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenEditorEmailIsNull() {
+    void getHistorySetsFullnameToUnknownWhenEditorEmailIsNull() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO(null, "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
 
@@ -288,7 +288,7 @@ class SurveyServiceImplTest {
     }
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenEditorEmailIsEmpty() {
+    void getHistorySetsFullnameToUnknownWhenEditorEmailIsEmpty() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO("", "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
 
@@ -313,7 +313,7 @@ class SurveyServiceImplTest {
     }
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenUserNotFoundInRegistry() {
+    void getHistorySetsFullnameToUnknownWhenUserNotFoundInRegistry() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO("ghost@example.com", "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
         when(userService.get("ghost@example.com")).thenThrow(new ResourceNotFoundException("ghost@example.com", "user"));

@@ -33,12 +33,12 @@ class CsvControllerTest {
     @Test
     void resolveDataYearPrefersTheGivenYear() {
         assertThat(CsvController.resolveDataYear("m-eosc-sb-2025", "2023")).isEqualTo("2023");
-        assertThat(CsvController.resolveDataYear("m-jlFggsCN", "2021")).isEqualTo("2021");
+        assertThat(CsvController.resolveDataYear("m-eosc-sb", "2021")).isEqualTo("2021");
     }
 
     @Test
     void resolveDataYearRejectsModelWithoutYear() {
-        assertThatThrownBy(() -> CsvController.resolveDataYear("m-jlFggsCN", null))
+        assertThatThrownBy(() -> CsvController.resolveDataYear("m-eosc-sb", null))
                 .isInstanceOf(ResourceException.class);
     }
 

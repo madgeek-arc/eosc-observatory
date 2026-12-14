@@ -634,7 +634,7 @@ class EmailSurveyServiceTest {
                 Set.of(group(new Administrator(), "admin-country", "country", Set.of("ad@test.com"), Set.of())));
         User validator = new User();
         validator.setEmail("manager@test.com");
-        validator.setFullname("Maria Papadopoulou");
+        validator.setFullname("Jane Doe");
         when(userService.getUser("manager@test.com")).thenReturn(validator);
 
         realTemplateService.notifyAnswerValidated(a, "manager@test.com");
@@ -648,7 +648,7 @@ class EmailSurveyServiceTest {
             assertFalse(body.isBlank(), "template rendered an empty body");
             assertTrue(body.contains("Greece"));
             assertTrue(body.contains("National Survey"));
-            assertTrue(body.contains("Maria Papadopoulou"));
+            assertTrue(body.contains("Jane Doe"));
             assertTrue(body.contains("Review answer"));
             assertTrue(body.contains("member of a Coordinator or Administrator group"));
         }
