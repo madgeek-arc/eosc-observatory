@@ -17,6 +17,14 @@ DOCKERFILE_HADOLINT_ARGUMENTS: --ignore DL3008
 
 REPOSITORY_TRIVY_ARGUMENTS: --scanners misconfig
 JAVA_CHECKSTYLE_CONFIG_FILE: google_checks.xml
+# google_checks.xml targets Checkstyle 13.5.0; the image bundles an older release that rejects it.
+JAVA_CHECKSTYLE_PRE_COMMANDS:
+  - command: >-
+      curl -sSfL -o /tmp/checkstyle.jar
+      https://github.com/checkstyle/checkstyle/releases/download/checkstyle-13.5.0/checkstyle-13.5.0-all.jar
+      && echo "df1412c034958226fba40a0221e867cd386c3ad49c6f321cdfdcd4b8b94c554b  /tmp/checkstyle.jar" | sha256sum -c -
+      && mv /tmp/checkstyle.jar /usr/bin/checkstyle
+    cwd: root
 JAVA_PMD_CONFIG_FILE: .megalinter/pmd-rules.xml
 SPELL_CSPELL_CONFIG_FILE: .megalinter/cspell.json
 COPYPASTE_JSCPD_CONFIG_FILE: .megalinter/.jscpd.json
