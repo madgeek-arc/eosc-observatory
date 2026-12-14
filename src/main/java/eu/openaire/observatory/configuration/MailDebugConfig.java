@@ -67,7 +67,7 @@ public class MailDebugConfig {
 
     private static List<String> maskEmails(List<String> emails, String systemEmail) {
         if (emails == null) {
-            return null;
+            return List.of();
         }
         return emails.stream().map(email -> maskEmail(email, systemEmail)).collect(Collectors.toList());
     }

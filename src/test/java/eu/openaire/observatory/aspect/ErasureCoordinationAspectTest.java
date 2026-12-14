@@ -121,6 +121,7 @@ class ErasureCoordinationAspectTest {
         return pointcut;
     }
 
+    @FunctionalInterface
     private interface Invocation { Object run() throws Throwable; }
 
     private static Object invoke(Invocation invocation) {

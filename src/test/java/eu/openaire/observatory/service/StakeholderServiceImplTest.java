@@ -341,6 +341,7 @@ class StakeholderServiceImplTest {
         return stored;
     }
 
+    @FunctionalInterface
     private interface PermissionConsumer {
         void accept(String user, String action, String id);
     }

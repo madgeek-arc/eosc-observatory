@@ -277,7 +277,7 @@ class DataPrivacyAdviceTest {
         }
 
         public List<PrivatePayload> listPayload() {
-            return null;
+            return List.of();
         }
 
         public SecondWrapper<PrivatePayload> secondWrappedPayload() {

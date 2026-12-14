@@ -17,10 +17,7 @@
 package eu.openaire.observatory.domain;
 
 import eu.openaire.observatory.dto.ProfileDTO;
-import org.springframework.web.client.RestClient;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.Base64;
 
 public class Profile {
@@ -49,19 +46,6 @@ public class Profile {
         profile.setPosition(profileDTO.getPosition());
         profile.setWebpage(profileDTO.getWebpage());
         return profile;
-    }
-
-    public static byte[] imageFromUrl(String url) {
-        if (url != null) {
-            URI uri = null;
-            try {
-                uri = new URI(url);
-            } catch (URISyntaxException e) {
-                return null;
-            }
-            return RestClient.create().get().uri(uri).retrieve().body(byte[].class);
-        }
-        return null;
     }
 
     public byte[] getPicture() {
