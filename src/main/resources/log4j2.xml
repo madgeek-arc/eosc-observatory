@@ -37,10 +37,6 @@
 
         <!-- Masks an erased user's identifier in the 'user' MDC field before it is written.
              Living users pass through untouched. See ErasureMaskingRewritePolicy. -->
-        <Rewrite name="ConsoleMasked">
-            <AppenderRef ref="Console"/>
-            <ErasureMaskingRewritePolicy/>
-        </Rewrite>
         <Rewrite name="AllMasked">
             <AppenderRef ref="Console"/>
             <AppenderRef ref="RollingFile"/>
@@ -51,11 +47,8 @@
         <Root level="info">
             <AppenderRef ref="AllMasked"/>
         </Root>
-        <Logger name="springfox.documentation" level="warn">
-            <AppenderRef ref="ConsoleMasked"/>
-        </Logger>
-        <Logger name="org.springframework" level="warn">
-            <AppenderRef ref="ConsoleMasked"/>
-        </Logger>
+        <!-- These only set a level. Their events reach the appenders through the root logger. -->
+        <Logger name="springfox.documentation" level="warn"/>
+        <Logger name="org.springframework" level="warn"/>
     </Loggers>
 </Configuration>
