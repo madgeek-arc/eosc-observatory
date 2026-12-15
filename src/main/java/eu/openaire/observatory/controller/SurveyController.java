@@ -132,6 +132,8 @@ public class SurveyController {
     public ResponseEntity<Model> updateSurvey(@PathVariable("id") String id, @RequestBody Model survey, @Parameter(hidden = true) Authentication authentication) {
         survey.setModifiedBy(User.getId(authentication));
         survey.setModificationDate(new Date());
+        // only the lock endpoint changes the lock, because it also changes the permissions
+        survey.setLocked(formsController.getModel(id).getBody().isLocked());
         return formsController.updateModel(id, survey);
     }
 

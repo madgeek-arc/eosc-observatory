@@ -90,7 +90,7 @@ public class AuthorizationServiceBridge implements PermissionService {
             for (String id : normalizeSubjects(users)) {
                 for (String action : actions) {
                     for (String resourceId : resourceIds) {
-                        if (permissionRepository.findAllBySubjectAndActionAndObject(id, action, resourceId).isEmpty()) {
+                        if (!permissionRepository.existsBySubjectAndActionAndObjectAndSubjectGroup(id, action, resourceId, group)) {
                             permissions.add(new Permission(id, action, resourceId, group));
                         }
                     }
@@ -185,6 +185,22 @@ public class AuthorizationServiceBridge implements PermissionService {
         List<Permission> permissions = permissionRepository.findByAction(action);
         permissionRepository.deleteAll(permissions);
         return permissions.size();
+    }
+
+    @Override
+    public int removeGroup(String group) {
+        int removed = 0;
+        for (Permissions action : Permissions.values()) {
+            List<Permission> permissions = permissionRepository.findByActionAndSubjectGroup(action.getKey(), group);
+            permissionRepository.deleteAll(permissions);
+            removed += permissions.size();
+        }
+        return removed;
+    }
+
+    @Override
+    public void removeResource(String resourceId) {
+        permissionRepository.deleteAll(permissionRepository.findByObject(resourceId));
     }
 
     @Override

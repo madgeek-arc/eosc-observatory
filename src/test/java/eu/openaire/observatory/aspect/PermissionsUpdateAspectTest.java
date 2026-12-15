@@ -48,8 +48,10 @@ class PermissionsUpdateAspectTest {
         stakeholder.setAdmins(MANAGERS);
         stakeholder.setMembers(CONTRIBUTORS);
         Coordinator coordinator = new Coordinator();
+        coordinator.setId("co-country");
         coordinator.setMembers(COORDINATORS);
         Administrator administrator = new Administrator();
+        administrator.setId("admin-country");
         administrator.setMembers(ADMINISTRATORS);
         when(stakeholderService.get("sh-1")).thenReturn(stakeholder);
         when(coordinatorService.getWithFilter("type", "country")).thenReturn(Set.of(coordinator));
@@ -77,6 +79,18 @@ class PermissionsUpdateAspectTest {
     }
 
     @Test
+    void anAnswerOnALockedSurveyIsReadOnly() {
+        Model survey = new Model();
+        survey.setActive(true);
+        survey.setLocked(true);
+        when(modelService.get("m-1")).thenReturn(survey);
+
+        aspect.onAddSurveyAnswer(null, answer);
+
+        verifyGranted(List.of("read"), List.of("read"));
+    }
+
+    @Test
     void anAnswerWithoutSurveyIsReadOnly() {
         when(modelService.get("m-1")).thenThrow(new ResourceNotFoundException("m-1", "model"));
 
@@ -89,12 +103,7 @@ class PermissionsUpdateAspectTest {
     void deletingAnAnswerRemovesAllPermissions() {
         aspect.onDeleteSurveyAnswer(null, answer);
 
-        List<String> all = List.of("read", "write", "manage");
-        List<String> ids = List.of("sa-1");
-        verify(permissionService).removePermissions(MANAGERS, all, ids, "stakeholder_manager");
-        verify(permissionService).removePermissions(CONTRIBUTORS, all, ids, "stakeholder_contributor");
-        verify(permissionService).removePermissions(COORDINATORS, all, ids, "coordinator");
-        verify(permissionService).removePermissions(ADMINISTRATORS, all, ids, "admin");
+        verify(permissionService).removeResource("sa-1");
         verifyNoMoreInteractions(permissionService);
     }
 
@@ -102,8 +111,8 @@ class PermissionsUpdateAspectTest {
         List<String> ids = List.of("sa-1");
         verify(permissionService).addPermissions(MANAGERS, managerActions, ids, "stakeholder_manager");
         verify(permissionService).addPermissions(CONTRIBUTORS, contributorActions, ids, "stakeholder_contributor");
-        verify(permissionService).addPermissions(COORDINATORS, List.of("read"), ids, "coordinator");
-        verify(permissionService).addPermissions(ADMINISTRATORS, List.of("read"), ids, "admin");
+        verify(permissionService).addPermissions(COORDINATORS, List.of("read"), ids, "co-country");
+        verify(permissionService).addPermissions(ADMINISTRATORS, List.of("read"), ids, "admin-country");
         verifyNoMoreInteractions(permissionService);
     }
 }

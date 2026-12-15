@@ -294,40 +294,81 @@ class StakeholderServiceImplTest {
                 answer("sa-active", "active", false),
                 answer("sa-orphan", "missing", false)));
         Set<String> stored = storePermissions(
-                "manager@example.org read sa-closed",
-                "manager@example.org write sa-closed",
-                "manager@example.org manage sa-closed",
-                "both@example.org manage sa-active",
-                "contributor@example.org manage sa-active",
-                "manager@example.org write sa-orphan");
+                "manager@example.org read sa-closed stakeholder_manager",
+                "manager@example.org write sa-closed stakeholder_manager",
+                "manager@example.org manage sa-closed stakeholder_manager",
+                "both@example.org manage sa-active stakeholder_manager",
+                "contributor@example.org manage sa-active stakeholder_contributor",
+                "manager@example.org write sa-orphan stakeholder_manager");
 
-        assertEquals(new PermissionChanges(9, 3), service.updateAllPermissions());
+        assertEquals(new PermissionChanges(12, 3), service.updateAllPermissions());
 
         assertEquals(Set.of(
-                "manager@example.org read sa-closed",
-                "both@example.org read sa-closed",
-                "contributor@example.org read sa-closed",
-                "manager@example.org read sa-active",
-                "manager@example.org write sa-active",
-                "manager@example.org manage sa-active",
-                "both@example.org read sa-active",
-                "both@example.org write sa-active",
-                "both@example.org manage sa-active",
-                "contributor@example.org read sa-active",
-                "contributor@example.org write sa-active",
-                "manager@example.org write sa-orphan"), stored);
+                "manager@example.org read sa-closed stakeholder_manager",
+                "both@example.org read sa-closed stakeholder_manager",
+                "contributor@example.org read sa-closed stakeholder_contributor",
+                "manager@example.org read sa-active stakeholder_manager",
+                "manager@example.org write sa-active stakeholder_manager",
+                "manager@example.org manage sa-active stakeholder_manager",
+                "both@example.org read sa-active stakeholder_manager",
+                "both@example.org write sa-active stakeholder_manager",
+                "both@example.org manage sa-active stakeholder_manager",
+                "both@example.org read sa-closed stakeholder_contributor",
+                "both@example.org read sa-active stakeholder_contributor",
+                "both@example.org write sa-active stakeholder_contributor",
+                "contributor@example.org read sa-active stakeholder_contributor",
+                "contributor@example.org write sa-active stakeholder_contributor",
+                "manager@example.org write sa-orphan stakeholder_manager"), stored);
         assertEquals(new PermissionChanges(0, 0), service.updateAllPermissions());
     }
 
+    @Test
+    void updateAllPermissionsKeepsALockedSurveyReadOnly() {
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        Browsing<Stakeholder> stakeholders = new Browsing<>();
+        stakeholders.setResults(List.of(stakeholder));
+        doReturn(stakeholders).when(service).getAll(argThat(f -> f.getQuantity() == 10000));
+        stubSurveys();
+        when(surveyService.getAllByStakeholder("sh-1")).thenReturn(List.of(answer("sa-1", "locked", false)));
+        Set<String> stored = storePermissions(
+                "manager@example.org write sa-1 stakeholder_manager",
+                "manager@example.org manage sa-1 stakeholder_manager",
+                "contributor@example.org write sa-1 stakeholder_contributor");
+
+        assertEquals(new PermissionChanges(2, 3), service.updateAllPermissions());
+
+        assertEquals(Set.of(
+                "manager@example.org read sa-1 stakeholder_manager",
+                "contributor@example.org read sa-1 stakeholder_contributor"), stored);
+    }
+
+    @Test
+    void addAdminOnALockedSurveyGrantsOnlyRead() {
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        doReturn(stakeholder).when(service).get("sh-1");
+        doReturn(stakeholder).when(service).update("sh-1", stakeholder);
+        stubSurveys();
+        when(surveyService.getAllByStakeholder("sh-1")).thenReturn(List.of(answer("sa-1", "locked", false)));
+
+        service.addAdmin("sh-1", "user@example.org");
+
+        verify(permissionService).addPermissions(Set.of("user@example.org"), List.of("read"), List.of("sa-1"), "stakeholder_manager");
+        verifyNoMoreInteractions(permissionService);
+    }
+
     /**
-     * Backs the permission service with a set of "user action resource" entries.
+     * Backs the permission service with a set of "user action resource group" entries.
      */
     private Set<String> storePermissions(String... initial) {
         Set<String> stored = new HashSet<>(List.of(initial));
         when(permissionService.addPermissions(any(), any(), any(), any())).thenAnswer(call -> {
             Set<Permission> added = new HashSet<>();
             forEachPermission(call, (user, action, id) -> {
-                if (stored.add(user + " " + action + " " + id)) {
+                if (stored.add(user + " " + action + " " + id + " " + call.getArgument(3))) {
                     added.add(new Permission(user, action, id, call.getArgument(3)));
                 }
             });
@@ -335,7 +376,7 @@ class StakeholderServiceImplTest {
         });
         when(permissionService.removePermissions(any(), any(), any())).thenAnswer(call -> {
             int before = stored.size();
-            forEachPermission(call, (user, action, id) -> stored.remove(user + " " + action + " " + id));
+            forEachPermission(call, (user, action, id) -> stored.removeIf(p -> p.startsWith(user + " " + action + " " + id + " ")));
             return before - stored.size();
         });
         return stored;
@@ -360,6 +401,10 @@ class StakeholderServiceImplTest {
         Model active = new Model();
         active.setActive(true);
         lenient().when(modelService.get("active")).thenReturn(active);
+        Model locked = new Model();
+        locked.setActive(true);
+        locked.setLocked(true);
+        lenient().when(modelService.get("locked")).thenReturn(locked);
         lenient().when(modelService.get("closed")).thenReturn(new Model());
         lenient().when(modelService.get("missing")).thenThrow(new ResourceNotFoundException("missing", "model"));
     }

@@ -780,6 +780,8 @@ public class SurveyServiceImpl implements SurveyService {
     @Override
     public void lockSurveyAndAnswers(String surveyId, boolean lock) {
         Model survey = modelService.get(surveyId);
+        survey.setLocked(lock);
+        boolean open = SurveyAnswerPermissions.isOpen(survey);
         Set<Stakeholder> stakeholders = stakeholderCrudService.getWithFilter("type", survey.getType());
         Set<String> permissions = Collections.singleton(Permissions.WRITE.getKey());
         Set<String> managerPermissions = Set.of(Permissions.WRITE.getKey(), Permissions.MANAGE.getKey());
@@ -791,11 +793,10 @@ public class SurveyServiceImpl implements SurveyService {
                 permissionService.removePermissions(stakeholder.getAdmins(), managerPermissions, Collections.singleton(answer.getId()));
                 permissionService.removePermissions(stakeholder.getMembers(), permissions, Collections.singleton(answer.getId()));
             } else {
-                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(open, answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(open, answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
             }
         }
-        survey.setLocked(lock);
         modelService.update(surveyId, survey);
     }
 
@@ -961,12 +962,24 @@ public class SurveyServiceImpl implements SurveyService {
 
     private SurveyAnswer invalidateAnswer(SurveyAnswer surveyAnswer) throws ResourceNotFoundException {
         Stakeholder stakeholder = stakeholderCrudService.get(surveyAnswer.getStakeholderId());
-        Set<String> members = stakeholder.getAdmins();
-        permissionService.addPermissions(members, Collections.singletonList(Permissions.WRITE.getKey()), Collections.singletonList(surveyAnswer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-        members = stakeholder.getMembers();
-        permissionService.addPermissions(members, Collections.singletonList(Permissions.WRITE.getKey()), Collections.singletonList(surveyAnswer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+        boolean open = isSurveyOpen(surveyAnswer.getSurveyId());
+        List<String> answerIds = Collections.singletonList(surveyAnswer.getId());
+        permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(open, false), answerIds, Groups.STAKEHOLDER_MANAGER.getKey());
+        permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(open, false), answerIds, Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
         surveyAnswer.setValidated(false);
         return surveyAnswerCrudService.update(surveyAnswer.getId(), surveyAnswer);
+    }
+
+    /**
+     * @return whether the survey is open; false if it doesn't exist.
+     */
+    private boolean isSurveyOpen(String surveyId) {
+        try {
+            return SurveyAnswerPermissions.isOpen(modelService.get(surveyId));
+        } catch (ResourceNotFoundException e) {
+            logger.warn("Survey not found, treating it as closed [surveyId={}]", surveyId);
+            return false;
+        }
     }
 
     public String getUserRole(Authentication authentication, String stakeholderId) {

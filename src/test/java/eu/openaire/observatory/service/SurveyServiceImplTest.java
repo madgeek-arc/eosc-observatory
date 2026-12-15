@@ -33,6 +33,8 @@ import org.json.simple.JSONValue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,6 +109,65 @@ class SurveyServiceImplTest {
         verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_manager");
         verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_contributor");
         verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
+    void unlockingAnActiveSurveyRestoresWriteAccess() {
+        Model survey = new Model();
+        survey.setType("country");
+        survey.setActive(true);
+        survey.setLocked(true);
+        when(modelService.get("m-1")).thenReturn(survey);
+        Stakeholder stakeholder = stakeholderWithUsers();
+        when(stakeholderCrudService.getWithFilter("type", "country")).thenReturn(Set.of(stakeholder));
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId("sa-1");
+        doReturn(answer).when(service).getLatest("m-1", "sh-1");
+
+        service.lockSurveyAndAnswers("m-1", false);
+
+        assertFalse(survey.isLocked());
+        verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read", "write", "manage"), Set.of("sa-1"), "stakeholder_manager");
+        verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read", "write"), Set.of("sa-1"), "stakeholder_contributor");
+        verify(modelService).update("m-1", survey);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "true,  false, read write manage, read write",
+            "true,  true,  read,              read",
+            "false, false, read,              read"
+    })
+    void invalidatingGrantsWriteAccessOnlyOnAnOpenSurvey(boolean active, boolean locked, String manager, String contributor) {
+        Model survey = new Model();
+        survey.setActive(active);
+        survey.setLocked(locked);
+        when(modelService.get("m-1")).thenReturn(survey);
+        Stakeholder stakeholder = stakeholderWithUsers();
+        when(stakeholderCrudService.get("sh-1")).thenReturn(stakeholder);
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId("sa-1");
+        answer.setSurveyId("m-1");
+        answer.setStakeholderId("sh-1");
+        answer.setValidated(true);
+        answer.setMetadata(new Metadata());
+        answer.setHistory(new History());
+        when(surveyAnswerCrudService.get("sa-1")).thenReturn(answer);
+        lenient().doReturn("manager").when(service).getUserRole(org.mockito.ArgumentMatchers.any(Authentication.class), org.mockito.ArgumentMatchers.eq("sh-1"));
+
+        service.setAnswerValidated("sa-1", false, oidcAuthentication());
+
+        verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of(manager.split(" ")), List.of("sa-1"), "stakeholder_manager");
+        verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of(contributor.split(" ")), List.of("sa-1"), "stakeholder_contributor");
+        verifyNoMoreInteractions(permissionService);
+    }
+
+    private static Stakeholder stakeholderWithUsers() {
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        return stakeholder;
     }
 
     @Test
@@ -256,6 +317,7 @@ class SurveyServiceImplTest {
 
     @Test
     void setAnswerValidatedDoesNotNotifyOnInvalidation() throws ResourceNotFoundException {
+        when(modelService.get(any())).thenReturn(new Model());
         stubAnswerForValidation(true);
 
         SurveyAnswer result = service.setAnswerValidated("sa-1", false, oidcAuthentication());
