@@ -17,7 +17,10 @@
   expressions in `MethodSecurityExpressionsService` and by `hasPermission(...)` against the
   authorization library's store.
 - Answer permissions are granted and revoked by `PermissionsUpdateAspect` when answers are created
-  or deleted. Live edits over WebSocket are re-authorised per message against current permissions.
+  or deleted. Each coordinator and administrator group grants read access under its own id, so leaving
+  one group keeps the access given by another. A locked survey counts as closed: its answers are
+  read-only for stakeholder users until it is unlocked (`SurveyAnswerPermissions#isOpen`). Live
+  edits over WebSocket are re-authorised per message against current permissions.
 
 - Survey definitions: a coordinator can update a survey only when they coordinate both its stored type
   and the submitted one. (`SurveyController#updateSurvey`)

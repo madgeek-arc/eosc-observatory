@@ -24,6 +24,7 @@ import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
+import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.registry.service.*;
 import org.springframework.context.annotation.Lazy;
 
@@ -86,8 +87,7 @@ public abstract class AbstractPermissionedGroupService<T extends UserGroup> exte
 
     @Override
     public SortedSet<String> removeMember(String groupId, String memberId) {
-        permissionService.removeAll(memberId, getGroup().getKey());
-        permissionService.removeAll(memberId, groupId);
+        removePermissions(get(groupId), Set.of(memberId));
         return super.removeMember(groupId, memberId);
     }
 
@@ -106,11 +106,21 @@ public abstract class AbstractPermissionedGroupService<T extends UserGroup> exte
 
     @Override
     public SortedSet<String> removeAdmin(String groupId, String adminId) {
-        permissionService.removeAll(adminId, getGroup().getKey());
-        permissionService.removeAll(adminId, groupId);
+        removePermissions(get(groupId), Set.of(adminId));
         return super.removeAdmin(groupId, adminId);
     }
 
+    @Override
+    public T delete(String id) throws ResourceNotFoundException {
+        T deleted = super.delete(id);
+        permissionService.removeGroup(id);
+        return deleted;
+    }
+
+    /**
+     * Adds the missing permissions of every group, then removes the ones stored under the key shared by all groups of
+     * this kind, which the permissions of each group replace.
+     */
     @Override
     public PermissionChanges updateAllPermissions() {
         FacetFilter filter = new FacetFilter();
@@ -120,15 +130,26 @@ public abstract class AbstractPermissionedGroupService<T extends UserGroup> exte
             added += permissionService.addPermissions(group.getUsers(), List.of(Permissions.READ.getKey()),
                     getAccessibleResourceIds(group), group.getId()).size();
         }
-        return new PermissionChanges(added, 0);
+        return new PermissionChanges(added, permissionService.removeGroup(getGroup().getKey()));
+    }
+
+    /**
+     * Removes the permissions the users got through the group. Those stored under the key shared by all groups of this
+     * kind are removed only for the answers of the group's type, because the rest came from other groups.
+     */
+    private void removePermissions(T group, Set<String> users) {
+        if (users.isEmpty()) {
+            return;
+        }
+        permissionService.removeAll(users, group.getId());
+        permissionService.removePermissions(users, List.of(Permissions.READ.getKey()), getAccessibleResourceIds(group), getGroup().getKey());
     }
 
     private void updatePermissions(T entity, Set<String> existingUsers, Set<String> userIds) {
         for (String member : userIds) {
             existingUsers.remove(member);
         }
-        permissionService.removeAll(existingUsers, getGroup().getKey());
-        permissionService.removeAll(existingUsers, entity.getId());
+        removePermissions(entity, existingUsers);
         permissionService.addPermissions(userIds, Collections.singletonList(Permissions.READ.getKey()), getAccessibleResourceIds(entity), entity.getId());
     }
 

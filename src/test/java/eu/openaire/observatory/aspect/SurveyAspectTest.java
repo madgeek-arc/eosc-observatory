@@ -141,6 +141,26 @@ class SurveyAspectTest {
     }
 
     @Test
+    void reopeningALockedSurveyGrantsOnlyRead() throws Throwable {
+        Model updated = survey(true, null);
+        updated.setLocked(true);
+        when(modelService.get("m-1")).thenReturn(survey(false, null));
+        when(pjp.proceed()).thenReturn(updated);
+        when(surveySettingsService.findByType("country")).thenReturn(Optional.empty());
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        when(stakeholderService.get("sh-1")).thenReturn(stakeholder);
+        when(surveyAnswerService.getWithFilter("surveyId", "m-1")).thenReturn(Set.of(answer("sa-1", false)));
+
+        aspect.managePermissionsWhenActivatingDeactivatingSurvey(pjp, "m-1", updated);
+
+        verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read"), List.of("sa-1"), "stakeholder_manager");
+        verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read"), List.of("sa-1"), "stakeholder_contributor");
+        verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
     void deactivatingWithAPatchRemovesTheWriteAndManagePermissions() throws Throwable {
         when(modelService.get("m-1")).thenReturn(survey(true, null));
         Model patched = survey(true, null);

@@ -30,6 +30,12 @@ public interface PermissionService {
 
     Collection<ResourcePermissions> getResourcePermissions(String userId, Collection<String> resourceIds);
 
+    /**
+     * Adds the permissions the users don't already hold through the given group. A user can hold the same permission
+     * through several groups.
+     *
+     * @return the permissions added.
+     */
     Set<Permission> addPermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group);
 
     /**
@@ -57,6 +63,18 @@ public interface PermissionService {
      * @return the number of permissions removed.
      */
     int removeAction(String action);
+
+    /**
+     * Removes every permission granted through the given group, for all users and resources.
+     *
+     * @return the number of permissions removed.
+     */
+    int removeGroup(String group);
+
+    /**
+     * Removes every permission on the given resource, for all users and groups.
+     */
+    void removeResource(String resourceId);
 
     boolean hasPermission(String user, String action, String resourceId);
 

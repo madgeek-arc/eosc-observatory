@@ -117,7 +117,7 @@ public class SurveyAspect {
      * <p>Aspect responsible for updating {@link Stakeholder Stakeholder} admins' and members' {@link Permissions permissions}
      * whenever updating the {@link Model Survey's} {@link Model#active active} field.</p>
      * <p>When the survey becomes inactive, all stakeholder write permissions are removed.</p>
-     * <p>When the survey becomes active, all stakeholder write permissions are restored.</p>
+     * <p>When the survey becomes active, all stakeholder write permissions are restored, unless it is locked.</p>
      *
      * @param pjp
      * @param id
@@ -154,9 +154,10 @@ public class SurveyAspect {
                 if (logger.isDebugEnabled()) {
                     logger.debug("Restoring [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
                 }
+                boolean open = SurveyAnswerPermissions.isOpen(model);
                 Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
-                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(open, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(open, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
             }
         }
     }

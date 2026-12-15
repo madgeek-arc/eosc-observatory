@@ -35,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -43,10 +44,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -58,6 +62,7 @@ class SurveyControllerSecurityTest {
     private final SurveyService surveyService = mock(SurveyService.class);
     private final StakeholderService stakeholderService = mock(StakeholderService.class);
     private final CoordinatorService coordinatorService = mock(CoordinatorService.class);
+    private final Model storedSurvey = new Model();
     private final Model survey = new Model();
     private AnnotationConfigApplicationContext context;
     private SurveyController controller;
@@ -75,6 +80,7 @@ class SurveyControllerSecurityTest {
         context.refresh();
         controller = context.getBean(SurveyController.class);
         survey.setType("submitted");
+        when(formsController.getModel("survey-1")).thenReturn(ResponseEntity.ok(storedSurvey));
     }
 
     @AfterEach
@@ -99,7 +105,7 @@ class SurveyControllerSecurityTest {
         when(expressions.isCoordinatorOfType("submitted")).thenReturn(true);
 
         assertThrows(AccessDeniedException.class, this::update);
-        verifyNoInteractions(formsController);
+        verify(formsController, never()).updateModel(any(), any());
     }
 
     @Test
@@ -108,7 +114,7 @@ class SurveyControllerSecurityTest {
         when(expressions.hasCoordinatorAccessOnSurvey("survey-1")).thenReturn(true);
 
         assertThrows(AccessDeniedException.class, this::update);
-        verifyNoInteractions(formsController);
+        verify(formsController, never()).updateModel(any(), any());
     }
 
     @Test
@@ -129,6 +135,26 @@ class SurveyControllerSecurityTest {
         update();
 
         verify(formsController).updateModel("survey-1", survey);
+    }
+
+    @Test
+    void updatingASurveyKeepsItsLock() {
+        authenticate("ADMIN");
+        storedSurvey.setLocked(true);
+
+        update();
+
+        assertTrue(survey.isLocked());
+    }
+
+    @Test
+    void updatingASurveyDoesNotLockIt() {
+        authenticate("ADMIN");
+        survey.setLocked(true);
+
+        update();
+
+        assertFalse(survey.isLocked());
     }
 
     private void patch() {

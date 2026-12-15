@@ -220,7 +220,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
         for (Stakeholder stakeholder : getAll(filter).getResults()) {
             List<SurveyAnswer> answers = new ArrayList<>();
             for (SurveyAnswer answer : surveyService.getAllByStakeholder(stakeholder.getId())) {
-                if (isSurveyActive(answer, surveyStates).isPresent()) {
+                if (isSurveyOpen(answer, surveyStates).isPresent()) {
                     answers.add(answer);
                 } else {
                     logger.warn("Skipping permissions of answer without survey [answerId={}, surveyId={}]", answer.getId(), answer.getSurveyId());
@@ -233,8 +233,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
 
     /**
      * Removes the permissions not allowed by the users' roles, then adds the missing ones. A user with both roles
-     * is treated as a manager when removing. All removals come first, because a permission is only added when the
-     * user doesn't already hold it through another group.
+     * is treated as a manager when removing, and gets the permissions of each role when adding.
      */
     private PermissionChanges updatePermissions(Stakeholder stakeholder, Map<AnswerState, List<String>> answerIds) {
         Set<String> managers = stakeholder.getAdmins();
@@ -276,7 +275,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
     private Map<AnswerState, List<String>> groupByState(List<SurveyAnswer> answers, Map<String, Optional<Boolean>> surveyStates) {
         Map<AnswerState, List<String>> answerIds = new LinkedHashMap<>();
         for (SurveyAnswer answer : answers) {
-            AnswerState state = new AnswerState(isSurveyActive(answer, surveyStates).orElse(false), answer.isValidated());
+            AnswerState state = new AnswerState(isSurveyOpen(answer, surveyStates).orElse(false), answer.isValidated());
             answerIds.computeIfAbsent(state, k -> new ArrayList<>()).add(answer.getId());
         }
         return answerIds;
@@ -284,26 +283,26 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
 
     /**
      * @param surveyStates the states already looked up, by survey id.
-     * @return whether the survey of the answer is active, or empty if the survey doesn't exist.
+     * @return whether the survey of the answer is open, or empty if the survey doesn't exist.
      */
-    private Optional<Boolean> isSurveyActive(SurveyAnswer answer, Map<String, Optional<Boolean>> surveyStates) {
+    private Optional<Boolean> isSurveyOpen(SurveyAnswer answer, Map<String, Optional<Boolean>> surveyStates) {
         return surveyStates.computeIfAbsent(answer.getSurveyId(), surveyId -> {
             try {
-                return Optional.of(modelService.get(surveyId).isActive());
+                return Optional.of(SurveyAnswerPermissions.isOpen(modelService.get(surveyId)));
             } catch (ResourceNotFoundException e) {
                 return Optional.empty();
             }
         });
     }
 
-    private record AnswerState(boolean active, boolean validated) {
+    private record AnswerState(boolean open, boolean validated) {
 
         List<String> managerActions() {
-            return SurveyAnswerPermissions.forManager(active, validated);
+            return SurveyAnswerPermissions.forManager(open, validated);
         }
 
         List<String> contributorActions() {
-            return SurveyAnswerPermissions.forContributor(active, validated);
+            return SurveyAnswerPermissions.forContributor(open, validated);
         }
     }
 

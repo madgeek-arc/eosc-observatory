@@ -16,10 +16,12 @@
 
 package eu.openaire.observatory.permissions;
 
+import gr.uoa.di.madgik.catalogue.ui.domain.Model;
+
 import java.util.List;
 
 /**
- * The actions stakeholder users may perform on a survey answer, based on whether its survey is active and
+ * The actions stakeholder users may perform on a survey answer, based on whether its survey is open and
  * whether the answer is validated.
  */
 public final class SurveyAnswerPermissions {
@@ -27,8 +29,15 @@ public final class SurveyAnswerPermissions {
     private SurveyAnswerPermissions() {
     }
 
-    public static List<String> forManager(boolean active, boolean validated) {
-        if (!active) {
+    /**
+     * @return whether the answers of the survey can be changed: it is active and not locked.
+     */
+    public static boolean isOpen(Model survey) {
+        return survey.isActive() && !survey.isLocked();
+    }
+
+    public static List<String> forManager(boolean open, boolean validated) {
+        if (!open) {
             return List.of(Permissions.READ.getKey());
         }
         return validated
@@ -36,8 +45,8 @@ public final class SurveyAnswerPermissions {
                 : List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey(), Permissions.MANAGE.getKey());
     }
 
-    public static List<String> forContributor(boolean active, boolean validated) {
-        return active && !validated
+    public static List<String> forContributor(boolean open, boolean validated) {
+        return open && !validated
                 ? List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey())
                 : List.of(Permissions.READ.getKey());
     }

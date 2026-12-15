@@ -15,6 +15,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,9 +39,8 @@ class AuthorizationServiceBridgeTest {
 
     @Test
     void addPermissionsCreatesOnlyMissingPermissions() {
-        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "read", "res-1")).thenReturn(Set.of());
-        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "write", "res-1"))
-                .thenReturn(Set.of(new Permission("user-1", "write", "res-1", "group-1")));
+        when(permissionRepository.existsBySubjectAndActionAndObjectAndSubjectGroup("user-1", "read", "res-1", "group-1")).thenReturn(false);
+        when(permissionRepository.existsBySubjectAndActionAndObjectAndSubjectGroup("user-1", "write", "res-1", "group-1")).thenReturn(true);
 
         Set<Permission> created = service.addPermissions(
                 List.of("user-1"),
@@ -79,6 +79,44 @@ class AuthorizationServiceBridgeTest {
         assertEquals(2, service.removePermissions(List.of("user-1"), List.of("write", "manage"), List.of("res-1")));
 
         verify(permissionRepository, times(2)).delete(any(Permission.class));
+    }
+
+    @Test
+    void addPermissionsAddsAPermissionHeldThroughAnotherGroup() {
+        lenient().when(permissionRepository.existsBySubjectAndActionAndObjectAndSubjectGroup("user-1", "read", "res-1", "group-1")).thenReturn(true);
+
+        Set<Permission> created = service.addPermissions(List.of("user-1"), List.of("read"), List.of("res-1"), "group-2");
+
+        assertEquals(1, created.size());
+        assertEquals("group-2", created.iterator().next().getSubjectGroup());
+    }
+
+    @Test
+    void removeGroupDeletesEveryPermissionOfTheGroup() {
+        List<Permission> read = List.of(
+                new Permission("user-1", "read", "res-1", "group-1"),
+                new Permission("user-2", "read", "res-2", "group-1"));
+        List<Permission> write = List.of(new Permission("user-1", "write", "res-1", "group-1"));
+        when(permissionRepository.findByActionAndSubjectGroup("read", "group-1")).thenReturn(read);
+        when(permissionRepository.findByActionAndSubjectGroup("write", "group-1")).thenReturn(write);
+        when(permissionRepository.findByActionAndSubjectGroup("manage", "group-1")).thenReturn(List.of());
+
+        assertEquals(3, service.removeGroup("group-1"));
+
+        verify(permissionRepository).deleteAll(read);
+        verify(permissionRepository).deleteAll(write);
+    }
+
+    @Test
+    void removeResourceDeletesThePermissionsOfEveryGroup() {
+        List<Permission> stored = List.of(
+                new Permission("user-1", "read", "res-1", "group-1"),
+                new Permission("user-2", "write", "res-1", "group-2"));
+        when(permissionRepository.findByObject("res-1")).thenReturn(stored);
+
+        service.removeResource("res-1");
+
+        verify(permissionRepository).deleteAll(stored);
     }
 
     @Test
