@@ -6,7 +6,7 @@ overview.
 | Item | Value |
 |---|---|
 | Base URL | `http(s)://<host>:8280/api` |
-| Swagger UI | `/api/swagger-ui/index.html` (springdoc 2.8.9) with groups *1. EOSC Observatory* (`eu.openaire.observatory`), *2. Dynamic Catalogue* (`gr.uoa.di.madgik.catalogue`), *3. Registry Core* (`gr.uoa.di.madgik.registry`) |
+| Swagger UI | `/api/swagger-ui/index.html` with groups *1. EOSC Observatory* (`eu.openaire.observatory`), *2. Dynamic Catalogue* (`gr.uoa.di.madgik.catalogue`), *3. Registry Core* (`gr.uoa.di.madgik.registry`) |
 | OpenAPI JSON | `/api/v3/api-docs` (or `/api/v3/api-docs/<group>`). Generated at runtime, not version-controlled. The version comes from `@project.version@` |
 | Authentication | Session cookie from the OIDC login flow (`/api/oauth2/authorization/<registration>`, Spring Security defaults). Logout at `GET`/`POST /api/logout` |
 | CSRF | `X-XSRF-TOKEN` header on state-changing requests. Token from the `XSRF-TOKEN` cookie or `GET /api/csrf`. Swagger UI sends it automatically |

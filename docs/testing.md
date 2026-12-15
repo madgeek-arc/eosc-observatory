@@ -4,8 +4,8 @@
 
 | Type | Runner | Classes | Dependencies |
 |---|---|---|---|
-| Unit | surefire (`./mvnw test`, excludes `**/*Tests.java`) | 42 `*Test` classes under `src/test/java`: services, erasure, mail delivery, security rules and expressions, messaging authorisation, CORS, dashboards, invitations, privacy advice, statistics access, utils, DTOs | none (Mockito, Spring MockMvc, HSQLDB, in-JVM HTTP stubs) |
-| Integration | failsafe (`**/*Tests.java`: `ObservatoryApplicationTests`, `CommentingTests`), with `IntegrationTestConfig` | Spring context with Testcontainers PostgreSQL and Elasticsearch | Docker |
+| Unit | surefire (`./mvnw test`, excludes `**/*Tests.java`) | `*Test` classes under `src/test/java` | none (Mockito, Spring MockMvc, HSQLDB, in-JVM HTTP stubs) |
+| Integration | failsafe (`**/*Tests.java`) | Spring context with Testcontainers PostgreSQL and Elasticsearch | Docker |
 
 `ErasureRecordPostgresTest` runs only against a real PostgreSQL given with
 `-Dregistry.datasource.url=...` and is skipped otherwise.
@@ -23,18 +23,11 @@ Security-relevant suites:
 | `SecurityConfigTest` | `ADMIN` mapping, no admins when unset, CSRF cookie |
 | `MailerConfigTest`, `ResilientMailerTest` | Mailer API key header, retry classification (no retry on read timeout, `4xx`, `502`) |
 
-## Results on `fix/report-issues`
-
-`./mvnw -B verify -Ddependency-check.skip=true`: **299 unit tests** (1 skipped:
-`ErasureRecordPostgresTest`), **9 integration tests**, checkstyle passes. `develop` @ `0f4c52d` has
-281 unit tests.
-
 ## Coverage and CI
 
 Jenkins runs unit and integration tests separately with JaCoCo agents (`jacoco:prepare-agent`,
 `prepare-agent-integration`), publishes JUnit reports, records coverage, and marks the build
 *unstable* on failures. MegaLinter and OWASP dependency-check run in parallel.
-(`Jenkinsfile`)
 
 ## Commands
 
