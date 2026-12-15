@@ -18,7 +18,6 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-ins
     libdbus-1-3 \
     libatk1.0-0 \
     libatk-bridge2.0-0 \
-    libgio2.0-cil \
     libexpat1 \
     libatspi2.0-0 \
     libx11-6 \
@@ -48,7 +47,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # Prevent runtime downloads
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-RUN groupadd -r observatory && useradd -r -g observatory observatory \
+RUN groupadd -r -g 10001 observatory \
+    && useradd -r --no-log-init -u 10001 -g observatory observatory \
+    && mkdir -p /app/logs \
     && chown -R observatory:observatory /app /ms-playwright
 
 USER observatory

@@ -28,8 +28,26 @@
 		<dependency-check.version>12.2.2</dependency-check.version>
 		<tomcat.version>10.1.61</tomcat.version>
 		<postgresql.version>42.7.13</postgresql.version>
+		<!-- Override vulnerable transitive versions; drop once upstream releases them (EOSCObs-115) -->
+		<jsoup.version>1.24.1</jsoup.version>
+		<guava.version>33.8.0-jre</guava.version>
 		<argLine/>
 	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.jsoup</groupId>
+				<artifactId>jsoup</artifactId>
+				<version>${jsoup.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.google.guava</groupId>
+				<artifactId>guava</artifactId>
+				<version>${guava.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 		<dependency>
@@ -77,6 +95,12 @@
 		<dependency>
 			<groupId>org.springframework.session</groupId>
 			<artifactId>spring-session-data-redis</artifactId>
+		</dependency>
+
+		<!-- In-memory cache -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
 		</dependency>
 
 		<!-- Test Dependencies -->

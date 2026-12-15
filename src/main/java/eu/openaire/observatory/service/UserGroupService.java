@@ -18,6 +18,7 @@ package eu.openaire.observatory.service;
 
 import eu.openaire.observatory.domain.UserGroup;
 import eu.openaire.observatory.dto.GroupMembers;
+import eu.openaire.observatory.dto.PermissionChanges;
 
 import java.util.Set;
 import java.util.SortedSet;
@@ -45,4 +46,11 @@ public interface UserGroupService {
     SortedSet<String> addAdmin(String groupId, String adminId);
 
     SortedSet<String> removeAdmin(String groupId, String adminId);
+
+    /**
+     * Brings the survey answer permissions of every group's users in line with their role. Safe to repeat.
+     *
+     * @return the number of permissions added and removed.
+     */
+    PermissionChanges updateAllPermissions();
 }

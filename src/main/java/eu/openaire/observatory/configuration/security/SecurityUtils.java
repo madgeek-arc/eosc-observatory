@@ -22,7 +22,7 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.InvocationTargetException;
 
-class SecurityUtils {
+final class SecurityUtils {
 
     private SecurityUtils() {}
 
@@ -35,7 +35,7 @@ class SecurityUtils {
             try {
                 return ReflectUtils.getId(resource.getClass(), resource);
             } catch (NoSuchFieldException | NoSuchMethodException | InvocationTargetException e) {
-                logger.error(e.getMessage(), e);
+                logger.error("Could not read the id of the resource", e);
             }
         }
         return null;

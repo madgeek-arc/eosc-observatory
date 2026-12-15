@@ -16,10 +16,6 @@
 
 package eu.openaire.observatory.utils;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.stream.Collectors;
-
 /**
  * Masks email addresses before they reach a log line, leaving everything else about the string
  * untouched: a non-email value (no {@code @}) is returned as-is rather than guessed at.
@@ -40,12 +36,5 @@ public final class EmailMasking {
             return email;
         }
         return email.charAt(0) + "*****@" + email.substring(at + 1);
-    }
-
-    public static List<String> mask(Collection<String> emails) {
-        if (emails == null) {
-            return null;
-        }
-        return emails.stream().map(EmailMasking::mask).collect(Collectors.toList());
     }
 }

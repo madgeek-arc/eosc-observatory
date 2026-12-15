@@ -196,7 +196,7 @@ public class SurveyAnswerDocumentAnalyzer {
         try {
             content = documentAnalyzerService.read(URI.create(url));
         } catch (RuntimeException e) {
-            logger.error(e.getMessage(), e);
+            logger.error("Could not read the document at [{}]", url, e);
             return null;
         }
         JsonNode json = documentContentProcessor.generate(template, content);

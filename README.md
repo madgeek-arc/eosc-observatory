@@ -23,19 +23,20 @@ model. See [docs/architecture.md](docs/architecture.md) and [docs/integration.md
 
 ## Dependencies on other components
 
-| Component | Version | Relationship |
-|---|---|---|
-| `registry` (`registry-starter-service`, `registry-starter-elasticsearch`, `registry-core-helper`) | 4.3.1 | Embedded library |
-| `catalogue` | 9.1.0 | Embedded library |
-| `authorization` | 2.1.0-SNAPSHOT | Embedded library |
-| `messaging-client` | 0.1.1-SNAPSHOT | Client of the messaging system service |
-| `mailer-client` | 0.0.2-SNAPSHOT | Mailer API types. Mail is sent by the application's own HTTP client (`ResilientMailer`) |
-| `document-analyzer` | 1.1.0 | Embedded library (OpenAI-based; launches headless Chromium) |
-| `recaptcha`, `request-logging-starter` | 1.0.0 each | Embedded libraries |
+| Component | Relationship |
+|---|---|
+| `registry` (`registry-starter-service`, `registry-starter-elasticsearch`, `registry-core-helper`) | Embedded library |
+| `catalogue` | Embedded library |
+| `authorization` | Embedded library |
+| `messaging-client` | Client of the messaging system service |
+| `mailer-client` | Mailer API types. Mail is sent by the application's own HTTP client (`ResilientMailer`) |
+| `document-analyzer` | Embedded library (OpenAI-based; launches headless Chromium) |
+| `recaptcha` | Embedded library |
+| `request-logging-starter` | Embedded library |
 
-`authorization`, `messaging-client` and `mailer-client` are `SNAPSHOT` artefacts resolved from
-`https://repo.madgik.di.uoa.gr`. Release them before releasing this application, or its builds
-can't be reproduced.
+Versions are pinned in [pom.xml](pom.xml). The libraries are resolved from
+`https://repo.madgik.di.uoa.gr`. Release this application only with released versions of them: builds
+against `SNAPSHOT` artefacts can't be reproduced.
 
 ## Prerequisites
 
@@ -71,7 +72,7 @@ java -jar target/observatory-*.jar
 ```
 
 Deployed environments run a Docker image built and pushed by Jenkins ([Dockerfile](Dockerfile),
-[Jenkinsfile](Jenkinsfile)), as a single instance. See [docs/deployment.md](docs/deployment.md).
+[Jenkinsfile](Jenkinsfile)). See [docs/deployment.md](docs/deployment.md).
 
 ## Documentation
 

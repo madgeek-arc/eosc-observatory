@@ -133,7 +133,7 @@ public class ResilientMailer implements Mailer {
     /** True for failures that occur while establishing the connection, before any bytes are sent. */
     private static boolean isConnectFailure(Throwable cause) {
         if (cause instanceof UnknownHostException) {
-            return false;                                  // bad host is misconfig, not transient
+            return false;                                  // bad host is a misconfiguration, not transient
         }
         if (cause instanceof ConnectException) {
             return true;

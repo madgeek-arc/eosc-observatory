@@ -2,13 +2,13 @@
 
 ## Tools
 
-| Tool | Version | Evidence |
-|---|---|---|
-| JDK | 21 | `pom.xml`, `Dockerfile` |
-| Maven | wrapper (`./mvnw`) | `.mvn/wrapper` |
-| Docker | for Testcontainers integration tests and image builds | `pom.xml` (Testcontainers), `Dockerfile` |
-| Local services | PostgreSQL, Elasticsearch 7.x, Redis, an OIDC provider (for example Keycloak) | `application.properties` |
-| Playwright Chromium | for document extraction outside Docker | `Dockerfile` |
+| Tool | Version |
+|---|---|
+| JDK | 21 |
+| Maven | wrapper (`./mvnw`) |
+| Docker | for Testcontainers integration tests and image builds |
+| Local services | PostgreSQL, Elasticsearch 7.x, Redis, an OIDC provider (for example Keycloak) |
+| Playwright Chromium | for document extraction outside Docker |
 
 ## Commands
 
@@ -33,9 +33,7 @@ API at `http://localhost:8280/api`. Swagger UI at `/api/swagger-ui/index.html`.
   locally.
 - The embedded libraries (registry, catalogue, authorization, document-analyzer, clients) are
   resolved from the madgik Maven repository. After changing one locally, `mvn install` it and rebuild
-  this project. `messaging-client` `0.1.1-SNAPSHOT` must be installed from the messaging-system
-  repository until it's published.
-- Run one instance: locks and schedulers are in-memory.
+  this project.
 - Install Playwright Chromium once for local runs:
   `./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"`.
 

@@ -205,7 +205,9 @@ public class InvitationServiceImpl implements InvitationService {
             invitation.setExpiresAt(((Number) claims.get("exp")).longValue());
             return invitation;
         } catch (ParseException | JOSEException | RuntimeException e) {
-            logger.debug("Rejected invitation token: {}", e.getMessage());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Rejected invitation token: {}", e.getMessage());
+            }
             return null;
         }
     }

@@ -54,7 +54,10 @@ public class SessionActivityService {
                     SessionActivity session = it.next();
                     if ((session.getDate().getTime() + 3_600_000) < now.getTime()) {
                         it.remove();
-                        logger.debug("Removing stale session [{}] from {} [{}]", session.getSessionId(), type.getKey(), id.getKey());
+                        if (logger.isDebugEnabled()) {
+                            logger.debug("Removing stale session [{}] from {} [{}]",
+                                    session.getSessionId(), type.getKey(), id.getKey());
+                        }
                         foundStale = true;
                     }
                 }

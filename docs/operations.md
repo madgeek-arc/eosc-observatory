@@ -7,23 +7,22 @@ At startup the application:
 1. Runs registry Flyway migrations and validates the registry schema.
 2. Creates the resource types from `classpath:resourceTypes`.
 3. Reconciles Elasticsearch with PostgreSQL in the background (registry `IndexDbSync`).
-4. Warms up the embedding model.
-5. Launches headless Chromium (`document-analyzer`).
+4. Warms up the embedding model (registry `ElasticAutoConfiguration`), so that the first keyword search
+   isn't slow. A failure is only logged.
 
-Stop it with `SIGTERM`. Spring Boot's graceful shutdown is on by default (Boot 3.4+; this application
-uses 3.5 and doesn't override `server.shutdown`). In-flight async document generation is interrupted.
+Headless Chromium (`document-analyzer`) is launched by the first document extraction, not at startup.
+
+Stop it with `SIGTERM`. Spring Boot shuts down gracefully. In-flight async document generation is
+interrupted.
 
 ## Health
 
 `GET /api/actuator/health` returns the status. Component details are shown only to `ADMIN` sessions
-(`show-details=when-authorized`). Datasource, Redis and disk indicators come from Spring Boot
-auto-configuration. Spring Boot also adds an `elasticsearch` indicator, but it doesn't check the
-registry's cluster: the registry creates its own `RestHighLevelClient` from `registry.elasticsearch.*`,
-while Spring Boot, because the low-level REST client is on the class path, creates a separate
-`RestClient` from `spring.elasticsearch.uris` (default `http://localhost:9200`) and checks that one.
-This application sets neither `spring.elasticsearch.uris` nor
-`management.health.elasticsearch.enabled`, so where nothing listens on `localhost:9200` the overall
-status is `DOWN`. No dedicated liveness or readiness groups are configured.
+(`show-details=when-authorized`). No dedicated liveness or readiness groups are configured.
+
+The `elasticsearch` indicator checks `spring.elasticsearch.uris` (default `http://localhost:9200`), not the
+registry's cluster. Where nothing listens there, the overall status is `DOWN`: set that key to the
+registry's cluster or disable the indicator with `management.health.elasticsearch.enabled=false`.
 
 ## Logging
 
@@ -37,12 +36,12 @@ Log4j2 (`src/main/resources/log4j2.xml`), with Sentry's Log4j2 appender (`sentry
 | `ResilientMailer` `Mail delivery attempt n/m failed` (WARN) / `Mail delivery failed after n attempt(s)` (ERROR) | The mailer was unreachable, timed out or rejected the mail. The ERROR line names the subject and the recipient count, not addresses |
 | `EmailSurveyService` errors | Survey notification emails failed for a survey |
 | `MailDebugConfig` output | `mail-debug` profile active: no emails are sent |
-| `Erasure log masking is disabled` (WARN at startup) | `observatory.hmacSecret` is unset. Purges will fail |
+| `Erasure log masking is disabled` (WARN at startup) | `observatory.hmacSecret` is unset. Purges will fail, and log messages show partly masked emails instead of pseudonyms |
 | Purge report line (subject reference, attempt id, counts) | A user erasure finished. See [user-erasure.md](user-erasure.md) |
 
 ## Metrics and alerting
 
-Sentry (errors and traces, `sentry.traces-sample-rate=0.1`). Actuator metrics aren't exposed over
+Sentry (errors and traces). Actuator metrics aren't exposed over
 HTTP.
 
 ## Background jobs
@@ -54,8 +53,7 @@ HTTP.
 | Presence cleanup | every 300 s | Drops presence entries idle for over an hour |
 | Document generation | on demand, `@Async` | Calls websites and OpenAI. Cost scales with survey size |
 
-Run exactly one instance. The schedulers, survey-answer locks and the purge lock are in-memory, so a
-second instance would flush and email twice and could edit groups during a purge.
+A second instance would flush and email twice, so run exactly one (see [deployment.md](deployment.md)).
 
 ## Data, backups, restore
 

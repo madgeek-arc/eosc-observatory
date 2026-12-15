@@ -277,7 +277,7 @@ class DataPrivacyAdviceTest {
         }
 
         public List<PrivatePayload> listPayload() {
-            return null;
+            return List.of();
         }
 
         public SecondWrapper<PrivatePayload> secondWrappedPayload() {
@@ -363,7 +363,7 @@ class DataPrivacyAdviceTest {
     }
 
     /** No no-arg constructor — triggers InvalidDefinitionException on Jackson readValue. */
-    public static class NoArgConstructorPayload {
+    public static final class NoArgConstructorPayload {
         private final String id;
         private final String secret;
 

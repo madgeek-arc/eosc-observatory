@@ -19,6 +19,14 @@ import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.catalogue.ui.domain.ModelConfiguration;
 import gr.uoa.di.madgik.catalogue.ui.domain.Section;
 import gr.uoa.di.madgik.catalogue.ui.domain.UiField;
+import eu.openaire.observatory.domain.Metadata;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
+import eu.openaire.observatory.dto.SurveyAnswerInfo;
+import eu.openaire.observatory.dto.SurveyPatch;
+import gr.uoa.di.madgik.registry.domain.Browsing;
+import gr.uoa.di.madgik.registry.domain.Facet;
+import gr.uoa.di.madgik.registry.domain.FacetFilter;
+import gr.uoa.di.madgik.registry.domain.Value;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
@@ -32,6 +40,8 @@ import org.springframework.security.core.Authentication;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -76,6 +86,45 @@ class SurveyServiceImplTest {
                 surveySettingsService,
                 new SurveyAnswerLocks()
         ));
+    }
+
+    @Test
+    void unlockingAClosedSurveyGrantsOnlyRead() {
+        Model survey = new Model();
+        survey.setType("country");
+        when(modelService.get("m-1")).thenReturn(survey);
+        Stakeholder stakeholder = new Stakeholder();
+        stakeholder.setId("sh-1");
+        stakeholder.setAdmins(Set.of("manager@example.org"));
+        stakeholder.setMembers(Set.of("contributor@example.org"));
+        when(stakeholderCrudService.getWithFilter("type", "country")).thenReturn(Set.of(stakeholder));
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId("sa-1");
+        doReturn(answer).when(service).getLatest("m-1", "sh-1");
+
+        service.lockSurveyAndAnswers("m-1", false);
+
+        verify(permissionService).addPermissions(Set.of("manager@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_manager");
+        verify(permissionService).addPermissions(Set.of("contributor@example.org"), List.of("read"), Set.of("sa-1"), "stakeholder_contributor");
+        verifyNoMoreInteractions(permissionService);
+    }
+
+    @Test
+    void patchSurveyKeepsTheRestOfTheSurvey() {
+        Section section = new Section();
+        Model survey = new Model();
+        survey.setSections(List.of(section));
+        when(modelService.get("m-1")).thenReturn(survey);
+        SurveyPatch patch = new SurveyPatch();
+        patch.setActive(true);
+
+        service.patchSurvey("m-1", patch, oidcAuthentication());
+
+        verify(modelService).update("m-1", survey);
+        assertTrue(survey.isActive());
+        assertEquals(List.of(section), survey.getSections());
+        assertNotNull(survey.getModifiedBy());
+        assertNotNull(survey.getModificationDate());
     }
 
     @Test
@@ -228,7 +277,7 @@ class SurveyServiceImplTest {
     // enrichHistory tests — exercised via getHistory(), which calls enrichHistory() internally
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenEditorEmailIsNull() {
+    void getHistorySetsFullnameToUnknownWhenEditorEmailIsNull() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO(null, "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
 
@@ -239,7 +288,7 @@ class SurveyServiceImplTest {
     }
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenEditorEmailIsEmpty() {
+    void getHistorySetsFullnameToUnknownWhenEditorEmailIsEmpty() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO("", "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
 
@@ -264,7 +313,7 @@ class SurveyServiceImplTest {
     }
 
     @Test
-    void getHistorySetsFulnameToUnknownWhenUserNotFoundInRegistry() {
+    void getHistorySetsFullnameToUnknownWhenUserNotFoundInRegistry() {
         HistoryDTO historyDTO = historyWithEditors(new EditorDTO("ghost@example.com", "manager", new Date()));
         when(surveyAnswerCrudService.getHistory(eq("sa-1"), any())).thenReturn(historyDTO);
         when(userService.get("ghost@example.com")).thenThrow(new ResourceNotFoundException("ghost@example.com", "user"));
@@ -552,5 +601,68 @@ class SurveyServiceImplTest {
 
     private Authentication oidcAuthentication() {
         return OidcTestUtils.oidcAuthentication("user@example.org");
+    }
+
+    @Test
+    void browseSurveyAnswersInfoSkipsAnswersOfMissingSurveys() {
+        Model survey = new Model();
+        survey.setId("m-1");
+        survey.setSections(List.of());
+        when(genericResourceService.get("model", "m-1")).thenReturn(survey);
+        when(genericResourceService.get("model", "m-deleted")).thenThrow(new ResourceNotFoundException("m-deleted", "model"));
+        Browsing<Object> answers = new Browsing<>();
+        answers.setResults(List.of(answerOf("sa-1", "m-deleted"), answerOf("sa-2", "m-1")));
+        answers.setFacets(List.of(new Facet()));
+        Browsing<Object> stakeholders = new Browsing<>();
+        stakeholders.setResults(List.of());
+        when(genericResourceService.getResults(any())).thenReturn(answers, stakeholders);
+
+        Browsing<SurveyAnswerInfo> info = service.browseSurveyAnswersInfo(new FacetFilter(), false);
+
+        assertThat(info.getResults()).extracting(SurveyAnswerInfo::getSurveyAnswerId).containsExactly("sa-2");
+        assertThat(info.getFacets()).isEmpty();
+    }
+
+    @Test
+    void countAnswersCountsAnAnswerThatIsValidatedAndPublishedOnce() {
+        when(genericResourceService.getResults(any())).thenAnswer(invocation -> {
+            FacetFilter filter = invocation.getArgument(0);
+            assertEquals("survey_answer", filter.getResourceType());
+            assertEquals("country", filter.getFilter().get("type"));
+            assertEquals(0, filter.getQuantity());
+            boolean validated = filter.getFilter().containsKey("validated");
+            boolean published = filter.getFilter().containsKey("published");
+            if (validated && published) return surveyFacet(new Value("m-1", 2));
+            if (validated) return surveyFacet(new Value("m-1", 5));
+            if (published) return surveyFacet(new Value("m-1", 3));
+            return surveyFacet(new Value("m-1", 10), new Value("m-2", 4));
+        });
+
+        assertEquals(Map.of("m-1", new SurveyAnswerCounts(6, 10), "m-2", new SurveyAnswerCounts(0, 4)),
+                service.countAnswers("country"));
+    }
+
+    @Test
+    void countAnswersIsEmptyWithoutAnswers() {
+        Browsing<SurveyAnswer> none = new Browsing<>();
+        none.setFacets(List.of());
+        when(genericResourceService.getResults(any())).thenAnswer(invocation -> none);
+
+        assertEquals(Map.of(), service.countAnswers("country"));
+    }
+
+    private static Browsing<SurveyAnswer> surveyFacet(Value... values) {
+        Browsing<SurveyAnswer> answers = new Browsing<>();
+        answers.setFacets(List.of(new Facet("type", "Survey Type", List.of(new Value("country", 14))),
+                new Facet("surveyId", "Survey ID", List.of(values))));
+        return answers;
+    }
+
+    private static SurveyAnswer answerOf(String id, String surveyId) {
+        SurveyAnswer answer = new SurveyAnswer();
+        answer.setId(id);
+        answer.setSurveyId(surveyId);
+        answer.setMetadata(new Metadata());
+        return answer;
     }
 }

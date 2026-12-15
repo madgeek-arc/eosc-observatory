@@ -1,13 +1,17 @@
 package eu.openaire.observatory.domain;
 
+import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SurveyAnswerRevisionsAggregationTest {
 
@@ -57,7 +61,11 @@ class SurveyAnswerRevisionsAggregationTest {
                 .setUser("editor@example.org")
                 .setRole("manager")
                 .setUpdateDate(new Date(130_000L));
-        aggregation.applyRevision(revision, secondEditor);
+        Revision secondRevision = new Revision();
+        secondRevision.setField("section.question");
+        secondRevision.setValue("updated again");
+        secondRevision.setAction(new Action().setType(Action.Type.UPDATE));
+        aggregation.applyRevision(secondRevision, secondEditor);
         assertEquals(2, aggregation.getSurveyAnswer().getHistory().getEntries().size());
         assertEquals(secondEditor.getUpdateDate().getTime(), aggregation.getSurveyAnswer().getHistory().getEntries().getLast().getTime());
     }
@@ -123,7 +131,7 @@ class SurveyAnswerRevisionsAggregationTest {
     }
 
     @Test
-    void applyRevisionDeleteOfMissingFieldDoesNotThrowAndStillRecordsHistory() {
+    void applyRevisionDeleteOfMissingFieldDoesNotThrowAndIsNotRecorded() {
         SurveyAnswer surveyAnswer = createSurveyAnswer();
         SurveyAnswerRevisionsAggregation aggregation = new SurveyAnswerRevisionsAggregation(surveyAnswer);
 
@@ -136,15 +144,41 @@ class SurveyAnswerRevisionsAggregationTest {
                 .setRole("manager")
                 .setUpdateDate(new Date(5_000L));
 
-        aggregation.applyRevision(revision, editor);
+        assertFalse(aggregation.applyRevision(revision, editor));
 
-        assertEquals(1, aggregation.getRevisions().size());
-        assertEquals(1, aggregation.getSurveyAnswer().getHistory().getEntries().size());
-        assertEquals(1, aggregation.getSurveyAnswer().getHistory().getEntries().getFirst().getEditors().size());
+        assertEquals(0, aggregation.getRevisions().size());
+        assertEquals(0, aggregation.getEditors().size());
+        assertEquals(0, aggregation.getSurveyAnswer().getHistory().getEntries().size());
+        assertEquals("initial", aggregation.getSurveyAnswer().getMetadata().getModifiedBy());
     }
 
     @Test
-    void applyRevisionMoveOfMissingFieldDoesNotThrowAndStillRecordsHistory() {
+    void applyRevisionDeleteRemovesArrayElementAtClientFieldPath() {
+        SurveyAnswer surveyAnswer = createSurveyAnswer();
+        JSONArray items = new JSONArray();
+        items.add("a");
+        items.add("b");
+        items.add("c");
+        JSONObject section = new JSONObject();
+        section.put("items", items);
+        surveyAnswer.getAnswer().put("section", section);
+        SurveyAnswerRevisionsAggregation aggregation = new SurveyAnswerRevisionsAggregation(surveyAnswer);
+
+        Revision revision = new Revision();
+        revision.setField("section.items.[2]");
+        revision.setAction(new Action().setType(Action.Type.DELETE));
+
+        aggregation.applyRevision(revision, new Editor()
+                .setUser("editor@example.org")
+                .setRole("manager")
+                .setUpdateDate(new Date(5_000L)));
+
+        JSONObject updated = (JSONObject) aggregation.getSurveyAnswer().getAnswer().get("section");
+        assertEquals(List.of("a", "b"), updated.get("items"));
+    }
+
+    @Test
+    void applyRevisionMoveOfMissingFieldDoesNotThrowAndIsNotRecorded() {
         SurveyAnswer surveyAnswer = createSurveyAnswer();
         SurveyAnswerRevisionsAggregation aggregation = new SurveyAnswerRevisionsAggregation(surveyAnswer);
 
@@ -157,11 +191,50 @@ class SurveyAnswerRevisionsAggregationTest {
                 .setRole("manager")
                 .setUpdateDate(new Date(5_000L));
 
-        aggregation.applyRevision(revision, editor);
+        assertFalse(aggregation.applyRevision(revision, editor));
 
-        assertEquals(1, aggregation.getRevisions().size());
-        assertEquals(1, aggregation.getSurveyAnswer().getHistory().getEntries().size());
-        assertEquals(1, aggregation.getSurveyAnswer().getHistory().getEntries().getFirst().getEditors().size());
+        assertEquals(0, aggregation.getRevisions().size());
+        assertEquals(0, aggregation.getEditors().size());
+        assertEquals(0, aggregation.getSurveyAnswer().getHistory().getEntries().size());
+        assertEquals("initial", aggregation.getSurveyAnswer().getMetadata().getModifiedBy());
+    }
+
+    @Test
+    void applyRevisionSettingAFieldToItsCurrentValueIsNotRecorded() {
+        SurveyAnswer surveyAnswer = createSurveyAnswer();
+        JSONObject section = new JSONObject();
+        section.put("question", "same");
+        surveyAnswer.getAnswer().put("section", section);
+        SurveyAnswerRevisionsAggregation aggregation = new SurveyAnswerRevisionsAggregation(surveyAnswer);
+
+        Revision revision = new Revision();
+        revision.setField("section.question");
+        revision.setValue("same");
+        revision.setAction(new Action().setType(Action.Type.UPDATE));
+
+        assertFalse(aggregation.applyRevision(revision, new Editor()
+                .setUser("editor@example.org")
+                .setRole("manager")
+                .setUpdateDate(new Date(5_000L))));
+
+        assertEquals(0, aggregation.getRevisions().size());
+        assertEquals(0, aggregation.getSurveyAnswer().getHistory().getEntries().size());
+        assertEquals(new Date(0L), aggregation.getSurveyAnswer().getMetadata().getModificationDate());
+    }
+
+    @Test
+    void applyRevisionThatChangesTheAnswerReturnsTrue() {
+        SurveyAnswerRevisionsAggregation aggregation = new SurveyAnswerRevisionsAggregation(createSurveyAnswer());
+
+        Revision revision = new Revision();
+        revision.setField("section.question");
+        revision.setValue("new");
+        revision.setAction(new Action().setType(Action.Type.ADD));
+
+        assertTrue(aggregation.applyRevision(revision, new Editor()
+                .setUser("editor@example.org")
+                .setRole("manager")
+                .setUpdateDate(new Date(5_000L))));
     }
 
     @Test
@@ -198,7 +271,11 @@ class SurveyAnswerRevisionsAggregationTest {
                 .setUser("alice@example.org")
                 .setRole("manager")
                 .setUpdateDate(new Date(10_000L)));
-        aggregation.applyRevision(revision, new Editor()
+        Revision bobRevision = new Revision();
+        bobRevision.setField("section.question");
+        bobRevision.setValue("updated by bob");
+        bobRevision.setAction(new Action().setType(Action.Type.UPDATE));
+        aggregation.applyRevision(bobRevision, new Editor()
                 .setUser("bob@example.org")
                 .setRole("manager")
                 .setUpdateDate(new Date(12_000L)));

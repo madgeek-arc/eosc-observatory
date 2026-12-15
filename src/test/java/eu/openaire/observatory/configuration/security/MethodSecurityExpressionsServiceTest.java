@@ -12,11 +12,15 @@ import eu.openaire.observatory.service.SurveyAnswerCrudService;
 import eu.openaire.observatory.service.UserService;
 import eu.openaire.observatory.utils.OidcTestUtils;
 import gr.uoa.di.madgik.catalogue.service.ModelService;
+import gr.uoa.di.madgik.catalogue.ui.domain.Model;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +34,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -98,6 +103,25 @@ class MethodSecurityExpressionsServiceTest {
         assertTrue(service.userIsStakeholderMember("member@example.org", "sh-1"));
         assertTrue(service.userIsStakeholderMember("admin@example.org", "sh-1"));
         assertFalse(service.userIsStakeholderMember("other@example.org", "sh-1"));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void aMissingTypeMatchesNoRole(String type) {
+        SecurityContextHolder.getContext().setAuthentication(OidcTestUtils.oidcAuthentication("user@example.org"));
+        User user = new User();
+        user.setId("user@example.org");
+        when(userService.get("user@example.org")).thenReturn(user);
+        Model survey = new Model();
+        survey.setType(type);
+        when(modelService.get("survey-1")).thenReturn(survey);
+
+        assertFalse(service.isCoordinatorOfType(type));
+        assertFalse(service.isAdministratorOfType(type));
+        assertFalse(service.hasCoordinatorAccessOnSurvey("survey-1"));
+        assertFalse(service.hasStakeholderManagerAccessOnSurvey("survey-1"));
+        verifyNoInteractions(coordinatorService, administratorService, stakeholderService);
     }
 
     @Test

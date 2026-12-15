@@ -49,6 +49,7 @@ public class SurveyAnswerCommentService implements CommentService {
     private final CommentMessageRepository messageRepository;
     private final CommentMapper mapper;
     private final CommentNotificationService notificationService;
+    private final SecurityService securityService;
 
     private static final String TARGET_TYPE = "survey_answer";
 
@@ -61,33 +62,40 @@ public class SurveyAnswerCommentService implements CommentService {
     public SurveyAnswerCommentService(CommentRepository commentRepository,
                                       CommentMessageRepository messageRepository,
                                       CommentMapper mapper,
-                                      CommentNotificationService notificationService) {
+                                      CommentNotificationService notificationService,
+                                      SecurityService securityService) {
         this.commentRepository = commentRepository;
         this.messageRepository = messageRepository;
         this.mapper = mapper;
         this.notificationService = notificationService;
+        this.securityService = securityService;
     }
 
 
     @Override
     public CommentDto get(UUID id) {
-        return commentRepository.findById(id).map(mapper::toDto).orElseThrow();
+        CommentThread thread = commentRepository.findById(id).orElseThrow();
+        requireRead(thread);
+        return mapper.toDto(thread);
     }
 
     @Override
     public List<CommentDto> get(String targetId) {
+        requireRead(targetId);
         CommentTarget target = new CommentTarget(TARGET_TYPE, targetId);
         return commentRepository.findAllByTargetOrderByCreatedAtAsc(target).stream().map(mapper::toDto).toList();
     }
 
     @Override
     public List<CommentDto> get(String targetId, CommentStatus status) {
+        requireRead(targetId);
         CommentTarget target = new CommentTarget(TARGET_TYPE, targetId);
         return commentRepository.findAllByTargetAndStatusOrderByCreatedAtAsc(target, status).stream().map(mapper::toDto).toList();
     }
 
     @Override
     public CommentDto add(CreateComment comment) {
+        requireRead(comment.targetId());
         CommentThread c = new CommentThread();
         CommentTarget target = new CommentTarget(TARGET_TYPE, comment.targetId());
         c.setTarget(target);
@@ -111,6 +119,7 @@ public class SurveyAnswerCommentService implements CommentService {
     @Override
     public CommentDto addMessage(UUID threadId, CreateMessage message) {
         CommentThread c = commentRepository.findById(threadId).orElseThrow();
+        requireRead(c);
         CommentMessage m = new CommentMessage();
         m.setBody(message.body());
         m.addMentions(message.mentions());
@@ -124,6 +133,7 @@ public class SurveyAnswerCommentService implements CommentService {
     @Transactional
     public CommentDto updateMessage(UUID messageId, CreateMessage message) {
         CommentMessage m = messageRepository.findWithCommentById(messageId).orElseThrow();
+        requireRead(m.getComment());
         String authorId = User.getId(SecurityContextHolder.getContext().getAuthentication());
         if (!authorId.equals(m.getAuthorId())) {
             throw new AccessDeniedException("You are not allowed to update this comment.");
@@ -144,6 +154,7 @@ public class SurveyAnswerCommentService implements CommentService {
     @Override
     public CommentDto resolve(UUID id) {
         CommentThread thread = commentRepository.findById(id).orElseThrow();
+        requireWrite(thread);
         thread.setStatus(CommentStatus.RESOLVED);
         return mapper.toDto(commentRepository.save(thread));
     }
@@ -151,6 +162,7 @@ public class SurveyAnswerCommentService implements CommentService {
     @Override
     public void delete(UUID id) {
         CommentThread thread = commentRepository.findById(id).orElseThrow();
+        requireRead(thread);
         String authorId = User.getId(SecurityContextHolder.getContext().getAuthentication());
         if (!thread.getMessages().isEmpty() && !authorId.equals(thread.getMessages().getFirst().getAuthorId())) {
             throw new AccessDeniedException("You are not allowed to delete this comment thread.");
@@ -180,11 +192,36 @@ public class SurveyAnswerCommentService implements CommentService {
 
     @Override
     public void deleteMessage(UUID messageId) {
-        CommentMessage m = messageRepository.findById(messageId).orElseThrow();
+        CommentMessage m = messageRepository.findWithCommentById(messageId).orElseThrow();
+        requireRead(m.getComment());
         String authorId = User.getId(SecurityContextHolder.getContext().getAuthentication());
         if (!authorId.equals(m.getAuthorId())) {
             throw new AccessDeniedException("You are not allowed to delete this comment.");
         }
         messageRepository.delete(m);
+    }
+
+    @Override
+    public boolean isOnTarget(UUID threadId, String targetId) {
+        return commentRepository.findById(threadId)
+                .map(CommentThread::getTarget)
+                .map(target -> TARGET_TYPE.equals(target.getType()) && target.getId().equals(targetId))
+                .orElse(false);
+    }
+
+    private void requireRead(CommentThread thread) {
+        requireRead(thread.getTarget().getId());
+    }
+
+    private void requireRead(String targetId) {
+        if (!securityService.canRead(SecurityContextHolder.getContext().getAuthentication(), targetId)) {
+            throw new AccessDeniedException("You are not allowed to access the comments of this survey answer.");
+        }
+    }
+
+    private void requireWrite(CommentThread thread) {
+        if (!securityService.canWrite(SecurityContextHolder.getContext().getAuthentication(), thread.getTarget().getId())) {
+            throw new AccessDeniedException("You are not allowed to resolve the comments of this survey answer.");
+        }
     }
 }

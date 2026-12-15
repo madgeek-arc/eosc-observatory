@@ -9,14 +9,14 @@
     </Properties>
     <Appenders>
         <Console name="Console" target="SYSTEM_OUT">
-            <PatternLayout
+            <PatternLayout disableAnsi="true"
                     pattern="${LOG_PATTERN}"/>
         </Console>
 
 
         <RollingFile name="RollingFile" fileName="${baseDir}/${app}.log"
                      filePattern="${baseDir}/$${date:yyyy-MM}/${app}-%d{yyyy-MM-dd_HH:mm:ss}.log.gz">
-            <PatternLayout
+            <PatternLayout disableAnsi="true"
                     pattern="${LOG_PATTERN}"/>
             <Policies>
                 <OnStartupTriggeringPolicy/>
@@ -25,18 +25,18 @@
             </Policies>
             <DefaultRolloverStrategy>
                 <Delete basePath="${baseDir}" maxDepth="2">
-                    <IfFileName glob="*/${app}-*.log.gz"/>
-                    <IfLastModified age="180d"/>
+                    <IfFileName glob="*/${app}-*.log.gz">
+                        <IfAny>
+                            <IfLastModified age="180d"/>
+                            <IfAccumulatedFileSize exceeds="2 GB"/>
+                        </IfAny>
+                    </IfFileName>
                 </Delete>
             </DefaultRolloverStrategy>
         </RollingFile>
 
         <!-- Masks an erased user's identifier in the 'user' MDC field before it is written.
              Living users pass through untouched. See ErasureMaskingRewritePolicy. -->
-        <Rewrite name="ConsoleMasked">
-            <AppenderRef ref="Console"/>
-            <ErasureMaskingRewritePolicy/>
-        </Rewrite>
         <Rewrite name="AllMasked">
             <AppenderRef ref="Console"/>
             <AppenderRef ref="RollingFile"/>
@@ -47,11 +47,8 @@
         <Root level="info">
             <AppenderRef ref="AllMasked"/>
         </Root>
-        <Logger name="springfox.documentation" level="warn">
-            <AppenderRef ref="ConsoleMasked"/>
-        </Logger>
-        <Logger name="org.springframework" level="warn">
-            <AppenderRef ref="ConsoleMasked"/>
-        </Logger>
+        <!-- These only set a level. Their events reach the appenders through the root logger. -->
+        <Logger name="springfox.documentation" level="warn"/>
+        <Logger name="org.springframework" level="warn"/>
     </Loggers>
 </Configuration>

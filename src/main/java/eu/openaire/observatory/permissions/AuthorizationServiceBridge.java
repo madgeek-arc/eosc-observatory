@@ -17,6 +17,7 @@
 package eu.openaire.observatory.permissions;
 
 import eu.openaire.observatory.dto.ResourcePermissions;
+import eu.openaire.observatory.service.UserPseudonymizer;
 import eu.openaire.observatory.utils.UserIds;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.authorization.repository.PermissionRepository;
@@ -38,11 +39,14 @@ public class AuthorizationServiceBridge implements PermissionService {
 
     private final Authorization authorizationService;
     private final PermissionRepository permissionRepository;
+    private final UserPseudonymizer userPseudonymizer;
 
     public AuthorizationServiceBridge(Authorization authorizationService,
-                                      PermissionRepository permissionRepository) {
+                                      PermissionRepository permissionRepository,
+                                      UserPseudonymizer userPseudonymizer) {
         this.authorizationService = authorizationService;
         this.permissionRepository = permissionRepository;
+        this.userPseudonymizer = userPseudonymizer;
     }
 
     /**
@@ -60,13 +64,8 @@ public class AuthorizationServiceBridge implements PermissionService {
     @Override
     public Set<String> getPermissions(String userId, String resourceId) {
         String subject = UserIds.normalize(userId);
-        Set<String> permissions = this.authorizationService.whatCan(subject, resourceId)
+        return this.authorizationService.whatCan(subject, resourceId)
                 .stream().map(Permission::getAction).collect(Collectors.toSet());
-        if (logger.isDebugEnabled()) {
-            logger.debug("[user: {}] permissions for resource [resourceId: {}]: [permissions: {}]",
-                    subject, resourceId, String.join(", ", permissions));
-        }
-        return permissions;
     }
 
     @Override
@@ -103,15 +102,35 @@ public class AuthorizationServiceBridge implements PermissionService {
     }
 
     @Override
-    public void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds) {
+    public int removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds) {
+        int removed = 0;
         if (users != null && actions != null && resourceIds != null) {
             for (String id : normalizeSubjects(users)) {
                 for (String action : actions) {
                     for (String resourceId : resourceIds) {
                         Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObject(id, action, resourceId);
                         for (Permission permission : permissions) {
-                            logger.debug("Deleting permission: {}", permission);
                             permissionRepository.delete(permission);
+                            logDeleted(permission);
+                            removed++;
+                        }
+                    }
+                }
+            }
+        }
+        return removed;
+    }
+
+    @Override
+    public void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group) {
+        if (users != null && actions != null && resourceIds != null) {
+            for (String id : normalizeSubjects(users)) {
+                for (String action : actions) {
+                    for (String resourceId : resourceIds) {
+                        Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObjectAndSubjectGroup(id, action, resourceId, group);
+                        for (Permission permission : permissions) {
+                            permissionRepository.delete(permission);
+                            logDeleted(permission);
                         }
                     }
                 }
@@ -119,22 +138,12 @@ public class AuthorizationServiceBridge implements PermissionService {
         }
     }
 
-    @Override
-    public void removePermissions(Collection<String> users, Collection<String> actions, Collection<String> resourceIds, String group) {
-        if (users != null && actions != null && resourceIds != null) {
-            StringBuilder deletedPermissions = new StringBuilder();
-            for (String id : normalizeSubjects(users)) {
-                for (String action : actions) {
-                    for (String resourceId : resourceIds) {
-                        Set<Permission> permissions = permissionRepository.findAllBySubjectAndActionAndObjectAndSubjectGroup(id, action, resourceId, group);
-                        for (Permission permission : permissions) {
-                            deletedPermissions.append(String.format("%n%s", permission));
-                            permissionRepository.delete(permission);
-                        }
-                    }
-                }
-            }
-            logger.debug("Deleted permissions: {}", deletedPermissions);
+    /** Logs a deleted permission with its subject pseudonymized. */
+    private void logDeleted(Permission permission) {
+        if (logger.isDebugEnabled()) {
+            logger.debug("Deleted permission [user: {}] [action: {}] [resourceId: {}] [group: {}]",
+                    userPseudonymizer.forLogging(permission.getSubject()), permission.getAction(),
+                    permission.getObject(), permission.getSubjectGroup());
         }
     }
 
@@ -172,6 +181,13 @@ public class AuthorizationServiceBridge implements PermissionService {
     }
 
     @Override
+    public int removeAction(String action) {
+        List<Permission> permissions = permissionRepository.findByAction(action);
+        permissionRepository.deleteAll(permissions);
+        return permissions.size();
+    }
+
+    @Override
     public boolean hasPermission(String user, String action, String resourceId) {
         return authorizationService.canDo(UserIds.normalize(user), action, resourceId);
     }
@@ -189,10 +205,5 @@ public class AuthorizationServiceBridge implements PermissionService {
     @Override
     public boolean canManage(String userId, String resourceId) {
         return authorizationService.canDo(UserIds.normalize(userId), Permissions.MANAGE.getKey(), resourceId);
-    }
-
-    @Override
-    public boolean canPublish(String userId, String resourceId) {
-        return authorizationService.canDo(UserIds.normalize(userId), Permissions.PUBLISH.getKey(), resourceId);
     }
 }

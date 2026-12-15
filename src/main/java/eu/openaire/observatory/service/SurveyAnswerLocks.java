@@ -41,7 +41,7 @@ public class SurveyAnswerLocks {
         return new Guard(id, entry);
     }
 
-    private static class Entry {
+    private static final class Entry {
         private final ReentrantLock lock = new ReentrantLock();
         // Accessed only inside ConcurrentHashMap.compute for this key.
         private int references;

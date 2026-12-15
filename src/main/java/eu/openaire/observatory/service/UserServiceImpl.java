@@ -237,7 +237,9 @@ public class UserServiceImpl extends AbstractCrudService<User> implements UserSe
                 this.update(existing.getId(), existing); // save previous user object with updated sub
             }
         } catch (ResourceNotFoundException e) {
-            logger.debug("User not found, adding user [{}]", userPseudonymizer.forLogging(user.getId()));
+            if (logger.isDebugEnabled()) {
+                logger.debug("User not found, adding user [{}]", userPseudonymizer.forLogging(user.getId()));
+            }
             this.add(user);
         }
     }

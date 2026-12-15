@@ -19,12 +19,15 @@ package eu.openaire.observatory.service;
 import eu.openaire.observatory.domain.Stakeholder;
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.UserGroup;
+import eu.openaire.observatory.dto.PermissionChanges;
 import eu.openaire.observatory.dto.UserDTO;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
-import gr.uoa.di.madgik.authorization.domain.Permission;
+import eu.openaire.observatory.permissions.SurveyAnswerPermissions;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
+import gr.uoa.di.madgik.catalogue.service.ModelService;
+import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.registry.service.*;
 import org.slf4j.Logger;
@@ -45,6 +48,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
 
     private final SurveyService surveyService;
     private final PermissionService permissionService;
+    private final ModelService modelService;
 
     public StakeholderServiceImpl(ResourceTypeService resourceTypeService,
                                   ResourceService resourceService,
@@ -54,10 +58,12 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
                                   UserService userService,
                                   @Lazy SurveyService surveyService,
                                   PermissionService permissionService,
+                                  @Lazy ModelService modelService,
                                   ModelResponseValidator validator) {
         super(userService, resourceTypeService, resourceService, searchService, versionService, parserService, validator);
         this.permissionService = permissionService;
         this.surveyService = surveyService;
+        this.modelService = modelService;
     }
 
     @Override
@@ -120,12 +126,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
                 allResourceIds, Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
         stakeholder.setMembers(userIds);
 
-        // read access for all resources
-        addContributorPermissions(userIds, allResourceIds);
-
-        // all contributor permissions for active resource
-        List<String> resourceIds = getSurveyAnswerIds(surveyService.getActive(stakeholderId));
-        addContributorFullPermissions(userIds, resourceIds);
+        addContributorPermissions(userIds, allAnswers);
 
         return update(stakeholderId, stakeholder);
     }
@@ -141,15 +142,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
         stakeholder.setMembers(members);
         stakeholder = update(stakeholderId, stakeholder);
 
-        // read access for all resources
-        List<SurveyAnswer> answers = surveyService.getAllByStakeholder(stakeholderId);
-        List<String> allResourceIds = getSurveyAnswerIds(answers);
-        addContributorPermissions(Collections.singleton(userId), allResourceIds);
-
-        // all contributor permissions for active resource
-        answers = surveyService.getActive(stakeholderId);
-        List<String> resourceIds = getSurveyAnswerIds(answers);
-        addContributorFullPermissions(Collections.singleton(userId), resourceIds);
+        addContributorPermissions(Collections.singleton(userId), surveyService.getAllByStakeholder(stakeholderId));
 
         return stakeholder.getMembers();
     }
@@ -175,18 +168,11 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
         List<SurveyAnswer> answers = surveyService.getAllByStakeholder(stakeholderId);
         List<String> allResourceIds = getSurveyAnswerIds(answers);
         permissionService.removePermissions(previousManagers,
-                List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey(),
-                        Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()),
+                List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey(), Permissions.MANAGE.getKey()),
                 allResourceIds, Groups.STAKEHOLDER_MANAGER.getKey());
         stakeholder.setAdmins(userIds);
 
-        // read/manage/publish access for all resources
-        addManagerPermissions(userIds, allResourceIds);
-
-        // all manager permissions for active resources
-        answers = surveyService.getActive(stakeholderId);
-        List<String> resourceIds = getSurveyAnswerIds(answers);
-        addManagerFullPermissions(userIds, resourceIds);
+        addManagerPermissions(userIds, answers);
 
         return update(stakeholderId, stakeholder);
     }
@@ -211,15 +197,7 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
         stakeholder.setAdmins(admins);
         stakeholder = update(stakeholderId, stakeholder);
 
-        // read/manage/publish access for all resources
-        List<SurveyAnswer> answers = surveyService.getAllByStakeholder(stakeholderId);
-        List<String> allAnswerIds = getSurveyAnswerIds(answers);
-        addManagerPermissions(Collections.singleton(userId), allAnswerIds);
-
-        // all manager permissions for active resource
-        answers = surveyService.getActive(stakeholderId);
-        List<String> activeAnswerIds = getSurveyAnswerIds(answers);
-        addManagerFullPermissions(Collections.singleton(userId), activeAnswerIds);
+        addManagerPermissions(Collections.singleton(userId), surveyService.getAllByStakeholder(stakeholderId));
 
         return stakeholder.getAdmins();
     }
@@ -228,37 +206,105 @@ public class StakeholderServiceImpl extends AbstractUserGroupService<Stakeholder
     public SortedSet<String> removeAdmin(String stakeholderId, String adminId) {
         List<String> resourceIds = getSurveyAnswerIds(surveyService.getAllByStakeholder(stakeholderId));
         permissionService.removePermissions(Collections.singleton(adminId),
-                List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey(),
-                        Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()),
+                List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey(), Permissions.MANAGE.getKey()),
                 resourceIds, Groups.STAKEHOLDER_MANAGER.getKey());
         return super.removeAdmin(stakeholderId, adminId);
     }
 
-    private Set<Permission> addManagerFullPermissions(Set<String> users, List<String> resourceIds) {
-        List<String> permissions = List.of(
-                Permissions.READ.getKey(),
-                Permissions.WRITE.getKey(),
-                Permissions.MANAGE.getKey(),
-                Permissions.PUBLISH.getKey());
-        return permissionService.addPermissions(users, permissions, resourceIds, Groups.STAKEHOLDER_MANAGER.getKey());
+    @Override
+    public PermissionChanges updateAllPermissions() {
+        FacetFilter filter = new FacetFilter();
+        filter.setQuantity(10000);
+        Map<String, Optional<Boolean>> surveyStates = new HashMap<>();
+        PermissionChanges changes = new PermissionChanges(0, 0);
+        for (Stakeholder stakeholder : getAll(filter).getResults()) {
+            List<SurveyAnswer> answers = new ArrayList<>();
+            for (SurveyAnswer answer : surveyService.getAllByStakeholder(stakeholder.getId())) {
+                if (isSurveyActive(answer, surveyStates).isPresent()) {
+                    answers.add(answer);
+                } else {
+                    logger.warn("Skipping permissions of answer without survey [answerId={}, surveyId={}]", answer.getId(), answer.getSurveyId());
+                }
+            }
+            changes = changes.plus(updatePermissions(stakeholder, groupByState(answers, surveyStates)));
+        }
+        return changes;
     }
 
-    private Set<Permission> addManagerPermissions(Set<String> users, List<String> resourceIds) {
-        List<String> permissions = List.of(
-                Permissions.READ.getKey(),
-                Permissions.MANAGE.getKey(),
-                Permissions.PUBLISH.getKey());
-        return permissionService.addPermissions(users, permissions, resourceIds, Groups.STAKEHOLDER_MANAGER.getKey());
+    /**
+     * Removes the permissions not allowed by the users' roles, then adds the missing ones. A user with both roles
+     * is treated as a manager when removing. All removals come first, because a permission is only added when the
+     * user doesn't already hold it through another group.
+     */
+    private PermissionChanges updatePermissions(Stakeholder stakeholder, Map<AnswerState, List<String>> answerIds) {
+        Set<String> managers = stakeholder.getAdmins();
+        Set<String> contributors = stakeholder.getMembers();
+        Set<String> contributorsOnly = new TreeSet<>(contributors);
+        contributorsOnly.removeAll(managers);
+
+        int removed = 0;
+        int added = 0;
+        for (Map.Entry<AnswerState, List<String>> entry : answerIds.entrySet()) {
+            List<String> managerActions = entry.getKey().managerActions();
+            List<String> contributorActions = entry.getKey().contributorActions();
+            List<String> ids = entry.getValue();
+            removed += permissionService.removePermissions(managers, allActionsExcept(managerActions), ids);
+            removed += permissionService.removePermissions(contributorsOnly, allActionsExcept(contributorActions), ids);
+            added += permissionService.addPermissions(managers, managerActions, ids, Groups.STAKEHOLDER_MANAGER.getKey()).size();
+            added += permissionService.addPermissions(contributors, contributorActions, ids, Groups.STAKEHOLDER_CONTRIBUTOR.getKey()).size();
+        }
+        return new PermissionChanges(added, removed);
     }
 
-    private Set<Permission> addContributorFullPermissions(Set<String> users, List<String> resourceIds) {
-        List<String> permissions = List.of(Permissions.READ.getKey(), Permissions.WRITE.getKey());
-        return permissionService.addPermissions(users, permissions, resourceIds, Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+    private static List<String> allActionsExcept(List<String> actions) {
+        return Arrays.stream(Permissions.values()).map(Permissions::getKey).filter(a -> !actions.contains(a)).toList();
     }
 
-    private Set<Permission> addContributorPermissions(Set<String> users, List<String> resourceIds) {
-        List<String> permissions = List.of(Permissions.READ.getKey());
-        return permissionService.addPermissions(users, permissions, resourceIds, Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+    private void addManagerPermissions(Set<String> users, List<SurveyAnswer> answers) {
+        groupByState(answers, new HashMap<>()).forEach((state, ids) ->
+                permissionService.addPermissions(users, state.managerActions(), ids, Groups.STAKEHOLDER_MANAGER.getKey()));
+    }
+
+    private void addContributorPermissions(Set<String> users, List<SurveyAnswer> answers) {
+        groupByState(answers, new HashMap<>()).forEach((state, ids) ->
+                permissionService.addPermissions(users, state.contributorActions(), ids, Groups.STAKEHOLDER_CONTRIBUTOR.getKey()));
+    }
+
+    /**
+     * Groups the ids of the answers by state. The survey of an answer counts as closed when it doesn't exist.
+     */
+    private Map<AnswerState, List<String>> groupByState(List<SurveyAnswer> answers, Map<String, Optional<Boolean>> surveyStates) {
+        Map<AnswerState, List<String>> answerIds = new LinkedHashMap<>();
+        for (SurveyAnswer answer : answers) {
+            AnswerState state = new AnswerState(isSurveyActive(answer, surveyStates).orElse(false), answer.isValidated());
+            answerIds.computeIfAbsent(state, k -> new ArrayList<>()).add(answer.getId());
+        }
+        return answerIds;
+    }
+
+    /**
+     * @param surveyStates the states already looked up, by survey id.
+     * @return whether the survey of the answer is active, or empty if the survey doesn't exist.
+     */
+    private Optional<Boolean> isSurveyActive(SurveyAnswer answer, Map<String, Optional<Boolean>> surveyStates) {
+        return surveyStates.computeIfAbsent(answer.getSurveyId(), surveyId -> {
+            try {
+                return Optional.of(modelService.get(surveyId).isActive());
+            } catch (ResourceNotFoundException e) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    private record AnswerState(boolean active, boolean validated) {
+
+        List<String> managerActions() {
+            return SurveyAnswerPermissions.forManager(active, validated);
+        }
+
+        List<String> contributorActions() {
+            return SurveyAnswerPermissions.forContributor(active, validated);
+        }
     }
 
     @Override

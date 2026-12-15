@@ -19,8 +19,10 @@ package eu.openaire.observatory.service;
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.dto.Diff;
 import eu.openaire.observatory.dto.HistoryDTO;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.domain.Revision;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
@@ -40,8 +42,6 @@ public interface SurveyService {
     Browsing<Model> getByStakeholder(FacetFilter filter, String stakeholderId);
 
     SurveyAnswer getLatest(String surveyId, String stakeholderId);
-
-    List<SurveyAnswer> getActive(String stakeholderId);
 
     List<SurveyAnswer> getAllByStakeholder(String id);
 
@@ -87,11 +87,35 @@ public interface SurveyService {
 
     SurveyAnswer generateStakeholderAnswer(String stakeholderId, String surveyId, Authentication authentication);
 
+    /**
+     * Returns the survey answers matching the filter, with labelled facets.
+     */
     Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter);
+
+    /**
+     * Returns the survey answers matching the filter. Answers whose survey no longer exists are left out.
+     *
+     * @param filter the filter
+     * @param facets whether to include the facets, whose values have no labels
+     */
+    Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter, boolean facets);
+
+    /**
+     * Counts the answers of each survey of the given type. Surveys without answers are left out.
+     *
+     * @param type the survey type
+     * @return the counts by survey id
+     */
+    Map<String, SurveyAnswerCounts> countAnswers(String type);
 
     Object getValueFromAnswer(UiField field, Map<String, ?> answer, Map<String, UiField> allFields);
 
     void lockSurveyAndAnswers(String surveyId, boolean lock);
+
+    /**
+     * Changes the submission settings of a survey and leaves the rest of it as it is.
+     */
+    Model patchSurvey(String surveyId, SurveyPatch patch, Authentication authentication);
 
     HistoryDTO getHistory(String surveyAnswerId);
 

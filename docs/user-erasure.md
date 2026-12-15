@@ -41,3 +41,21 @@ Starting an attempt acquires a PostgreSQL transaction advisory lock for the
 subject before looking for a pending row. Competing starts wait for commit and
 reuse the same attempt. This protects register creation across backends; it does
 not make the rest of the purge safe for multi-instance operation.
+
+## Logs
+
+An erasure doesn't change the application logs (stdout and `logs/observatory.log`). Existing lines stay
+until they are rotated out (see [deployment.md](deployment.md#retention)). They can refer to a user in
+two ways:
+
+- The `user` field is empty by default. With `log.user.base64-secret` set, it holds a keyed hash of the
+  OIDC issuer and subject.
+- Log messages written by the application contain pseudonyms keyed with `observatory.hmacSecret`.
+
+Both are pseudonymous, not anonymous. Exception messages and library logs aren't filtered, so they could
+still contain an email address. The erasure log masking currently has no effect.
+
+The optional Tomcat access log (`logs/access/`) is written by Tomcat, not log4j2. It contains full
+client IP addresses, and is downloadable through the ADMIN `/logs/**` endpoint. It is deleted after
+`server.tomcat.accesslog.max-days`. Cover that retention in the privacy notice for instances where it
+is enabled.

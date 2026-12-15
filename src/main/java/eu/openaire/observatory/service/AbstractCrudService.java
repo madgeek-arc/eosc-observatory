@@ -112,7 +112,7 @@ public abstract class AbstractCrudService<T extends Identifiable> extends Generi
         try {
             object = this.update(resource.getResourceTypeName(), (String) object.getId(), object);
         } catch (NoSuchFieldException | InvocationTargetException | NoSuchMethodException e) {
-            logger.error(e.getMessage(), e);
+            logger.error("Could not restore resource [{}] to version [{}]", resourceId, versionId, e);
         }
         return object;
     }

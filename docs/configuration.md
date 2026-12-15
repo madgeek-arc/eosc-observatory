@@ -20,7 +20,9 @@ a core feature fails.
 | `server.servlet.session.timeout` | No | `120m` | Session lifetime (sessions stored in Redis) |
 | `server.servlet.session.cookie.domain` | No | empty | Set when the frontend runs on a sibling domain |
 | `spring.profiles.active` | No | none | `mail-debug` replaces the mailer with a logging stub (`configuration/MailDebugConfig.java`). Set it locally and in environments that must not send real email |
-| `spring.servlet.multipart.max-file-size` / `max-request-size` | No | `100MB` | Upload limits (CSV, datasets, restore) |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | No | `200MB` | Upload limits (CSV, datasets, restore) |
+| `log.user.base64-secret` | No | unset | Base64 HMAC key of `request-logging-starter`. When set, the `user` log field holds a keyed hash of the OIDC issuer and subject. When unset, the field is empty. **Secret** |
+| `log.exclude` | No | `/actuator/health,/user/info` | Paths left out of request logging |
 | `management.endpoint.health.show-details` / `.roles` | No | `when-authorized` / `ADMIN` | Health component details only for `ADMIN` users |
 
 ## Application (`observatory.*`, `configuration/ApplicationProperties.java`)
@@ -28,12 +30,12 @@ a core feature fails.
 | Property | Required | Default | Description |
 |---|---|---|---|
 | `observatory.admins` | **Yes** | none (not in the shipped file) | Emails granted the `ADMIN` authority at login (`SecurityConfig`). Unset means nobody is `ADMIN` |
-| `observatory.login-redirect` | **Yes** | — | Frontend URL after login |
+| `observatory.login-redirect` | **Yes** | — | Frontend URL after login. May carry a path (for example `/home`) |
 | `observatory.logout-redirect` | **Yes** | — | Frontend URL after logout |
-| `observatory.base-url` | Yes, for comment notifications | — | Public frontend base URL used in notification links (`commenting/CommentNotificationService`) |
+| `observatory.base-url` | No, if `login-redirect` is absolute | origin of `observatory.login-redirect` | Public frontend root URL used for links in all outgoing emails. Set it when the frontend is served under a path |
 | `observatory.invitationKey` | **Yes** | `${OBSERVATORY_INVITATION_KEY:}` | Base64 256-bit key that encrypts invitation tokens (`openssl rand -base64 32`). Startup fails if it's missing or not 32 bytes (`InvitationServiceImpl`). Changing it invalidates outstanding invitations. **Secret** |
 | `observatory.invitationTtl` | No | `7d` | Invitation validity |
-| `observatory.hmacSecret` | **Yes**, for user erasure | `${OBSERVATORY_HMAC_SECRET:}` | Keys the pseudonymous subject reference in the erasure register and log pseudonyms. Without it, purges fail and log masking is disabled (startup warning). Keep it stable and backed up: changing it makes past references unmatchable. **Secret** |
+| `observatory.hmacSecret` | **Yes**, for user erasure | `${OBSERVATORY_HMAC_SECRET:}` | Keys the pseudonymous subject reference in the erasure register and log pseudonyms. Without it, purges fail (startup warning) and log messages show partly masked emails instead of pseudonyms. Keep it stable and backed up: changing it makes past references unmatchable. **Secret** |
 | `observatory.corsAllowedOrigins` | No | empty | Origins that get credentialed CORS headers (`SimpleCORSFilter`). Leave empty when the frontend is served from the same origin |
 | `observatory.surveySchedulerCron` | No | `-` (disabled) | Cron for survey start/end/deadline emails (for example `0 0 10 * * *`) |
 
@@ -81,6 +83,11 @@ a core feature fails.
 | `spring.ai.openai.chat.options.model` / `.temperature` | No | `gpt-5-mini` / `1.0` | Model. A model change triggers document regeneration |
 | `google.recaptcha.secret` | **Yes** | empty | Startup fails if it's empty (recaptcha library). **Secret** |
 | `google.recaptcha.version` / `.threshold` / `.url` / `.header` | No | `3` / `0.7` / Google siteverify / `g-recaptcha-response` | |
+| `google.recaptcha.hostname` | No | empty | Expected hostname of the reCAPTCHA response. Not checked when empty |
+| `google.recaptcha.connect-timeout-ms` / `.read-timeout-ms` | No | `5000` / `5000` | Timeouts of the verification call |
+| `document-analyzer.allow-private-addresses` | No | `false` | Lets document extraction fetch private and local addresses. Keep it off in deployed environments |
+| `document-analyzer.http.connect-timeout` / `.request-timeout` | No | `10s` / `60s` | Timeouts for fetching documents |
+| `document-analyzer.http.trust-all-certificates` | No | `false` | Skips TLS certificate checks when fetching documents |
 | `ws.allowedOriginPattern` | **Yes** for browsers | empty | Allowed origins for the STOMP endpoint |
 | `sentry.dsn`, `sentry.environment`, `sentry.traces-sample-rate` | No | empty, empty, `0.1` | Error and performance reporting. **Secret** (DSN) |
 
@@ -99,14 +106,13 @@ a core feature fails.
 |---|---|
 | Local | Override credentials, OIDC registration, `observatory.*` (including `invitationKey` and `hmacSecret`), `analytics.*`, `mailer.from`, `stats-tool.endpoint`, `google.recaptcha.secret`. Set `spring.profiles.active=mail-debug` |
 | Tests | `src/test/resources/application.properties`: HSQLDB for authorization and erasure, dummy secrets, Flyway on. Integration tests use Testcontainers PostgreSQL and Elasticsearch |
-| Production | Real values for all secrets, no `mail-debug` profile, `observatory.surveySchedulerCron` if needed, the mailer and messaging API keys if those services set them. One instance only. Values are set per deployment through environment variables or an external configuration, not stored in the repository |
+| Production | Real values for all secrets, no `mail-debug` profile, `observatory.surveySchedulerCron` if needed, the mailer and messaging API keys if those services set them. Values are set per deployment through environment variables or an external configuration, not stored in the repository |
 
 ## Secrets management
 
 Secrets: DB, Redis and Elasticsearch passwords, OIDC client secret, `observatory.invitationKey`,
-`observatory.hmacSecret`, `mailer.client.api-key`, `messaging-system.client.api-key`,
+`observatory.hmacSecret`, `log.user.base64-secret`, `mailer.client.api-key`, `messaging-system.client.api-key`,
 `analytics.token`, `spring.ai.openai.api-key`, `google.recaptcha.secret`, `sentry.dsn`. Provide them as
 environment variables (`OBSERVATORY_INVITATION_KEY` and `OBSERVATORY_HMAC_SECRET` are read by the
 shipped file) or mounted files at container start. Back up `observatory.hmacSecret`. The shipped `application.properties`
-contains only empty values or placeholders, and must stay that way. (values inspected
-without disclosure)
+contains only empty values or placeholders, and must stay that way.

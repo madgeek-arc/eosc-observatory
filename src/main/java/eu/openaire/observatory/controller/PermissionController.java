@@ -17,8 +17,12 @@
 package eu.openaire.observatory.controller;
 
 import eu.openaire.observatory.domain.User;
+import eu.openaire.observatory.dto.PermissionChanges;
 import eu.openaire.observatory.dto.ResourcePermissions;
 import eu.openaire.observatory.permissions.PermissionService;
+import eu.openaire.observatory.service.AdministratorService;
+import eu.openaire.observatory.service.CoordinatorService;
+import eu.openaire.observatory.service.StakeholderService;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
@@ -41,14 +45,40 @@ public class PermissionController {
     private static final Logger logger = LoggerFactory.getLogger(PermissionController.class);
 
     private final PermissionService permissionService;
+    private final StakeholderService stakeholderService;
+    private final CoordinatorService coordinatorService;
+    private final AdministratorService administratorService;
 
-    public PermissionController(PermissionService permissionService) {
+    public PermissionController(PermissionService permissionService,
+                                StakeholderService stakeholderService,
+                                CoordinatorService coordinatorService,
+                                AdministratorService administratorService) {
         this.permissionService = permissionService;
+        this.stakeholderService = stakeholderService;
+        this.coordinatorService = coordinatorService;
+        this.administratorService = administratorService;
     }
 
     @GetMapping
     public ResponseEntity<Collection<ResourcePermissions>> getResourcePermissions(@RequestParam("resourceIds") List<String> resourceIds, @Parameter(hidden = true) Authentication authentication) {
         return new ResponseEntity<>(permissionService.getResourcePermissions(User.getId(authentication), resourceIds), HttpStatus.OK);
+    }
+
+    /**
+     * Brings all survey answer permissions in line with the users' roles and the state of the surveys and answers,
+     * and deletes the permissions for actions that are no longer used. Safe to repeat.
+     *
+     * @return the number of permissions added and removed.
+     */
+    @PostMapping("repair")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<PermissionChanges> repairPermissions() {
+        PermissionChanges changes = new PermissionChanges(0, permissionService.removeAction("publish"))
+                .plus(stakeholderService.updateAllPermissions())
+                .plus(coordinatorService.updateAllPermissions())
+                .plus(administratorService.updateAllPermissions());
+        logger.info("Repaired permissions [added={}, removed={}]", changes.added(), changes.removed());
+        return new ResponseEntity<>(changes, HttpStatus.OK);
     }
 
     @GetMapping("admin")

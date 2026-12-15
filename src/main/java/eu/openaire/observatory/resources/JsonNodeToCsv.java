@@ -30,7 +30,7 @@ import java.io.StringWriter;
 import java.util.*;
 import java.util.stream.StreamSupport;
 
-public class JsonNodeToCsv {
+public final class JsonNodeToCsv {
 
     private static final ObjectMapper mapper = new ObjectMapper();
 

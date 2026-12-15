@@ -39,10 +39,14 @@ public class SurveySettingsController {
         this.surveySettingsService = surveySettingsService;
     }
 
+    /**
+     * Returns the settings of a survey type, or the default settings (without an id) when none have been saved.
+     */
     @GetMapping("/surveys/types/{type}/settings")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<SurveySettings> getByType(@PathVariable("type") String type) {
-        return ResponseEntity.ok(surveySettingsService.getByType(type));
+        return ResponseEntity.ok(surveySettingsService.findByType(type)
+                .orElseGet(() -> new SurveySettings().setSurveyType(type)));
     }
 
     @GetMapping("/surveys/settings")

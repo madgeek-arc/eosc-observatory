@@ -18,6 +18,7 @@ package eu.openaire.observatory.service;
 
 import eu.openaire.observatory.domain.SurveyAnswer;
 import eu.openaire.observatory.domain.SurveyAnswerRevisionsAggregation;
+import eu.openaire.observatory.utils.JSONObjectUtils;
 import gr.uoa.di.madgik.catalogue.service.ModelResponseValidator;
 import gr.uoa.di.madgik.catalogue.service.id.IdGenerator;
 import gr.uoa.di.madgik.registry.domain.Browsing;
@@ -32,7 +33,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 
 @Service
 public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> implements CrudService<SurveyAnswer> {
@@ -68,7 +68,7 @@ public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> i
                 if (sara != null) {
                     long active = System.currentTimeMillis() - sara.getCreated().getTime();
                     if (active > 600_000) {
-                        update(sara.getSurveyAnswer().getId(), sara.getSurveyAnswer());
+                        flush(sara);
                     }
                 }
             } catch (RuntimeException e) {
@@ -77,6 +77,22 @@ public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> i
         }
     }
 
+
+    /**
+     * Persists a cached draft, or discards it when its answer matches the stored one (e.g. edits that were
+     * later reverted), so that no version or history entry is created without an actual change.
+     */
+    private void flush(SurveyAnswerRevisionsAggregation sara) throws ResourceNotFoundException {
+        SurveyAnswer draft = sara.getSurveyAnswer();
+        if (JSONObjectUtils.sameContent(getPersisted(draft.getId()).getAnswer(), draft.getAnswer())) {
+            if (logger.isDebugEnabled()) {
+                logger.debug("Discarding cached survey answer '{}': its answer is unchanged.", draft.getId());
+            }
+            cacheService.remove(draft.getId());
+            return;
+        }
+        update(draft.getId(), draft);
+    }
 
     @Override
     public String createId(SurveyAnswer resource) {
@@ -145,14 +161,6 @@ public class SurveyAnswerCrudService extends AbstractCrudService<SurveyAnswer> i
                 .map(this::resolveMostRecent)
                 .toList());
         return browsing;
-    }
-
-    @Override
-    public Set<SurveyAnswer> getWithFilter(String key, String value) {
-        return super.getWithFilter(key, value)
-                .stream()
-                .map(this::resolveMostRecent)
-                .collect(Collectors.toSet());
     }
 
     @Override

@@ -79,7 +79,12 @@ public class ResourcesController {
             @RequestParam(required = false, defaultValue = "SUMMARY") View view) {
         allRequestParams.remove("view");
         FacetFilter filter = buildDocumentFilter(allRequestParams);
+        // The search adds every labelled field to browseBy, so keep the requested ones
+        List<String> requestedFacets = List.copyOf(filter.getBrowseBy());
         Paging<HighlightedResult<Document>> docs = genericResourceService.getHighlightedResults(filter);
+        if (!requestedFacets.isEmpty() && docs.getFacets() != null) {
+            docs.setFacets(docs.getFacets().stream().filter(facet -> requestedFacets.contains(facet.getField())).toList());
+        }
         Paging<HighlightedResult<?>> response = switch (view) {
             case FULL -> docs.map(i -> i); // no-op, just a trick for casting
             case DETAIL -> docs.map(i -> i.map(DocumentResponse::new));
@@ -124,6 +129,7 @@ public class ResourcesController {
     }
 
     @GetMapping("convert/csv")
+    @PreAuthorize("isAdministratorOfType('eosc-sb')")
     public ResponseEntity<String> getCSV(HttpServletResponse response) {
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(10000);

@@ -25,6 +25,7 @@ import gr.uoa.di.madgik.registry.service.*;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class SurveySettingsServiceImpl extends AbstractCrudService<SurveySettings> implements SurveySettingsService {
@@ -50,15 +51,17 @@ public class SurveySettingsServiceImpl extends AbstractCrudService<SurveySetting
 
     @Override
     public SurveySettings getByType(String surveyType) throws ResourceNotFoundException {
+        return findByType(surveyType).orElseThrow(ResourceNotFoundException::new);
+    }
+
+    @Override
+    public Optional<SurveySettings> findByType(String surveyType) {
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(1);
         filter.addFilter("surveyType", surveyType);
         Browsing<SurveySettings> results = getAll(filter);
         List<SurveySettings> list = results.getResults();
-        if (list.isEmpty()) {
-            throw new ResourceNotFoundException();
-        }
-        return list.getFirst();
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
     }
 
     @Override

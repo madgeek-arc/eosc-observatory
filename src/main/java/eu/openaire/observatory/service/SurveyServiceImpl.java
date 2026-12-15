@@ -28,16 +28,20 @@ import eu.openaire.observatory.dto.Modification;
 import eu.openaire.observatory.dto.Node;
 import eu.openaire.observatory.dto.Progress;
 import eu.openaire.observatory.dto.StakeholderInfo;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
+import eu.openaire.observatory.permissions.SurveyAnswerPermissions;
 import eu.openaire.observatory.utils.FieldKinds;
 import eu.openaire.observatory.utils.JSONObjectUtils;
 import gr.uoa.di.madgik.catalogue.ui.domain.FieldType;
 import gr.uoa.di.madgik.registry.domain.Browsing;
 import gr.uoa.di.madgik.registry.domain.FacetFilter;
+import gr.uoa.di.madgik.registry.domain.Value;
 import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import gr.uoa.di.madgik.catalogue.service.GenericResourceService;
 import gr.uoa.di.madgik.catalogue.ui.domain.FieldType;
@@ -75,6 +79,10 @@ public class SurveyServiceImpl implements SurveyService {
     private final EmailSurveyService emailSurveyService;
     private final SurveySettingsService surveySettingsService;
     private final SurveyAnswerLocks surveyAnswerLocks;
+
+    /** The most values that a facet returns */
+    @org.springframework.beans.factory.annotation.Value("${elastic.aggregation.bucketSize:100}")
+    private int facetSize = 100;
 
     public SurveyServiceImpl(CrudService<Stakeholder> stakeholderCrudService,
                              CrudService<SurveyAnswer> surveyAnswerCrudService,
@@ -137,18 +145,6 @@ public class SurveyServiceImpl implements SurveyService {
         return answer;
     }
 
-    @Override
-    public List<SurveyAnswer> getActive(String stakeholderId) {
-        FacetFilter filter = new FacetFilter();
-        filter.setQuantity(10000);
-        filter.addFilter("stakeholderId", stakeholderId);
-        filter.addFilter("validated", false);
-        applyCreationDateDescOrder(filter);
-
-        Browsing<SurveyAnswer> answersBrowsing = surveyAnswerCrudService.getAll(filter);
-        return answersBrowsing.getResults();
-    }
-
     private static void applyCreationDateDescOrder(FacetFilter filter) {
         Map<String, Object> orderType = new HashMap<>();
         orderType.put("order", "desc");
@@ -189,8 +185,9 @@ public class SurveyServiceImpl implements SurveyService {
             Editor editor = new Editor();
             editor.setUser(user.getId());
             editor.setRole(getUserRole(authentication, sara.getSurveyAnswer().getStakeholderId()));
-            sara.applyRevision(revision, editor);
-            cacheService.save(sara.getSurveyAnswer().getId(), sara);
+            if (sara.applyRevision(revision, editor)) {
+                cacheService.save(sara.getSurveyAnswer().getId(), sara);
+            }
         }
     }
 
@@ -411,7 +408,8 @@ public class SurveyServiceImpl implements SurveyService {
             node1 = objectMapper.readTree(answer1.getAnswer().toJSONString());
             node2 = objectMapper.readTree(answer2.getAnswer().toJSONString());
         } catch (JsonProcessingException e) {
-            logger.error(e.getMessage(), e);
+            logger.error("Could not parse versions [{}] and [{}] of survey answer [{}] for diffing",
+                    version1Id, version2Id, surveyAnswerId, e);
         }
         Diff diff = new Diff();
         if (node1 != null && node2 != null && !node1.equals(node2)) {
@@ -516,7 +514,10 @@ public class SurveyServiceImpl implements SurveyService {
     @Override
     public List<SurveyAnswer> generateAnswers(String surveyId, Authentication authentication) {
         Model survey = genericResourceService.get("model", surveyId);
-        logger.debug("Generating new cycle of Survey Answers for Survey: [id={}] [name={}]", survey.getId(), survey.getName());
+        if (logger.isDebugEnabled()) {
+            logger.debug("Generating new cycle of Survey Answers for Survey: [id={}] [name={}]",
+                    survey.getId(), survey.getName());
+        }
         List<SurveyAnswer> surveyAnswers = new ArrayList<>();
         FacetFilter filter = new FacetFilter();
         filter.setQuantity(10000);
@@ -540,8 +541,10 @@ public class SurveyServiceImpl implements SurveyService {
     private SurveyAnswer getOrGenerateAnswer(Stakeholder stakeholder, Model survey, Authentication authentication) {
         SurveyAnswer existing = getLatest(survey.getId(), stakeholder.getId());
         if (existing != null) {
-            logger.debug("Reusing existing SurveyAnswer: [surveyId={}] [stakeholderId={}] [answerId={}]",
-                    survey.getId(), stakeholder.getId(), existing.getId());
+            if (logger.isDebugEnabled()) {
+                logger.debug("Reusing existing SurveyAnswer: [surveyId={}] [stakeholderId={}] [answerId={}]",
+                        survey.getId(), stakeholder.getId(), existing.getId());
+            }
             return existing;
         }
         return generateAnswer(stakeholder, survey, authentication);
@@ -569,14 +572,56 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    public Map<String, SurveyAnswerCounts> countAnswers(String type) {
+        Map<String, Long> validated = countAnswersBySurvey(type, "validated");
+        Map<String, Long> published = countAnswersBySurvey(type, "published");
+        Map<String, Long> both = countAnswersBySurvey(type, "validated", "published");
+
+        Map<String, SurveyAnswerCounts> counts = new HashMap<>();
+        countAnswersBySurvey(type).forEach((surveyId, total) -> {
+            long responded = validated.getOrDefault(surveyId, 0L) + published.getOrDefault(surveyId, 0L) - both.getOrDefault(surveyId, 0L);
+            counts.put(surveyId, new SurveyAnswerCounts(responded, total));
+        });
+        return counts;
+    }
+
+    /**
+     * Counts the answers that have all the given flags set, by survey id.
+     */
+    private Map<String, Long> countAnswersBySurvey(String type, String... flags) {
+        FacetFilter filter = new FacetFilter();
+        filter.setResourceType("survey_answer");
+        filter.setQuantity(0);
+        filter.setBrowseBy(List.of("surveyId"));
+        filter.addFilter("type", type);
+        for (String flag : flags) {
+            filter.addFilter(flag, true);
+        }
+        Map<String, Long> counts = genericResourceService.<SurveyAnswer>getResults(filter).getFacets()
+                .stream()
+                .filter(facet -> "surveyId".equals(facet.getField()))
+                .flatMap(facet -> facet.getValues().stream())
+                .collect(Collectors.toMap(Value::getValue, Value::getCount));
+        if (counts.size() >= facetSize) {
+            logger.warn("The answer counts of type [{}] may miss surveys: they cover {} surveys, the most that a facet returns", type, counts.size());
+        }
+        return counts;
+    }
+
+    @Override
     public Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter) {
+        return browseSurveyAnswersInfo(filter, true);
+    }
+
+    @Override
+    public Browsing<SurveyAnswerInfo> browseSurveyAnswersInfo(FacetFilter filter, boolean facets) {
         filter.setResourceType("survey_answer");
         Browsing<SurveyAnswer> surveyAnswerBrowsing = genericResourceService.getResults(filter);
         Browsing<SurveyAnswerInfo> surveyAnswerInfoBrowsing = new Browsing<>();
         surveyAnswerInfoBrowsing.setFrom(surveyAnswerBrowsing.getFrom());
         surveyAnswerInfoBrowsing.setTo(surveyAnswerBrowsing.getTo());
         surveyAnswerInfoBrowsing.setTotal(surveyAnswerBrowsing.getTotal());
-        surveyAnswerInfoBrowsing.setFacets(surveyAnswerBrowsing.getFacets());
+        surveyAnswerInfoBrowsing.setFacets(facets ? surveyAnswerBrowsing.getFacets() : new ArrayList<>());
 
         // Pre-fetch all stakeholders to reduce db calls for every survey answer
         FacetFilter stakeholdersFilter = new FacetFilter();
@@ -593,17 +638,23 @@ public class SurveyServiceImpl implements SurveyService {
                 .stream()
                 .map(SurveyAnswer::getSurveyId)
                 .collect(Collectors.toSet());
-        Map<String, Model> modelsMap = models
-                .stream()
-                .map(mId -> (Model) genericResourceService.get("model", mId))
-                .collect(Collectors.toMap(Model::getId, Function.identity()));
+        Map<String, Model> modelsMap = new HashMap<>();
+        for (String modelId : models) {
+            findSurvey(modelId).ifPresent(model -> modelsMap.put(modelId, model));
+        }
 
         List<SurveyAnswerInfo> results = new ArrayList<>();
         for (SurveyAnswer answer : surveyAnswerBrowsing.getResults()) {
-            logger.debug("SurveyAnswer [id={}]", answer.getId());
+            if (logger.isDebugEnabled()) {
+                logger.debug("SurveyAnswer [id={}]", answer.getId());
+            }
 
             // Replaced db call with map.get() to speedup execution.
             Model survey = modelsMap.get(answer.getSurveyId());
+            if (survey == null) {
+                logger.warn("Skipping SurveyAnswer [id={}]: survey [id={}] does not exist", answer.getId(), answer.getSurveyId());
+                continue;
+            }
             // Replaced db call with map.get() to speedup execution.
             StakeholderInfo stakeholderInfo = stakeholdersMap.get(answer.getStakeholderId());
 
@@ -613,6 +664,14 @@ public class SurveyServiceImpl implements SurveyService {
         }
         surveyAnswerInfoBrowsing.setResults(results);
         return surveyAnswerInfoBrowsing;
+    }
+
+    private Optional<Model> findSurvey(String surveyId) {
+        try {
+            return Optional.of(genericResourceService.get("model", surveyId));
+        } catch (ResourceNotFoundException e) {
+            return Optional.empty();
+        }
     }
 
     private void setProgress(SurveyAnswerInfo info, SurveyAnswer surveyAnswer, Model survey) {
@@ -732,12 +791,21 @@ public class SurveyServiceImpl implements SurveyService {
                 permissionService.removePermissions(stakeholder.getAdmins(), managerPermissions, Collections.singleton(answer.getId()));
                 permissionService.removePermissions(stakeholder.getMembers(), permissions, Collections.singleton(answer.getId()));
             } else {
-                permissionService.addPermissions(stakeholder.getAdmins(), managerPermissions, Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-                permissionService.addPermissions(stakeholder.getMembers(), permissions, Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
+                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(survey.isActive(), answer.isValidated()), Collections.singleton(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
             }
         }
         survey.setLocked(lock);
         modelService.update(surveyId, survey);
+    }
+
+    @Override
+    public Model patchSurvey(String surveyId, SurveyPatch patch, Authentication authentication) {
+        Model survey = modelService.get(surveyId);
+        patch.applyTo(survey);
+        survey.setModifiedBy(User.getId(authentication));
+        survey.setModificationDate(new Date());
+        return modelService.update(surveyId, survey);
     }
 
     @Override

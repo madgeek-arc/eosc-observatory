@@ -22,6 +22,7 @@ import eu.openaire.observatory.domain.SurveySettings;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
+import eu.openaire.observatory.permissions.SurveyAnswerPermissions;
 import eu.openaire.observatory.service.EmailSurveyService;
 import eu.openaire.observatory.service.StakeholderService;
 import eu.openaire.observatory.service.SurveyAnswerCrudService;
@@ -142,29 +143,31 @@ public class SurveyAspect {
         Set<SurveyAnswer> answers = surveyAnswerService.getWithFilter("surveyId", id);
         for (SurveyAnswer answer : answers) {
             if (!model.isActive()) {
-                logger.debug("Removing [write/manage/publish] permissions [stakeholder={}]", answer.getStakeholderId());
-                List<String> writePermissions = List.of(Permissions.WRITE.getKey(), Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey());
+                if (logger.isDebugEnabled()) {
+                    logger.debug("Removing [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
+                }
+                List<String> writePermissions = List.of(Permissions.WRITE.getKey(), Permissions.MANAGE.getKey());
                 Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
                 permissionService.removePermissions(stakeholder.getUsers(), writePermissions, List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
                 permissionService.removePermissions(stakeholder.getUsers(), writePermissions, List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
             } else {
-                logger.debug("Restoring [write/manage/publish] permissions [stakeholder={}]", answer.getStakeholderId());
-                Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
-                if (answer.isValidated()) {
-                    permissionService.addPermissions(stakeholder.getAdmins(), List.of(Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
-                } else {
-                    permissionService.addPermissions(stakeholder.getMembers(), List.of(Permissions.WRITE.getKey()), List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
-                    permissionService.addPermissions(stakeholder.getAdmins(), List.of(Permissions.WRITE.getKey(), Permissions.MANAGE.getKey(), Permissions.PUBLISH.getKey()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                if (logger.isDebugEnabled()) {
+                    logger.debug("Restoring [write/manage] permissions [stakeholder={}]", answer.getStakeholderId());
                 }
+                Stakeholder stakeholder = stakeholderService.get(answer.getStakeholderId());
+                permissionService.addPermissions(stakeholder.getAdmins(), SurveyAnswerPermissions.forManager(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_MANAGER.getKey());
+                permissionService.addPermissions(stakeholder.getMembers(), SurveyAnswerPermissions.forContributor(true, answer.isValidated()), List.of(answer.getId()), Groups.STAKEHOLDER_CONTRIBUTOR.getKey());
             }
         }
     }
 
     private void notifyReopenedIfNeeded(Model existing, Model model, String id) {
         if (existing.isActive() || !model.isActive()) return;
-        SurveySettings settings = surveyNotificationSettingsService.getByType(model.getType());
-        if (settings != null && !settings.isNotifyOnReopened()) return;
         try {
+            boolean notify = surveyNotificationSettingsService.findByType(model.getType())
+                    .map(SurveySettings::isNotifyOnReopened)
+                    .orElse(true);
+            if (!notify) return;
             emailSurveyService.notifyReopened(id);
         } catch (Exception e) {
             logger.warn("Failed to send survey reopened email [surveyId={}]", id, e);
@@ -179,10 +182,11 @@ public class SurveyAspect {
                                 .atZone(java.time.ZoneId.systemDefault()).toLocalDate());
         if (!deadlineChanged || model.getSubmissionCloseAt() == null || !surveyHasStarted) return;
 
-        SurveySettings settings = surveyNotificationSettingsService.getByType(model.getType());
-        if (settings != null && !settings.isNotifyOnDeadlineChange()) return;
-
         try {
+            boolean notify = surveyNotificationSettingsService.findByType(model.getType())
+                    .map(SurveySettings::isNotifyOnDeadlineChange)
+                    .orElse(true);
+            if (!notify) return;
             emailSurveyService.notifyDeadlineChange(id, model.getSubmissionCloseAt());
         } catch (Exception e) {
             logger.warn("Failed to send deadline change email [surveyId={}]", id, e);

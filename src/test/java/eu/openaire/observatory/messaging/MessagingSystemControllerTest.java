@@ -22,6 +22,7 @@ import eu.openaire.observatory.configuration.security.MethodSecurityExpressionsS
 import eu.openaire.observatory.utils.OidcTestUtils;
 import gr.athenarc.messaging.config.MessagingClientProperties;
 import gr.athenarc.messaging.domain.Correspondent;
+import gr.athenarc.messaging.domain.Message;
 import gr.athenarc.messaging.domain.TopicThread;
 import gr.athenarc.messaging.dto.ThreadDTO;
 import org.junit.jupiter.api.AfterEach;
@@ -134,6 +135,12 @@ class MessagingSystemControllerTest {
         return thread;
     }
 
+    private static Message message(String fromEmail, String fromGroup) {
+        Message message = new Message();
+        message.setFrom(new Correspondent("User", fromEmail, fromGroup));
+        return message;
+    }
+
     @Test
     void readMessageMarksTheMessageWhenOneOfTheUsersGroupsTakesPart() {
         authenticate(USER);
@@ -164,6 +171,48 @@ class MessagingSystemControllerTest {
         assertThrows(AccessDeniedException.class, () -> controller.readMessage("t1", "0", true, USER).block());
         assertTrue(sent("GET /threads/t1?email=" + USER + "&groupId="));
         assertTrue(!sent("PATCH"));
+    }
+
+    @Test
+    void addMessageSendsTheReplyWhenTheSenderGroupTakesPart() {
+        authenticate(USER);
+        participantGroup = "g1";
+
+        assertEquals("t1", controller.addMessage("t1", message(USER, "g1"), false).block().getId());
+        assertEquals(1, requests.stream().filter(r -> r.startsWith("POST /threads/t1/messages")).count());
+        assertTrue(sent("GET /threads/t1?email=" + USER + "&groupId=g1"));
+    }
+
+    @Test
+    void addMessageIsDeniedWhenNeitherTheUserNorTheSenderGroupTakesPart() {
+        authenticate(USER);
+
+        assertThrows(AccessDeniedException.class,
+                () -> controller.addMessage("t1", message(USER, "g1"), false).block());
+        assertTrue(!sent("POST"));
+    }
+
+    @Test
+    void addMessageIsDeniedWhenOnlyAnotherGroupOfTheUserTakesPart() {
+        authenticate(USER);
+        when(messagingService.userGroupIds(USER)).thenReturn(List.of("g0", "g1"));
+        participantGroup = "g0";
+
+        assertThrows(AccessDeniedException.class,
+                () -> controller.addMessage("t1", message(USER, "g1"), false).block());
+        assertTrue(!sent("POST"));
+    }
+
+    @Test
+    void addMessageIsDeniedForAnotherSenderOrAGroupTheUserIsNotIn() {
+        authenticate(USER);
+        participantGroup = "g2";
+
+        for (Message message : List.of(message("other@example.org", "g1"), message(USER, "g2"), message(USER, null),
+                new Message())) {
+            assertThrows(AccessDeniedException.class, () -> controller.addMessage("t1", message, false));
+        }
+        assertTrue(requests.isEmpty());
     }
 
     @Test

@@ -45,6 +45,19 @@ public class NewsItemService extends AbstractCrudService<NewsItem> implements Cr
         return "news_item";
     }
 
+    /**
+     * Returns the news item when it belongs to the given stakeholder.
+     *
+     * @throws ResourceNotFoundException if the item doesn't exist or belongs to another stakeholder.
+     */
+    public NewsItem getOfStakeholder(String stakeholderId, String id) throws ResourceNotFoundException {
+        NewsItem newsItem = get(id);
+        if (newsItem.getStakeholderId() == null || !newsItem.getStakeholderId().equals(stakeholderId)) {
+            throw new ResourceNotFoundException(id, getResourceType());
+        }
+        return newsItem;
+    }
+
     @Override
     public NewsItem add(NewsItem resource) {
         resource.setMetadata(new Metadata(SecurityContextHolder.getContext().getAuthentication()));

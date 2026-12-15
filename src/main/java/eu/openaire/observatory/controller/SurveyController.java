@@ -21,8 +21,11 @@ import eu.openaire.observatory.domain.User;
 import eu.openaire.observatory.domain.UserGroup;
 import eu.openaire.observatory.dto.Diff;
 import eu.openaire.observatory.dto.HistoryDTO;
+import eu.openaire.observatory.dto.SurveyAnswerCounts;
 import eu.openaire.observatory.dto.SurveyAnswerInfo;
 import eu.openaire.observatory.dto.SurveyAnswerMetadataDTO;
+import eu.openaire.observatory.dto.SurveyPatch;
+import eu.openaire.observatory.dto.SurveySummary;
 import eu.openaire.observatory.service.*;
 import gr.uoa.di.madgik.catalogue.controller.FormsController;
 import gr.uoa.di.madgik.catalogue.ui.domain.Model;
@@ -47,6 +50,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -87,15 +91,29 @@ public class SurveyController {
 
     @GetMapping("surveys")
     public ResponseEntity<Browsing<Model>> getSurveysByStakeholderOrType(@Parameter(hidden = true) @RequestParam MultiValueMap<String, Object> allRequestParams, @RequestParam(value = "stakeholderId", defaultValue = "") String stakeholderId, @RequestParam(value = "type", defaultValue = "") String type) {
+        return new ResponseEntity<>(browseSurveys(allRequestParams, stakeholderId, type), HttpStatus.OK);
+    }
+
+    @GetMapping(value = "surveys", params = "summary=true")
+    public ResponseEntity<Browsing<SurveySummary>> getSurveySummariesByStakeholderOrType(@Parameter(hidden = true) @RequestParam MultiValueMap<String, Object> allRequestParams, @RequestParam(value = "stakeholderId", defaultValue = "") String stakeholderId, @RequestParam(value = "type", defaultValue = "") String type) {
+        Browsing<Model> surveys = browseSurveys(allRequestParams, stakeholderId, type);
+        Browsing<SurveySummary> summaries = new Browsing<>();
+        summaries.setTotal(surveys.getTotal());
+        summaries.setFrom(surveys.getFrom());
+        summaries.setTo(surveys.getTo());
+        summaries.setFacets(surveys.getFacets());
+        summaries.setResults(surveys.getResults().stream().map(SurveySummary::of).toList());
+        return new ResponseEntity<>(summaries, HttpStatus.OK);
+    }
+
+    private Browsing<Model> browseSurveys(MultiValueMap<String, Object> allRequestParams, String stakeholderId, String type) {
         allRequestParams.remove("stakeholderId");
+        allRequestParams.remove("summary");
         FacetFilter filter = FacetFilter.from(allRequestParams);
-        Browsing<Model> surveyBrowsing;
         if (StringUtils.hasText(stakeholderId)) {
-            surveyBrowsing = surveyService.getByStakeholder(filter, stakeholderId);
-        } else {
-            surveyBrowsing = surveyService.getByType(filter, type);
+            return surveyService.getByStakeholder(filter, stakeholderId);
         }
-        return new ResponseEntity<>(surveyBrowsing, HttpStatus.OK);
+        return surveyService.getByType(filter, type);
     }
 
     @PostMapping("surveys")
@@ -110,11 +128,17 @@ public class SurveyController {
     }
 
     @PutMapping("surveys/{id}")
-    @PreAuthorize("hasAuthority('ADMIN') or isCoordinatorOfType(#survey.type)")
+    @PreAuthorize("hasAuthority('ADMIN') or (hasCoordinatorAccessOnSurvey(#id) and isCoordinatorOfType(#survey.type))")
     public ResponseEntity<Model> updateSurvey(@PathVariable("id") String id, @RequestBody Model survey, @Parameter(hidden = true) Authentication authentication) {
         survey.setModifiedBy(User.getId(authentication));
         survey.setModificationDate(new Date());
         return formsController.updateModel(id, survey);
+    }
+
+    @PatchMapping("surveys/{id}")
+    @PreAuthorize("hasAuthority('ADMIN') or hasCoordinatorAccessOnSurvey(#id)")
+    public ResponseEntity<SurveySummary> patchSurvey(@PathVariable("id") String id, @RequestBody SurveyPatch patch, @Parameter(hidden = true) Authentication authentication) {
+        return new ResponseEntity<>(SurveySummary.of(surveyService.patchSurvey(id, patch, authentication)), HttpStatus.OK);
     }
 
     @PostMapping("surveys/{id}/lock")
@@ -244,14 +268,21 @@ public class SurveyController {
     /*---------------------------*/
 
     @GetMapping("answers/info")
-    @PreAuthorize("hasAuthority('ADMIN') or isAdministrator(#groupId) or isCoordinator(#groupId) or isStakeholderManager(#groupId)")
+    @PreAuthorize("hasAuthority('ADMIN') or isAdministrator(#groupId) or isCoordinator(#groupId) or isStakeholderManager(#groupId) " +
+            "or (#groupId == #stakeholderId and isStakeholderMember(#groupId))")
     public ResponseEntity<Browsing<SurveyAnswerInfo>> getSurveyInfo(@RequestParam(name = "groupId") String groupId,
+                                                                    @RequestParam(name = "stakeholderId", required = false) String stakeholderId,
+                                                                    @RequestParam(name = "facets", defaultValue = "true") boolean facets,
                                                                     @Parameter(hidden = true) @RequestParam
                                                                     MultiValueMap<String, Object> allRequestParams) {
         allRequestParams.remove("groupId");
+        allRequestParams.remove("facets");
         FacetFilter filter = FacetFilter.from(allRequestParams);
         filter.addFilter("type", getGroupType(groupId));
-        return new ResponseEntity<>(surveyService.browseSurveyAnswersInfo(filter), HttpStatus.OK);
+        Browsing<SurveyAnswerInfo> answers = facets
+                ? surveyService.browseSurveyAnswersInfo(filter)
+                : surveyService.browseSurveyAnswersInfo(filter, false);
+        return new ResponseEntity<>(answers, HttpStatus.OK);
     }
 
     /**
@@ -295,6 +326,15 @@ public class SurveyController {
             // no such group
         }
         return null;
+    }
+
+    /**
+     * Counts the answers of each survey of the group's type, by survey id.
+     */
+    @GetMapping("answers/counts")
+    @PreAuthorize("hasAuthority('ADMIN') or isAdministrator(#groupId) or isCoordinator(#groupId)")
+    public ResponseEntity<Map<String, SurveyAnswerCounts>> countAnswers(@RequestParam(name = "groupId") String groupId) {
+        return new ResponseEntity<>(surveyService.countAnswers(getGroupType(groupId)), HttpStatus.OK);
     }
 
     @GetMapping("answers/{id}/history")

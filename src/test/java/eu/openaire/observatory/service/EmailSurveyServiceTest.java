@@ -22,17 +22,24 @@ import gr.uoa.di.madgik.registry.domain.FacetFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.io.Writer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
@@ -52,9 +59,9 @@ class EmailSurveyServiceTest {
     @Mock private AdministratorService administratorService;
     @Mock private Configuration freemarkerConfig;
     @Mock private Template template;
-    @Mock private ApplicationProperties applicationProperties;
     @Mock private UserPseudonymizer userPseudonymizer;
 
+    private final ApplicationProperties applicationProperties = new ApplicationProperties();
     private EmailSurveyService service;
 
     @BeforeEach
@@ -76,7 +83,7 @@ class EmailSurveyServiceTest {
 
         when(freemarkerConfig.getTemplate(anyString())).thenReturn(template);
         doAnswer(inv -> null).when(template).process(any(), any());
-        when(applicationProperties.getLoginRedirect()).thenReturn("http://localhost:4200");
+        applicationProperties.setLoginRedirect("http://localhost:4200/home");
 
         mailDebugConfig.clearCapturedEmails();
     }
@@ -120,7 +127,86 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getBcc().contains("bob@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifySurveyStart] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
+    }
+
+    // ── one email per stakeholder ────────────────────────────────────────────
+
+    private Stakeholder stakeholder(String id, String... emails) {
+        Stakeholder s = stakeholderWith(emails);
+        s.setId(id);
+        return s;
+    }
+
+    private void renderUrlAsBody() throws Exception {
+        doAnswer(inv -> {
+            Map<?, ?> data = inv.getArgument(0);
+            ((Writer) inv.getArgument(1)).write(String.valueOf(data.get("url")));
+            return null;
+        }).when(template).process(any(), any());
+    }
+
+    @Test
+    void surveyEmails_linkToEachStakeholdersOwnSurveyPage() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-gr", "gr@test.com"), stakeholder("sh-fr", "fr@test.com"));
+        when(surveyService.getLatest(eq("s1"), anyString())).thenReturn(new SurveyAnswer());
+
+        service.notifySurveyStart("s1");
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(2, captured.size());
+        assertEquals("http://localhost:4200/contributions/sh-gr/mySurveys/s1/answer/view",
+                emailContaining(captured, "gr@test.com").getText());
+        assertEquals("http://localhost:4200/contributions/sh-fr/mySurveys/s1/answer/view",
+                emailContaining(captured, "fr@test.com").getText());
+    }
+
+    @Test
+    void surveyEmails_linkToTheSurveyListWhenThereIsNoAnswer() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"), stakeholder("sh-gr", "gr@test.com"));
+
+        service.notifySurveyStart("s1");
+
+        assertEquals("http://localhost:4200/contributions/sh-gr/mySurveys",
+                mailDebugConfig.getCapturedEmails().get(0).getText());
+    }
+
+    @Test
+    void surveyEmails_mailAUserOfSeveralStakeholdersOnceForTheFirstById() throws Exception {
+        renderUrlAsBody();
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-b", "both@test.com"), stakeholder("sh-a", "both@test.com"));
+
+        service.notifySurveyStart("s1");
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(1, captured.size());
+        assertTrue(captured.get(0).getText().contains("/contributions/sh-a/"));
+    }
+
+    @Test
+    void surveyEmails_continueWithTheNextStakeholderWhenASendFails() {
+        List<EmailMessage> sent = new ArrayList<>();
+        AtomicInteger calls = new AtomicInteger();
+        Mailer flaky = email -> {
+            if (calls.getAndIncrement() == 0) {
+                throw new MailDeliveryException("first send fails", new RuntimeException("mailer down"));
+            }
+            sent.add(email);
+        };
+        EmailSurveyService svc = new EmailSurveyService(flaky, stakeholderCrudService, modelService,
+                surveyService, userService, surveyNotificationSettingsService, coordinatorService,
+                administratorService, freemarkerConfig, "no-reply@test.com", applicationProperties,
+                userPseudonymizer);
+        stubSurveyAndStakeholders(survey("s1", "National Survey", "country"),
+                stakeholder("sh-a", "a@test.com", "both@test.com"), stakeholder("sh-b", "b@test.com", "both@test.com"));
+
+        svc.notifySurveyStart("s1");
+
+        assertEquals(1, sent.size());
+        assertEquals(Set.of("b@test.com", "both@test.com"), new HashSet<>(sent.get(0).getBcc()));
     }
 
     // ── notifySurveyEnd ──────────────────────────────────────────────────────
@@ -136,7 +222,6 @@ class EmailSurveyServiceTest {
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifySurveyEnd] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineChange ─────────────────────────────────────────────────
@@ -154,7 +239,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineChange] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -165,7 +249,6 @@ class EmailSurveyServiceTest {
         service.notifyDeadlineChange("s1", new Date());
 
         assertEquals(1, mailDebugConfig.getCapturedEmails().size());
-        mailDebugConfig.getCapturedEmails().forEach(e -> System.out.println("[notifyDeadlineChange-noGuard] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineApproaching ────────────────────────────────────────────
@@ -181,7 +264,6 @@ class EmailSurveyServiceTest {
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineApproaching] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyDeadlineDay ────────────────────────────────────────────────────
@@ -198,7 +280,6 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("Last day"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyDeadlineDay] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyReopened ───────────────────────────────────────────────────────
@@ -215,7 +296,6 @@ class EmailSurveyServiceTest {
         assertTrue(captured.get(0).getBcc().contains("alice@test.com"));
         assertTrue(captured.get(0).getSubject().contains("reopened"));
         assertTrue(captured.get(0).getSubject().contains("National Survey"));
-        captured.forEach(e -> System.out.println("[notifyReopened] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── Opt-out ──────────────────────────────────────────────────────────────
@@ -268,7 +348,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("started"));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-start] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -290,7 +369,6 @@ class EmailSurveyServiceTest {
         List<String> subjects = captured.stream().map(EmailMessage::getSubject).toList();
         assertTrue(subjects.stream().anyMatch(sub -> sub.contains("Last day")));
         assertTrue(subjects.stream().anyMatch(sub -> sub.contains("closed")));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-end] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     @Test
@@ -309,7 +387,6 @@ class EmailSurveyServiceTest {
         List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
         assertEquals(1, captured.size());
         assertTrue(captured.get(0).getSubject().contains("7 days"));
-        captured.forEach(e -> System.out.println("[checkSurveyDates-approaching] Subject: " + e.getSubject() + " | BCC: " + e.getBcc()));
     }
 
     // ── notifyAnswerValidated ────────────────────────────────────────────────
@@ -385,7 +462,6 @@ class EmailSurveyServiceTest {
         captured.forEach(e -> {
             assertTrue(e.getSubject().contains("Greece"));
             assertTrue(e.getSubject().contains("National Survey"));
-            System.out.println("[notifyAnswerValidated] Subject: " + e.getSubject() + " | BCC: " + e.getBcc());
         });
     }
 
@@ -549,14 +625,8 @@ class EmailSurveyServiceTest {
     }
 
     @Test
-    void notifyAnswerValidated_rendersTheRealTemplate() throws Exception {
-        Configuration realConfig = new Configuration(Configuration.getVersion());
-        realConfig.setClassLoaderForTemplateLoading(getClass().getClassLoader(), "templates");
-
-        EmailSurveyService realTemplateService = new EmailSurveyService(
-                mailDebugConfig.mailer("no-reply@test.com"), stakeholderCrudService, modelService, surveyService, userService,
-                surveyNotificationSettingsService, coordinatorService, administratorService,
-                realConfig, "no-reply@test.com", applicationProperties, userPseudonymizer);
+    void notifyAnswerValidated_rendersTheRealTemplate() {
+        EmailSurveyService realTemplateService = realTemplateService();
 
         SurveyAnswer a = answer("sa-1", "s1", "sh-country-gr", "country");
         stubValidationContext(a, "National Survey", "Greece",
@@ -564,7 +634,7 @@ class EmailSurveyServiceTest {
                 Set.of(group(new Administrator(), "admin-country", "country", Set.of("ad@test.com"), Set.of())));
         User validator = new User();
         validator.setEmail("manager@test.com");
-        validator.setFullname("Maria Papadopoulou");
+        validator.setFullname("Jane Doe");
         when(userService.getUser("manager@test.com")).thenReturn(validator);
 
         realTemplateService.notifyAnswerValidated(a, "manager@test.com");
@@ -578,13 +648,75 @@ class EmailSurveyServiceTest {
             assertFalse(body.isBlank(), "template rendered an empty body");
             assertTrue(body.contains("Greece"));
             assertTrue(body.contains("National Survey"));
-            assertTrue(body.contains("Maria Papadopoulou"));
+            assertTrue(body.contains("Jane Doe"));
             assertTrue(body.contains("Review answer"));
+            assertTrue(body.contains("member of a Coordinator or Administrator group"));
         }
 
         // each group's email links into that group's own dashboard
         assertTrue(emailContaining(captured, "co@test.com").getText().contains(reviewUrl("co-country")));
         assertTrue(emailContaining(captured, "ad@test.com").getText().contains(reviewUrl("admin-country")));
+    }
+
+    private EmailSurveyService realTemplateService() {
+        Configuration realConfig = new Configuration(Configuration.VERSION_2_3_32);
+        realConfig.setClassLoaderForTemplateLoading(getClass().getClassLoader(), "templates");
+        return new EmailSurveyService(
+                mailDebugConfig.mailer("no-reply@test.com"), stakeholderCrudService, modelService, surveyService, userService,
+                surveyNotificationSettingsService, coordinatorService, administratorService,
+                realConfig, "no-reply@test.com", applicationProperties, userPseudonymizer);
+    }
+
+    // ── real templates ───────────────────────────────────────────────────────
+
+    static Stream<Arguments> stakeholderNotifications() {
+        Consumer<EmailSurveyService> start = s -> s.notifySurveyStart("s1");
+        Consumer<EmailSurveyService> end = s -> s.notifySurveyEnd("s1");
+        Consumer<EmailSurveyService> reopened = s -> s.notifyReopened("s1");
+        Consumer<EmailSurveyService> change = s -> s.notifyDeadlineChange("s1", new Date());
+        Consumer<EmailSurveyService> approaching = s -> s.notifyDeadlineApproaching("s1", 7);
+        Consumer<EmailSurveyService> lastDay = s -> s.notifyDeadlineDay("s1");
+        return Stream.of(
+                Arguments.of("Survey Started", "is now open for submissions.", "Submission period opened:", "Go to survey", start),
+                Arguments.of("Survey Closed", "is now closed.", "Submission period closed:", "View survey", end),
+                Arguments.of("Survey Reopened", "has been reopened for submissions.", "Submission deadline:", "Go to survey", reopened),
+                Arguments.of("Deadline Updated", "has been updated.", "New deadline:", "Go to survey", change),
+                Arguments.of("Deadline Approaching", "<b>7 days left</b>", "Submission deadline:", "Go to survey", approaching),
+                Arguments.of("Last Day to Submit", "Today is the <b>last day</b>", "Submission deadline:", "Go to survey", lastDay));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stakeholderNotifications")
+    void surveyEmails_renderTheRealTemplate(String title, String headline, String detail, String button,
+                                            Consumer<EmailSurveyService> notification) {
+        stubSurveyAndStakeholders(survey("s1", "R&D <Survey>", "country"), stakeholder("sh-gr", "gr@test.com"));
+
+        notification.accept(realTemplateService());
+
+        List<EmailMessage> captured = mailDebugConfig.getCapturedEmails();
+        assertEquals(1, captured.size());
+        String body = captured.get(0).getText();
+        assertTrue(body.contains("<title>EOSC Observatory - " + title + "</title>"), body);
+        assertTrue(body.contains(headline), body);
+        assertTrue(body.contains(detail), body);
+        assertTrue(body.contains(button + " &rarr;"), body);
+        assertTrue(body.contains("<b>R&amp;D &lt;Survey&gt;</b>"), "the survey name must be escaped");
+        assertTrue(body.contains("href=\"http://localhost:4200/contributions/sh-gr/mySurveys\""), body);
+        assertTrue(body.contains("member of a stakeholder group participating in this survey"), body);
+        assertTrue(body.stripTrailing().endsWith("</html>"), "the page must be complete");
+    }
+
+    @Test
+    void notifyReopened_leavesOutTheDeadlineWhenThereIsNone() {
+        Model s = survey("s1", "National Survey", "country");
+        s.setSubmissionCloseAt(null);
+        stubSurveyAndStakeholders(s, stakeholder("sh-gr", "gr@test.com"));
+
+        realTemplateService().notifyReopened("s1");
+
+        String body = mailDebugConfig.getCapturedEmails().get(0).getText();
+        assertFalse(body.contains("Submission deadline"));
+        assertTrue(body.stripTrailing().endsWith("</html>"), "the page must be complete");
     }
 
     private Date futureDate(int daysFromNow) {

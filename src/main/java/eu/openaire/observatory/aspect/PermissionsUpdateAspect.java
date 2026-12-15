@@ -23,8 +23,12 @@ import eu.openaire.observatory.domain.UserGroup;
 import eu.openaire.observatory.permissions.Groups;
 import eu.openaire.observatory.permissions.PermissionService;
 import eu.openaire.observatory.permissions.Permissions;
+import eu.openaire.observatory.permissions.SurveyAnswerPermissions;
+import eu.openaire.observatory.service.AdministratorService;
 import eu.openaire.observatory.service.CoordinatorService;
 import eu.openaire.observatory.service.StakeholderService;
+import gr.uoa.di.madgik.catalogue.service.ModelService;
+import gr.uoa.di.madgik.registry.exception.ResourceNotFoundException;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.Aspect;
@@ -47,14 +51,20 @@ public class PermissionsUpdateAspect {
     private final PermissionService permissionService;
     private final StakeholderService stakeholderService;
     private final CoordinatorService coordinatorService;
+    private final AdministratorService administratorService;
+    private final ModelService modelService;
 
     @Autowired
     public PermissionsUpdateAspect(PermissionService permissionService,
                                    StakeholderService stakeholderService,
-                                   CoordinatorService coordinatorService) {
+                                   CoordinatorService coordinatorService,
+                                   AdministratorService administratorService,
+                                   ModelService modelService) {
         this.permissionService = permissionService;
         this.stakeholderService = stakeholderService;
         this.coordinatorService = coordinatorService;
+        this.administratorService = administratorService;
+        this.modelService = modelService;
     }
 
     @AfterReturning(value = "execution(* eu.openaire.observatory.service.SurveyAnswerCrudService.add(..))", returning = "surveyAnswer")
@@ -64,15 +74,9 @@ public class PermissionsUpdateAspect {
 
         // adds Stakeholder permissions
         Stakeholder stakeholder = stakeholderService.get(surveyAnswer.getStakeholderId());
-        List<String> managerPermissions = Arrays.asList(
-                Permissions.READ.getKey(),
-                Permissions.WRITE.getKey(),
-                Permissions.MANAGE.getKey(),
-                Permissions.PUBLISH.getKey());
-
-        List<String> contributorPermissions = Arrays.asList(
-                Permissions.READ.getKey(),
-                Permissions.WRITE.getKey());
+        boolean active = isSurveyActive(surveyAnswer.getSurveyId());
+        List<String> managerPermissions = SurveyAnswerPermissions.forManager(active, surveyAnswer.isValidated());
+        List<String> contributorPermissions = SurveyAnswerPermissions.forContributor(active, surveyAnswer.isValidated());
 
         List<String> resourceIds = new ArrayList<>();
         resourceIds.add(surveyAnswer.getId());
@@ -86,6 +90,9 @@ public class PermissionsUpdateAspect {
                 .flatMap(Collection::stream)
                 .collect(Collectors.toSet());
         permissionService.addPermissions(coordinatorMembers, Collections.singletonList(Permissions.READ.getKey()), resourceIds, Groups.COORDINATOR.getKey());
+
+        // adds permissions to associated Administrators
+        permissionService.addPermissions(getAdministrators(surveyAnswer.getType()), Collections.singletonList(Permissions.READ.getKey()), resourceIds, Groups.ADMINISTRATOR.getKey());
     }
 
     @AfterReturning(value = "execution(* eu.openaire.observatory.service.SurveyAnswerCrudService.delete(..))", returning = "surveyAnswer")
@@ -97,8 +104,7 @@ public class PermissionsUpdateAspect {
         List<String> permissions = Arrays.asList(
                 Permissions.READ.getKey(),
                 Permissions.WRITE.getKey(),
-                Permissions.MANAGE.getKey(),
-                Permissions.PUBLISH.getKey());
+                Permissions.MANAGE.getKey());
 
         List<String> resourceIds = new ArrayList<>();
         resourceIds.add(surveyAnswer.getId());
@@ -113,5 +119,27 @@ public class PermissionsUpdateAspect {
                 .flatMap(Collection::stream)
                 .collect(Collectors.toSet());
         permissionService.removePermissions(coordinatorMembers, permissions, resourceIds, Groups.COORDINATOR.getKey());
+
+        // removes permissions from associated Administrators
+        permissionService.removePermissions(getAdministrators(surveyAnswer.getType()), permissions, resourceIds, Groups.ADMINISTRATOR.getKey());
+    }
+
+    private Set<String> getAdministrators(String type) {
+        return administratorService.getWithFilter("type", type).stream()
+                .map(UserGroup::getUsers)
+                .flatMap(Collection::stream)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * @return whether the survey is active; false if it doesn't exist.
+     */
+    private boolean isSurveyActive(String surveyId) {
+        try {
+            return modelService.get(surveyId).isActive();
+        } catch (ResourceNotFoundException e) {
+            logger.warn("Survey not found, treating it as closed [surveyId={}]", surveyId);
+            return false;
+        }
     }
 }

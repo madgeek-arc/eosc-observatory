@@ -1,5 +1,6 @@
 package eu.openaire.observatory.permissions;
 
+import eu.openaire.observatory.service.UserPseudonymizer;
 import gr.uoa.di.madgik.authorization.domain.Permission;
 import gr.uoa.di.madgik.authorization.repository.PermissionRepository;
 import gr.uoa.di.madgik.authorization.service.Authorization;
@@ -25,12 +26,14 @@ class AuthorizationServiceBridgeTest {
     private Authorization authorization;
     @Mock
     private PermissionRepository permissionRepository;
+    @Mock
+    private UserPseudonymizer userPseudonymizer;
 
     private AuthorizationServiceBridge service;
 
     @BeforeEach
     void setUp() {
-        service = new AuthorizationServiceBridge(authorization, permissionRepository);
+        service = new AuthorizationServiceBridge(authorization, permissionRepository, userPseudonymizer);
     }
 
     @Test
@@ -64,6 +67,30 @@ class AuthorizationServiceBridgeTest {
         service.removePermissions(List.of("user-1"), List.of("read"), List.of("res-1", "res-2"), "group-1");
 
         verify(permissionRepository, times(2)).delete(any(Permission.class));
+    }
+
+    @Test
+    void removePermissionsWithoutGroupReturnsTheNumberOfDeletedPermissions() {
+        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "write", "res-1")).thenReturn(Set.of(
+                new Permission("user-1", "write", "res-1", "group-1"),
+                new Permission("user-1", "write", "res-1", "group-2")));
+        when(permissionRepository.findAllBySubjectAndActionAndObject("user-1", "manage", "res-1")).thenReturn(Set.of());
+
+        assertEquals(2, service.removePermissions(List.of("user-1"), List.of("write", "manage"), List.of("res-1")));
+
+        verify(permissionRepository, times(2)).delete(any(Permission.class));
+    }
+
+    @Test
+    void removeActionDeletesEveryPermissionForTheAction() {
+        List<Permission> stored = List.of(
+                new Permission("user-1", "publish", "res-1", "group-1"),
+                new Permission("user-2", "publish", "res-2", "group-1"));
+        when(permissionRepository.findByAction("publish")).thenReturn(stored);
+
+        assertEquals(2, service.removeAction("publish"));
+
+        verify(permissionRepository).deleteAll(stored);
     }
 
     @Test

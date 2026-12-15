@@ -71,8 +71,11 @@ public class RedisCacheService<K, V> implements CacheService<K, V> {
     public V fetch(K key) {
         String k = getKey(key);
         try {
-            logger.debug("Fetching value of key: '{}' from cache.", k);
-            return valueOps.get(k);
+            V value = valueOps.get(k);
+            if (value != null) {
+                logger.debug("Found value of key: '{}' in cache.", k);
+            }
+            return value;
         } catch (SerializationException e) {
             redisTemplate.delete(k);
             throw new ServiceException("Error while reading key '" + k + "' from cache.", e);

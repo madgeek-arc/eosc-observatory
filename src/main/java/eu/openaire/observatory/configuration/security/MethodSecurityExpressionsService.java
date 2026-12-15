@@ -32,6 +32,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -154,7 +155,7 @@ public class MethodSecurityExpressionsService implements MethodSecurityExpressio
 
     @Override
     public boolean userIsCoordinatorOfType(String userId, String type) {
-        if (type == null || userId == null) {
+        if (!StringUtils.hasText(type) || userId == null) {
             return false;
         }
         List<Coordinator> coordinators = coordinatorService.getAll(buildUserTypeFilter(userId, type)).getResults();
@@ -198,6 +199,9 @@ public class MethodSecurityExpressionsService implements MethodSecurityExpressio
     }
 
     private boolean userIsStakeholderManagerOfType(User user, String type) {
+        if (!StringUtils.hasText(type)) {
+            return false;
+        }
         FacetFilter filter = new FacetFilter();
         filter.addFilter("admins", user.getId());
         filter.addFilter("type", type);
@@ -229,14 +233,7 @@ public class MethodSecurityExpressionsService implements MethodSecurityExpressio
     }
 
     private boolean userIsCoordinatorOfType(User user, String type) {
-        FacetFilter filter = new FacetFilter();
-        filter.addFilter("users", user.getId());
-        filter.addFilter("type", type);
-        Browsing<Coordinator> coordinators = coordinatorService.getAll(filter);
-        if (coordinators.getTotal() > 0) {
-            return true;
-        }
-        return false;
+        return userIsCoordinatorOfType(user.getId(), type);
     }
 
     @Override
@@ -281,7 +278,7 @@ public class MethodSecurityExpressionsService implements MethodSecurityExpressio
 
     @Override
     public boolean userIsAdministratorOfType(String userId, String type) {
-        if (type == null || userId == null) {
+        if (!StringUtils.hasText(type) || userId == null) {
             return false;
         }
         List<Administrator> administrators = administratorService.getAll(buildUserTypeFilter(userId, type)).getResults();
