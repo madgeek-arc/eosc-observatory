@@ -5,6 +5,66 @@
 
 * log errors from fire-and-forget post-thread-update tasks ([d112a52](https://github.com/madgeek-arc/eosc-observatory/commit/d112a527462f6494329c403928f5e4fe0f2cb2ac))
 
+## [4.6.0](https://github.com/madgeek-arc/eosc-observatory/compare/4.5.1...4.6.0) (2026-12-15)
+
+
+### Features
+
+* **csv:** add validatedOnly to the external questions export ([2460579](https://github.com/madgeek-arc/eosc-observatory/commit/2460579ea62eaf50b06adacd5f871b3234c5dcd1))
+* **csv:** add validatedOnly to the external questions export ([a56d037](https://github.com/madgeek-arc/eosc-observatory/commit/a56d0370b03fcf6d89137c3b84e9855ee63646bc))
+* **db:** index survey answers by survey id and validated flag ([f2294b3](https://github.com/madgeek-arc/eosc-observatory/commit/f2294b398847aace6a2ec1baf0d5abeab1d151ab))
+* **surveys:** change submission settings with PATCH /surveys/{id} ([9818cc5](https://github.com/madgeek-arc/eosc-observatory/commit/9818cc5c33bc189c30d318ca1fa5056bf40a67a1))
+* **surveys:** count the answers of each survey with GET /answers/counts ([fe6bca0](https://github.com/madgeek-arc/eosc-observatory/commit/fe6bca099829588e5ffaaa807e849b1b24992763))
+
+
+### Bug Fixes
+
+* **analytics:** limit the requested months to 1–36 ([05575b4](https://github.com/madgeek-arc/eosc-observatory/commit/05575b45584457a10ecbb5df9b8e072f4b3309cb))
+* **autosave:** skip versions when the answer is unchanged ([ac6a01a](https://github.com/madgeek-arc/eosc-observatory/commit/ac6a01a2c907689832c8436f5e7c771be36af030))
+* **cache:** log only the survey answer drafts that are found ([4a60bc8](https://github.com/madgeek-arc/eosc-observatory/commit/4a60bc866b58cfc092a0aaf8351fdc4160534c59))
+* **comments:** require access to the survey answer for comment operations ([3f1ff67](https://github.com/madgeek-arc/eosc-observatory/commit/3f1ff67d7c3e61ead0800666c5734316edb3dfc9))
+* **config:** honour X-Forwarded-* headers from the reverse proxy ([522f1f8](https://github.com/madgeek-arc/eosc-observatory/commit/522f1f8d7913f28bae3cd5e02213afbf445fa061))
+* **datasets:** require ADMIN to import or delete dataset entries ([96bfd3e](https://github.com/madgeek-arc/eosc-observatory/commit/96bfd3e8c54e4ec058ac8307268840200678107b))
+* **documents:** restrict the documents CSV export and survey-answer URL extraction ([7b1a01d](https://github.com/madgeek-arc/eosc-observatory/commit/7b1a01daba9855ff4dfbd9ce9bde6180b9b50c85))
+* **logging:** guard costly debug logs and stop logging exception messages as formats ([95e3e5b](https://github.com/madgeek-arc/eosc-observatory/commit/95e3e5b1dd780a2f20c2ccb7c433e1f2ece94dec))
+* **logging:** log deleted permissions with the user pseudonymized ([735ded8](https://github.com/madgeek-arc/eosc-observatory/commit/735ded863604e0fd6c4a838a5767495db9109c20))
+* **logging:** stop logging user emails with permissions ([5cc1cdf](https://github.com/madgeek-arc/eosc-observatory/commit/5cc1cdf1ebde388a97dcce55abb8df454d3c76ca))
+* **logging:** stop printing Spring warnings twice on stdout ([c8dac65](https://github.com/madgeek-arc/eosc-observatory/commit/c8dac65537e7aa91e7bf35788bcb6929528aceec))
+* **mail:** ask mail clients to keep the light colours ([a3ac0c5](https://github.com/madgeek-arc/eosc-observatory/commit/a3ac0c5299c95608d53659e6169d45ff7b884360))
+* **mail:** build email links from the frontend base URL ([ec2b867](https://github.com/madgeek-arc/eosc-observatory/commit/ec2b86742b71b2b2a6905ce080289c65a5b47d16))
+* **messaging:** allow thread replies only to participants ([391e998](https://github.com/madgeek-arc/eosc-observatory/commit/391e99837af1b022b60da82ef23ffb5fcb7e02b7))
+* **news:** reject changes to news items of another stakeholder ([a2b6fbe](https://github.com/madgeek-arc/eosc-observatory/commit/a2b6fbe3f3f7243549eda845209c59d71a34ef16))
+* **notifications:** send survey emails when a type has no settings ([831de0d](https://github.com/madgeek-arc/eosc-observatory/commit/831de0d2bddce6acffa06212f960906cd4abd110))
+* **permissions:** grant survey answer permissions by survey state, add repair endpoint and drop publish ([84a3c9a](https://github.com/madgeek-arc/eosc-observatory/commit/84a3c9af0baa417e03d792ba1da4bee179a925c2))
+* **permissions:** keep locked surveys read-only and grant group access per group ([bf8273f](https://github.com/madgeek-arc/eosc-observatory/commit/bf8273f09e996bdff668e4aa594df0a5ad01f908))
+* **surveys:** check the stored survey type when a coordinator updates a survey ([d38bef7](https://github.com/madgeek-arc/eosc-observatory/commit/d38bef7f8a4cac651f8e5b87ef4192e8b0bd7bf4))
+* **surveys:** return a summary from PATCH /surveys/{id} and warn when answer counts may miss surveys ([34a2407](https://github.com/madgeek-arc/eosc-observatory/commit/34a240723d830a97fa2b888706e384042b3208fe))
+* **surveys:** return default settings for survey types with none saved ([86ba266](https://github.com/madgeek-arc/eosc-observatory/commit/86ba26683eca6836ee57a2025838d0b7020d5a9a))
+* **websocket:** apply the removed field marker as a delete ([aeb8956](https://github.com/madgeek-arc/eosc-observatory/commit/aeb895651b5fd2d5e76c478fb64445ce788b5048))
+* **websocket:** apply the removed field marker as a delete ([87d860d](https://github.com/madgeek-arc/eosc-observatory/commit/87d860dc3a0bd71c6dd29cd426c49e7893696af3))
+* **websockets:** allow subscriptions to the error replies of survey answers ([6f6d852](https://github.com/madgeek-arc/eosc-observatory/commit/6f6d85260039b645c0341c98f600829fce49542f))
+* **websockets:** authorize STOMP subscriptions and SockJS transport paths ([10127d8](https://github.com/madgeek-arc/eosc-observatory/commit/10127d8d3bb9b13d9a201e9a0dd671fb7208412b))
+* **websockets:** return 401 on SockJS paths without a login session ([e61bf7b](https://github.com/madgeek-arc/eosc-observatory/commit/e61bf7b4b3b6710cfff1a34cdd734067cd9102f4))
+
+
+### Refactoring
+
+* **mail:** share one layout between the notification emails ([030f236](https://github.com/madgeek-arc/eosc-observatory/commit/030f236baa068db388b905a7a127a5d5fea5c2db))
+* **mail:** use one template for message emails ([5058edc](https://github.com/madgeek-arc/eosc-observatory/commit/5058edc70ec50d32407cb37e460085535b3544c4))
+
+
+### Performance Improvements
+
+* **analytics:** request page views in parallel and cache them ([c35d361](https://github.com/madgeek-arc/eosc-observatory/commit/c35d36170b567424f8e04ffacf4fd1a817b4a2e0))
+* **documents:** return only the facets requested with browseBy ([4583d26](https://github.com/madgeek-arc/eosc-observatory/commit/4583d26812dbc1f046fde857991c03bd5a1cf3de))
+* **surveys:** add a light survey list and make answers info cheaper ([1d7d23b](https://github.com/madgeek-arc/eosc-observatory/commit/1d7d23ba94ee7fdfaff6e0dcdfcb208b9dcb95be))
+* **surveys:** add a light survey list and make answers info cheaper ([e01b00f](https://github.com/madgeek-arc/eosc-observatory/commit/e01b00fdc55f6317e26827ba018b0fbce1144970))
+
+
+### Documentation
+
+* correct the documentation, remove repetition and add logging and WebSocket rules ([47bc76d](https://github.com/madgeek-arc/eosc-observatory/commit/47bc76d6c170055788b97c955371982077a0e522))
+
 ## [4.5.1](https://github.com/madgeek-arc/eosc-observatory/compare/4.5.0...4.5.1) (2026-11-04)
 
 
